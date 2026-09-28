@@ -1,0 +1,319 @@
+import { Hono } from "hono";
+import { z } from "zod";
+import { and, desc, eq, gte, inArray, isNull } from "drizzle-orm";
+import * as schema from "../../db/schema";
+import { addItemSchema, createOrderSchema, payOrderSchema } from "../../shared/schemas";
+import { lineTotal } from "../../shared/pricing";
+import { can } from "../../shared/permissions";
+import { bkkDateKey, bkkStartOfDay } from "../../shared/time";
+import type { AppEnv } from "../env";
+import { requireActiveTenant, requirePerm, requireTenant, requireUser } from "../middleware";
+import { body, ctx, fail, newId } from "../lib/http";
+import { nextCounter } from "../lib/counter";
+import { auditLog } from "../lib/audit";
+import { assertOpen, loadOrder, loadOrderDetail, notifyKitchen, recalcOrder, sendNewItems } from "../services/orders";
+
+const reasonSchema = z.object({ reason: z.string().trim().min(1).max(200) });
+
+export const orderRoutes = new Hono<AppEnv>()
+  .use(requireTenant, requireUser, requireActiveTenant, requirePerm("pos"))
+
+  .get("/", async (c) => {
+    const { tenantId, branchId } = ctx(c);
+    const status = c.req.query("status");
+    const since = bkkStartOfDay(Date.now());
+    const rows = await c.var.db
+      .select()
+      .from(schema.orders)
+      .where(
+        and(
+          eq(schema.orders.tenantId, tenantId),
+          eq(schema.orders.branchId, branchId),
+          status === "open" ? eq(schema.orders.status, "open") : gte(schema.orders.createdAt, since),
+        ),
+      )
+      .orderBy(desc(schema.orders.createdAt))
+      .limit(200);
+    return c.json({ orders: rows });
+  })
+
+  .get("/:id", async (c) => {
+    const { tenantId } = ctx(c);
+    return c.json({ order: await loadOrderDetail(c.var.db, tenantId, c.req.param("id")) });
+  })
+
+  .post("/", async (c) => {
+    const { tenantId, branchId, user } = ctx(c);
+    const input = await body(c, createOrderSchema);
+    const db = c.var.db;
+
+    const channel = await db.query.channels.findFirst({
+      where: and(eq(schema.channels.id, input.channelId), eq(schema.channels.tenantId, tenantId), eq(schema.channels.active, true)),
+    });
+    if (!channel) return fail(422, "ช่องทางการขายไม่ถูกต้อง");
+
+    let tableId: string | null = null;
+    if (channel.type === "dine_in") {
+      if (!input.tableId) return fail(422, "กรุณาเลือกโต๊ะ");
+      const table = await db.query.diningTables.findFirst({
+        where: and(eq(schema.diningTables.id, input.tableId), eq(schema.diningTables.tenantId, tenantId), eq(schema.diningTables.branchId, branchId)),
+      });
+      if (!table) return fail(422, "ไม่พบโต๊ะ");
+      const busy = await db.query.orders.findFirst({
+        where: and(eq(schema.orders.tableId, table.id), eq(schema.orders.status, "open")),
+      });
+      if (busy) return c.json({ id: busy.id, existing: true });
+      tableId = table.id;
+    }
+
+    const now = Date.now();
+    const seq = await nextCounter(c.env.DB, tenantId, `order:${branchId}:${bkkDateKey(now)}`);
+    const id = newId();
+    await db.insert(schema.orders).values({
+      id,
+      tenantId,
+      branchId,
+      orderNo: String(seq).padStart(3, "0"),
+      channelId: channel.id,
+      channelType: channel.type,
+      tableId,
+      customerName: input.customerName,
+      externalRef: input.externalRef,
+      createdBy: user.id,
+      createdAt: now,
+    });
+    notifyKitchen(c, branchId, { type: "orders", orderId: id });
+    return c.json({ id }, 201);
+  })
+
+  .post("/:id/items", async (c) => {
+    const { tenantId } = ctx(c);
+    const input = await body(c, addItemSchema);
+    const db = c.var.db;
+    const order = await loadOrder(db, tenantId, c.req.param("id"));
+    assertOpen(order);
+
+    const product = await db.query.products.findFirst({
+      where: and(eq(schema.products.id, input.productId), eq(schema.products.tenantId, tenantId), eq(schema.products.active, true)),
+    });
+    if (!product) return fail(422, "ไม่พบเมนู");
+
+    const [variants, links, category] = await db.batch([
+      db.select().from(schema.productVariants).where(eq(schema.productVariants.productId, product.id)),
+      db.select().from(schema.productModifierGroups).where(eq(schema.productModifierGroups.productId, product.id)),
+      db.select({ station: schema.categories.station }).from(schema.categories).where(eq(schema.categories.id, product.categoryId ?? "")),
+    ]);
+
+    let variant = null;
+    if (variants.length) {
+      variant = variants.find((v) => v.id === input.variantId);
+      if (!variant) return fail(422, "กรุณาเลือกตัวเลือกของเมนู");
+    }
+
+    const groupIds = links.map((l) => l.groupId);
+    const [groups, mods] = groupIds.length
+      ? await db.batch([
+          db.select().from(schema.modifierGroups).where(inArray(schema.modifierGroups.id, groupIds)),
+          db.select().from(schema.modifiers).where(and(inArray(schema.modifiers.groupId, groupIds), eq(schema.modifiers.active, true))),
+        ])
+      : [[], []];
+    const chosen = [...new Set(input.modifierIds)].map((id) => mods.find((m) => m.id === id));
+    if (chosen.some((m) => !m)) return fail(422, "ตัวเลือกเสริมไม่ถูกต้อง");
+    for (const g of groups) {
+      const n = chosen.filter((m) => m!.groupId === g.id).length;
+      if (n < g.minSelect || n > g.maxSelect) return fail(422, `"${g.name}" เลือกได้ ${g.minSelect}-${g.maxSelect} รายการ`);
+    }
+
+    const snapshot = chosen.map((m) => ({ id: m!.id, name: m!.name, priceDelta: m!.priceDelta }));
+    const price = lineTotal(product.price, variant?.priceDelta ?? 0, snapshot.map((m) => m.priceDelta), input.qty);
+    const id = newId();
+    await db.insert(schema.orderItems).values({
+      id,
+      tenantId,
+      orderId: order.id,
+      productId: product.id,
+      variantId: variant?.id ?? null,
+      name: product.name,
+      variantName: variant?.name ?? null,
+      modifiers: snapshot,
+      unitPrice: price.unitPrice,
+      qty: input.qty,
+      lineTotal: price.lineTotal,
+      note: input.note,
+      station: category[0]?.station ?? "kitchen",
+      updatedAt: Date.now(),
+    });
+    await recalcOrder(db, order);
+    return c.json({ id }, 201);
+  })
+
+  // Edit an item that has not been sent to the kitchen yet. qty 0 removes it.
+  .patch("/:id/items/:itemId", async (c) => {
+    const { tenantId } = ctx(c);
+    const input = await body(c, z.object({ qty: z.number().int().min(0).max(999), note: z.string().max(200).nullable().optional() }));
+    const db = c.var.db;
+    const order = await loadOrder(db, tenantId, c.req.param("id"));
+    assertOpen(order);
+    const item = await db.query.orderItems.findFirst({
+      where: and(eq(schema.orderItems.id, c.req.param("itemId")), eq(schema.orderItems.orderId, order.id)),
+    });
+    if (!item) return fail(404, "ไม่พบรายการ");
+    if (item.kitchenStatus !== "new") return fail(409, "รายการนี้ส่งครัวแล้ว ต้องใช้การยกเลิกรายการ");
+
+    if (input.qty === 0) {
+      await db.delete(schema.orderItems).where(eq(schema.orderItems.id, item.id));
+    } else {
+      await db
+        .update(schema.orderItems)
+        .set({
+          qty: input.qty,
+          lineTotal: item.unitPrice * input.qty,
+          ...(input.note !== undefined ? { note: input.note } : {}),
+          updatedAt: Date.now(),
+        })
+        .where(eq(schema.orderItems.id, item.id));
+    }
+    await recalcOrder(db, order);
+    return c.json({ ok: true });
+  })
+
+  .post("/:id/items/:itemId/void", requirePerm("order.void"), async (c) => {
+    const { tenantId, branchId } = ctx(c);
+    const { reason } = await body(c, reasonSchema);
+    const db = c.var.db;
+    const order = await loadOrder(db, tenantId, c.req.param("id"));
+    assertOpen(order);
+    const res = await db
+      .update(schema.orderItems)
+      .set({ kitchenStatus: "void", updatedAt: Date.now() })
+      .where(and(eq(schema.orderItems.id, c.req.param("itemId")), eq(schema.orderItems.orderId, order.id)))
+      .returning({ id: schema.orderItems.id, name: schema.orderItems.name, qty: schema.orderItems.qty });
+    if (!res.length) return fail(404, "ไม่พบรายการ");
+    await recalcOrder(db, order);
+    await auditLog(db, c.var.user, "order.item.void", { type: "order", id: order.id }, { item: res[0], reason });
+    notifyKitchen(c, branchId, { type: "items", orderId: order.id });
+    return c.json({ ok: true });
+  })
+
+  .post("/:id/send", async (c) => {
+    const { tenantId, branchId } = ctx(c);
+    const order = await loadOrder(c.var.db, tenantId, c.req.param("id"));
+    assertOpen(order);
+    const sent = await sendNewItems(c.var.db, order.id);
+    if (sent) notifyKitchen(c, branchId, { type: "items", orderId: order.id });
+    return c.json({ sent });
+  })
+
+  .post("/:id/table", async (c) => {
+    const { tenantId, branchId } = ctx(c);
+    const { tableId } = await body(c, z.object({ tableId: z.string() }));
+    const db = c.var.db;
+    const order = await loadOrder(db, tenantId, c.req.param("id"));
+    assertOpen(order);
+    if (order.channelType !== "dine_in") return fail(422, "ย้ายโต๊ะได้เฉพาะออเดอร์ทานที่ร้าน");
+    const table = await db.query.diningTables.findFirst({
+      where: and(eq(schema.diningTables.id, tableId), eq(schema.diningTables.tenantId, tenantId), eq(schema.diningTables.branchId, branchId)),
+    });
+    if (!table) return fail(422, "ไม่พบโต๊ะ");
+    const busy = await db.query.orders.findFirst({ where: and(eq(schema.orders.tableId, tableId), eq(schema.orders.status, "open")) });
+    if (busy) return fail(409, "โต๊ะนี้มีออเดอร์อยู่แล้ว");
+    await db.update(schema.orders).set({ tableId }).where(eq(schema.orders.id, order.id));
+    notifyKitchen(c, branchId, { type: "orders", orderId: order.id });
+    return c.json({ ok: true });
+  })
+
+  .post("/:id/discount", requirePerm("order.discount"), async (c) => {
+    const { tenantId } = ctx(c);
+    const { amount } = await body(c, z.object({ amount: z.number().int().min(0) }));
+    const db = c.var.db;
+    const order = await loadOrder(db, tenantId, c.req.param("id"));
+    assertOpen(order);
+    await db.update(schema.orders).set({ discount: amount }).where(eq(schema.orders.id, order.id));
+    const totals = await recalcOrder(db, { ...order, discount: amount });
+    await auditLog(db, c.var.user, "order.discount", { type: "order", id: order.id }, { amount: totals.discount });
+    return c.json({ ok: true });
+  })
+
+  .post("/:id/pay", async (c) => {
+    const { tenantId, branchId, user } = ctx(c);
+    const input = await body(c, payOrderSchema);
+    const db = c.var.db;
+    const order = await loadOrder(db, tenantId, c.req.param("id"));
+    assertOpen(order);
+
+    const shift = await db.query.shifts.findFirst({
+      where: and(eq(schema.shifts.tenantId, tenantId), eq(schema.shifts.branchId, branchId), isNull(schema.shifts.closedAt)),
+    });
+    if (!shift) return fail(409, "กรุณาเปิดกะก่อนรับชำระเงิน");
+
+    const totals = await recalcOrder(db, order);
+    const itemCount = await db
+      .select({ id: schema.orderItems.id })
+      .from(schema.orderItems)
+      .where(and(eq(schema.orderItems.orderId, order.id), inArray(schema.orderItems.kitchenStatus, ["new", "sent", "preparing", "ready", "served"])))
+      .limit(1);
+    if (!itemCount.length) return fail(422, "ออเดอร์ยังไม่มีรายการ");
+
+    if (input.method === "delivery" && order.channelType !== "delivery") return fail(422, "ออเดอร์นี้ไม่ใช่ Delivery");
+    let received: number | null = null;
+    let change: number | null = null;
+    if (input.method === "cash") {
+      received = input.received ?? totals.total;
+      if (received < totals.total) return fail(422, "รับเงินไม่พอ");
+      change = received - totals.total;
+    }
+
+    const now = Date.now();
+    const month = bkkDateKey(now).slice(2, 6);
+    const seq = await nextCounter(c.env.DB, tenantId, `receipt:${branchId}:${month}`);
+    const receiptNo = `R${month}-${String(seq).padStart(5, "0")}`;
+
+    await sendNewItems(db, order.id);
+    await db.batch([
+      db.insert(schema.payments).values({
+        id: newId(),
+        tenantId,
+        orderId: order.id,
+        method: input.method,
+        amount: totals.total,
+        received,
+        change,
+        ref: input.ref ?? null,
+        createdBy: user.id,
+        createdAt: now,
+      }),
+      db
+        .update(schema.orders)
+        .set({ status: "paid", paidAt: now, receiptNo, shiftId: shift.id })
+        .where(and(eq(schema.orders.id, order.id), eq(schema.orders.status, "open"))),
+    ]);
+    notifyKitchen(c, branchId, { type: "orders", orderId: order.id });
+    return c.json({ receiptNo, change });
+  })
+
+  .post("/:id/void", async (c) => {
+    const { tenantId, branchId, user } = ctx(c);
+    const { reason } = await body(c, reasonSchema);
+    const db = c.var.db;
+    const order = await loadOrder(db, tenantId, c.req.param("id"));
+    if (order.status === "void") return fail(409, "ออเดอร์นี้ถูกยกเลิกแล้ว");
+
+    // Cancelling an open order that never reached the kitchen needs no manager rights.
+    const sent = await db
+      .select({ id: schema.orderItems.id })
+      .from(schema.orderItems)
+      .where(and(eq(schema.orderItems.orderId, order.id), inArray(schema.orderItems.kitchenStatus, ["sent", "preparing", "ready", "served"])))
+      .limit(1);
+    if ((order.status === "paid" || sent.length) && !can(user.role, "order.void")) {
+      return fail(403, "ต้องใช้สิทธิ์ผู้จัดการในการยกเลิกออเดอร์นี้");
+    }
+
+    const now = Date.now();
+    await db.batch([
+      db.update(schema.orders).set({ status: "void", voidedBy: user.id, voidReason: reason }).where(eq(schema.orders.id, order.id)),
+      db.update(schema.orderItems).set({ kitchenStatus: "void", updatedAt: now }).where(eq(schema.orderItems.orderId, order.id)),
+      auditLog(db, c.var.user, "order.void", { type: "order", id: order.id }, { reason, previousStatus: order.status, total: order.total }),
+    ]);
+    notifyKitchen(c, branchId, { type: "orders", orderId: order.id });
+    return c.json({ ok: true });
+  });

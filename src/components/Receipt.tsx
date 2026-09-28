@@ -1,0 +1,53 @@
+import type { Order, Settings } from "../lib/types";
+import { fmtDateTime, formatMoney, PAY_LABEL } from "../lib/format";
+
+/** 80mm receipt. Wrapped in .print-area so window.print() prints only this. */
+export function Receipt({ order, settings }: { order: Order; settings: Settings }) {
+  const items = order.items.filter((i) => i.kitchenStatus !== "void");
+  const payment = order.payments[0];
+  const Row = ({ l, r, bold }: { l: string; r: string; bold?: boolean }) => (
+    <div className={`flex justify-between ${bold ? "font-bold" : ""}`}>
+      <span>{l}</span>
+      <span>{r}</span>
+    </div>
+  );
+
+  return (
+    <div className="print-area mx-auto w-[80mm] bg-white p-3 font-mono text-[12px] leading-snug text-black">
+      <div className="text-center">
+        {settings.logoUrl && <img src={settings.logoUrl} alt="" className="mx-auto mb-1 h-14 w-14 object-contain grayscale" />}
+        <div className="text-[14px] font-bold">{settings.shopName}</div>
+        {settings.address && <div>{settings.address}</div>}
+        {settings.phone && <div>โทร {settings.phone}</div>}
+        {settings.taxId && <div>เลขประจำตัวผู้เสียภาษี {settings.taxId}</div>}
+        {settings.receiptHeader && <div className="mt-1 whitespace-pre-line">{settings.receiptHeader}</div>}
+        <div className="mt-1 font-bold">{settings.vatMode !== "none" ? "ใบเสร็จรับเงิน/ใบกำกับภาษีอย่างย่อ" : "ใบเสร็จรับเงิน"}</div>
+      </div>
+      <div className="my-2 border-t border-dashed border-black" />
+      <Row l={`เลขที่ ${order.receiptNo ?? "-"}`} r={`#${order.orderNo}`} />
+      <Row l={fmtDateTime(order.paidAt ?? order.createdAt)} r={order.tableName ? `โต๊ะ ${order.tableName}` : (order.channel?.name ?? "")} />
+      <div className="my-2 border-t border-dashed border-black" />
+      {items.map((i) => (
+        <div key={i.id} className="mb-1">
+          <Row l={`${i.qty} x ${i.name}${i.variantName ? ` (${i.variantName})` : ""}`} r={formatMoney(i.lineTotal)} />
+          {i.modifiers.length > 0 && <div className="pl-4">+ {i.modifiers.map((m) => m.name).join(", ")}</div>}
+        </div>
+      ))}
+      <div className="my-2 border-t border-dashed border-black" />
+      <Row l="รวม" r={formatMoney(order.subtotal)} />
+      {order.discount > 0 && <Row l="ส่วนลด" r={`-${formatMoney(order.discount)}`} />}
+      {order.serviceCharge > 0 && <Row l={`Service charge ${settings.serviceChargeRate / 100}%`} r={formatMoney(order.serviceCharge)} />}
+      {settings.vatMode === "excluded" && <Row l={`VAT ${settings.vatRate / 100}%`} r={formatMoney(order.vat)} />}
+      <Row l="ยอดสุทธิ" r={formatMoney(order.total)} bold />
+      {settings.vatMode === "included" && <Row l={`(รวม VAT ${settings.vatRate / 100}%)`} r={formatMoney(order.vat)} />}
+      {payment && (
+        <>
+          <Row l={PAY_LABEL[payment.method]} r={formatMoney(payment.received ?? payment.amount)} />
+          {!!payment.change && <Row l="เงินทอน" r={formatMoney(payment.change)} />}
+        </>
+      )}
+      <div className="my-2 border-t border-dashed border-black" />
+      <div className="text-center whitespace-pre-line">{settings.receiptFooter || "ขอบคุณที่ใช้บริการ"}</div>
+    </div>
+  );
+}

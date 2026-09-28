@@ -1,0 +1,56 @@
+import { useState, type FormEvent } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Navigate, useNavigate, useSearchParams } from "react-router";
+import { api } from "../lib/api";
+import { useMe, useTenant } from "../lib/auth";
+import { Button, Card, ErrorText, Field, Input } from "../components/ui";
+import { ShopLogo } from "../components/ShopLogo";
+
+export function Login() {
+  const { data: tenant } = useTenant();
+  const { data: me } = useMe();
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const next = params.get("next")?.startsWith("/") ? params.get("next")! : "/admin";
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+
+  const login = useMutation({
+    mutationFn: () => api.post("/auth/login", { email, password }),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ["me"] });
+      navigate(next, { replace: true });
+    },
+  });
+
+  if (me) return <Navigate to={next} replace />;
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    login.mutate();
+  };
+
+  return (
+    <div className="flex min-h-full items-center justify-center p-4">
+      <Card className="w-full max-w-sm p-6">
+        <div className="mb-6 flex flex-col items-center gap-3 text-center">
+          <ShopLogo size={64} />
+          <h1 className="text-xl font-semibold">{tenant?.shopName}</h1>
+        </div>
+        <form onSubmit={submit} className="space-y-4">
+          <Field label="อีเมล">
+            <Input required type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+          </Field>
+          <Field label="รหัสผ่าน">
+            <Input required type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          </Field>
+          <ErrorText error={login.error} />
+          <Button type="submit" className="w-full" loading={login.isPending}>
+            เข้าสู่ระบบ
+          </Button>
+        </form>
+      </Card>
+    </div>
+  );
+}

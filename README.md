@@ -1,0 +1,77 @@
+# POS Cloud — ระบบ POS ร้านอาหาร/คาเฟ่ แบบเช่ารายเดือน (Multi-tenant)
+
+รันบน Cloudflare: Workers (Hono API) + D1 + R2 + KV + Durable Objects, หน้าเว็บ React + Vite + Tailwind
+
+## เริ่มต้นใช้งาน (เครื่อง local)
+
+```bash
+pnpm install
+pnpm db:migrate:local   # สร้างตารางใน D1 จำลอง
+pnpm dev                # http://localhost:5173
+```
+
+- `http://localhost:5173` — หน้าแพลตฟอร์ม (สมัครเปิดร้านใหม่)
+- `http://localhost:5173/s/{ชื่อร้าน}` — หน้าร้านแต่ละร้าน
+
+สมัครร้านแล้วระบบจะพาเข้า `/s/{ชื่อร้าน}/admin` ทันที พร้อมข้อมูลตัวอย่าง (เมนู โต๊ะ ช่องทางขาย)
+
+| หน้า | URL |
+|---|---|
+| หลังร้าน | `/s/{ชื่อร้าน}/admin` |
+| หน้าขาย | `/s/{ชื่อร้าน}/pos` |
+| จอครัว | `/s/{ชื่อร้าน}/kds` |
+
+Production: `https://pos.blacktech.digital/s/{ชื่อร้าน}`
+
+## คำสั่ง
+
+| คำสั่ง | ใช้ทำ |
+|---|---|
+| `pnpm dev` | รัน dev server (หน้าเว็บ + API + D1/R2/KV/DO จำลอง) |
+| `pnpm test` | unit tests |
+| `pnpm typecheck` | ตรวจ type ทั้งโปรเจกต์ |
+| `pnpm db:generate --name <ชื่อ>` | สร้าง migration ใหม่หลังแก้ `db/schema.ts` |
+| `pnpm db:migrate:local` / `:remote` | ลง migration |
+| `pnpm deploy` | build + deploy ขึ้น Cloudflare |
+
+## โครงสร้าง
+
+```
+db/schema.ts        ตารางทั้งหมด (Drizzle) — ทุกตารางมี tenant_id
+migrations/         SQL migrations (สร้างจาก drizzle-kit)
+shared/             โค้ดที่ใช้ทั้ง API และหน้าเว็บ: คำนวณราคา/VAT, PromptPay QR, สิทธิ์, Zod schemas
+worker/             API (Hono) + KitchenHub Durable Object (realtime)
+  middleware.ts     หาร้านจาก subdomain, ตรวจ session, สิทธิ์, CSRF
+  routes/           endpoints แยกตามหมวด
+src/                หน้าเว็บ React
+  pages/pos         หน้าขาย
+  pages/kds         จอครัว
+  pages/admin       หลังร้าน
+test/               unit tests
+```
+
+หลักสำคัญ:
+- **เงินเก็บเป็นสตางค์ (integer)**, อัตรา % เก็บเป็น basis points (7% = 700)
+- **แยกข้อมูลร้าน** ด้วย `tenant_id`; API ของร้านอยู่ที่ `/api/t/{slug}` และ session cookie ถูกจำกัด Path ไว้ที่นั่น จึงเปิดหลายร้านในเบราว์เซอร์เดียวได้
+- ราคาเมนู/ตัวเลือกถูก snapshot ลงในรายการออเดอร์ แก้เมนูทีหลังไม่กระทบบิลเก่า
+
+## Deploy ขึ้น Cloudflare
+
+D1 (`pos-db`, APAC) และ KV สร้างไว้แล้วใน `wrangler.jsonc`; migration ลง D1 จริงแล้ว
+
+```bash
+pnpm exec wrangler r2 bucket create pos-files --location apac   # ต้องเปิด R2 ใน Dashboard ก่อน
+pnpm db:migrate:remote   # ทุกครั้งที่มี migration ใหม่
+pnpm deploy
+```
+
+`pos.blacktech.digital` ตั้งเป็น Custom Domain ใน `wrangler.jsonc` — Cloudflare สร้าง DNS + SSL ให้เองตอน deploy
+
+## Roadmap
+
+- [x] Phase 0 — โครงระบบ, multi-tenant, login/PIN, สิทธิ์ผู้ใช้, ธีม/โลโก้ต่อร้าน
+- [x] Phase 1 — เมนู/ตัวเลือก, โต๊ะ, หน้าขาย, เงินสด/PromptPay/Delivery (GP), ใบเสร็จ 80mm, กะ, จอครัว realtime
+- [ ] Phase 2 — วัตถุดิบ, สูตร (BOM), ตัดสต็อกอัตโนมัติ, รับของ/ปรับ/ของเสีย/ตรวจนับ
+- [ ] Phase 3 — ค่าใช้จ่าย, ต้นทุน (COGS), กำไร, รายงาน, export
+- [ ] Phase 4 — Super-admin, แพ็กเกจ, ต่ออายุจากสลิป, ระงับร้าน
+- [ ] Phase 5 — QR สั่งอาหารที่โต๊ะ, สมาชิก, หลายสาขา, LINE แจ้งเตือน, Offline PWA

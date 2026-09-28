@@ -1,0 +1,375 @@
+// Money is stored as integer satang (1 baht = 100). Rates are basis points (7% = 700).
+// Timestamps are epoch milliseconds. Every tenant-owned table carries tenant_id.
+import { sqliteTable, text, integer, index, uniqueIndex, primaryKey } from "drizzle-orm/sqlite-core";
+
+const id = () => text("id").primaryKey();
+const tenantId = () => text("tenant_id").notNull();
+const createdAt = () => integer("created_at").notNull();
+
+// ───────────── Platform ─────────────
+
+export const plans = sqliteTable("plans", {
+  id: id(),
+  code: text("code").notNull().unique(),
+  name: text("name").notNull(),
+  priceMonthly: integer("price_monthly").notNull(),
+  maxBranches: integer("max_branches").notNull().default(1),
+  maxUsers: integer("max_users").notNull().default(5),
+  maxProducts: integer("max_products").notNull().default(200),
+  active: integer("active", { mode: "boolean" }).notNull().default(true),
+});
+
+export const tenants = sqliteTable("tenants", {
+  id: id(),
+  slug: text("slug").notNull().unique(),
+  name: text("name").notNull(),
+  status: text("status", { enum: ["trial", "active", "suspended"] }).notNull().default("trial"),
+  planId: text("plan_id"),
+  // denormalized from the latest subscription, checked on every request
+  paidUntil: integer("paid_until").notNull(),
+  createdAt: createdAt(),
+});
+
+export const subscriptions = sqliteTable(
+  "subscriptions",
+  {
+    id: id(),
+    tenantId: tenantId(),
+    planId: text("plan_id"),
+    startsAt: integer("starts_at").notNull(),
+    endsAt: integer("ends_at").notNull(),
+    amount: integer("amount").notNull().default(0),
+    slipKey: text("slip_key"),
+    status: text("status", { enum: ["pending", "approved", "rejected"] }).notNull().default("approved"),
+    note: text("note"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("subscriptions_tenant_idx").on(t.tenantId)],
+);
+
+export const branches = sqliteTable(
+  "branches",
+  {
+    id: id(),
+    tenantId: tenantId(),
+    name: text("name").notNull(),
+    address: text("address"),
+    phone: text("phone"),
+    active: integer("active", { mode: "boolean" }).notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (t) => [index("branches_tenant_idx").on(t.tenantId)],
+);
+
+// ───────────── Users & auth ─────────────
+
+export const ROLES = ["owner", "manager", "cashier", "kitchen", "superadmin"] as const;
+
+export const users = sqliteTable(
+  "users",
+  {
+    id: id(),
+    // null for platform super admins
+    tenantId: text("tenant_id"),
+    email: text("email").notNull(),
+    name: text("name").notNull(),
+    passwordHash: text("password_hash"),
+    pinHash: text("pin_hash"),
+    role: text("role", { enum: ROLES }).notNull(),
+    active: integer("active", { mode: "boolean" }).notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("users_tenant_email_idx").on(t.tenantId, t.email)],
+);
+
+export const sessions = sqliteTable(
+  "sessions",
+  {
+    // sha256 of the cookie token, so a DB leak does not leak live sessions
+    id: id(),
+    userId: text("user_id").notNull(),
+    tenantId: text("tenant_id"),
+    branchId: text("branch_id"),
+    impersonatorId: text("impersonator_id"),
+    expiresAt: integer("expires_at").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("sessions_user_idx").on(t.userId)],
+);
+
+// ───────────── Settings & audit ─────────────
+
+export const tenantSettings = sqliteTable("tenant_settings", {
+  tenantId: text("tenant_id").primaryKey(),
+  shopName: text("shop_name").notNull(),
+  logoKey: text("logo_key"),
+  primaryColor: text("primary_color").notNull().default("#0f766e"),
+  themeMode: text("theme_mode", { enum: ["light", "dark", "system"] }).notNull().default("system"),
+  language: text("language", { enum: ["th", "en"] }).notNull().default("th"),
+  address: text("address"),
+  phone: text("phone"),
+  taxId: text("tax_id"),
+  receiptHeader: text("receipt_header"),
+  receiptFooter: text("receipt_footer"),
+  vatMode: text("vat_mode", { enum: ["none", "included", "excluded"] }).notNull().default("none"),
+  vatRate: integer("vat_rate").notNull().default(700),
+  serviceChargeRate: integer("service_charge_rate").notNull().default(0),
+  promptpayId: text("promptpay_id"),
+  stockDeductOn: text("stock_deduct_on", { enum: ["send", "pay"] }).notNull().default("pay"),
+  updatedAt: integer("updated_at").notNull(),
+});
+
+export const auditLogs = sqliteTable(
+  "audit_logs",
+  {
+    id: id(),
+    tenantId: text("tenant_id"),
+    userId: text("user_id"),
+    action: text("action").notNull(),
+    entity: text("entity"),
+    entityId: text("entity_id"),
+    data: text("data", { mode: "json" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("audit_tenant_created_idx").on(t.tenantId, t.createdAt)],
+);
+
+// Monotonic counters (order numbers, receipt numbers) per tenant.
+export const counters = sqliteTable(
+  "counters",
+  {
+    tenantId: tenantId(),
+    key: text("key").notNull(),
+    value: integer("value").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.key] })],
+);
+
+// ───────────── Menu ─────────────
+
+export const categories = sqliteTable(
+  "categories",
+  {
+    id: id(),
+    tenantId: tenantId(),
+    name: text("name").notNull(),
+    station: text("station", { enum: ["kitchen", "bar"] }).notNull().default("kitchen"),
+    sort: integer("sort").notNull().default(0),
+    active: integer("active", { mode: "boolean" }).notNull().default(true),
+  },
+  (t) => [index("categories_tenant_idx").on(t.tenantId)],
+);
+
+export const products = sqliteTable(
+  "products",
+  {
+    id: id(),
+    tenantId: tenantId(),
+    categoryId: text("category_id"),
+    name: text("name").notNull(),
+    sku: text("sku"),
+    price: integer("price").notNull(),
+    imageKey: text("image_key"),
+    sort: integer("sort").notNull().default(0),
+    active: integer("active", { mode: "boolean" }).notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (t) => [index("products_tenant_idx").on(t.tenantId)],
+);
+
+export const productVariants = sqliteTable(
+  "product_variants",
+  {
+    id: id(),
+    tenantId: tenantId(),
+    productId: text("product_id").notNull(),
+    name: text("name").notNull(),
+    priceDelta: integer("price_delta").notNull().default(0),
+    sort: integer("sort").notNull().default(0),
+  },
+  (t) => [index("variants_product_idx").on(t.productId)],
+);
+
+export const modifierGroups = sqliteTable(
+  "modifier_groups",
+  {
+    id: id(),
+    tenantId: tenantId(),
+    name: text("name").notNull(),
+    minSelect: integer("min_select").notNull().default(0),
+    maxSelect: integer("max_select").notNull().default(1),
+    sort: integer("sort").notNull().default(0),
+  },
+  (t) => [index("modgroups_tenant_idx").on(t.tenantId)],
+);
+
+export const modifiers = sqliteTable(
+  "modifiers",
+  {
+    id: id(),
+    tenantId: tenantId(),
+    groupId: text("group_id").notNull(),
+    name: text("name").notNull(),
+    priceDelta: integer("price_delta").notNull().default(0),
+    sort: integer("sort").notNull().default(0),
+    active: integer("active", { mode: "boolean" }).notNull().default(true),
+  },
+  (t) => [index("modifiers_group_idx").on(t.groupId)],
+);
+
+export const productModifierGroups = sqliteTable(
+  "product_modifier_groups",
+  {
+    tenantId: tenantId(),
+    productId: text("product_id").notNull(),
+    groupId: text("group_id").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.productId, t.groupId] })],
+);
+
+// ───────────── Floor ─────────────
+
+export const zones = sqliteTable(
+  "zones",
+  {
+    id: id(),
+    tenantId: tenantId(),
+    branchId: text("branch_id").notNull(),
+    name: text("name").notNull(),
+    sort: integer("sort").notNull().default(0),
+  },
+  (t) => [index("zones_branch_idx").on(t.tenantId, t.branchId)],
+);
+
+export const diningTables = sqliteTable(
+  "dining_tables",
+  {
+    id: id(),
+    tenantId: tenantId(),
+    branchId: text("branch_id").notNull(),
+    zoneId: text("zone_id"),
+    name: text("name").notNull(),
+    seats: integer("seats").notNull().default(4),
+    sort: integer("sort").notNull().default(0),
+    active: integer("active", { mode: "boolean" }).notNull().default(true),
+  },
+  (t) => [index("tables_branch_idx").on(t.tenantId, t.branchId)],
+);
+
+// ───────────── Sales ─────────────
+
+export const channels = sqliteTable(
+  "channels",
+  {
+    id: id(),
+    tenantId: tenantId(),
+    name: text("name").notNull(),
+    type: text("type", { enum: ["dine_in", "takeaway", "delivery"] }).notNull(),
+    gpRate: integer("gp_rate").notNull().default(0),
+    sort: integer("sort").notNull().default(0),
+    active: integer("active", { mode: "boolean" }).notNull().default(true),
+  },
+  (t) => [index("channels_tenant_idx").on(t.tenantId)],
+);
+
+export const shifts = sqliteTable(
+  "shifts",
+  {
+    id: id(),
+    tenantId: tenantId(),
+    branchId: text("branch_id").notNull(),
+    openedBy: text("opened_by").notNull(),
+    openedAt: integer("opened_at").notNull(),
+    openingCash: integer("opening_cash").notNull(),
+    closedBy: text("closed_by"),
+    closedAt: integer("closed_at"),
+    closingCash: integer("closing_cash"),
+    expectedCash: integer("expected_cash"),
+    note: text("note"),
+  },
+  (t) => [index("shifts_branch_idx").on(t.tenantId, t.branchId, t.openedAt)],
+);
+
+export const ORDER_STATUSES = ["open", "paid", "void"] as const;
+
+export const orders = sqliteTable(
+  "orders",
+  {
+    id: id(),
+    tenantId: tenantId(),
+    branchId: text("branch_id").notNull(),
+    orderNo: text("order_no").notNull(),
+    receiptNo: text("receipt_no"),
+    channelId: text("channel_id").notNull(),
+    channelType: text("channel_type", { enum: ["dine_in", "takeaway", "delivery"] }).notNull(),
+    tableId: text("table_id"),
+    shiftId: text("shift_id"),
+    status: text("status", { enum: ORDER_STATUSES }).notNull().default("open"),
+    customerName: text("customer_name"),
+    externalRef: text("external_ref"),
+    note: text("note"),
+    subtotal: integer("subtotal").notNull().default(0),
+    discount: integer("discount").notNull().default(0),
+    serviceCharge: integer("service_charge").notNull().default(0),
+    vat: integer("vat").notNull().default(0),
+    total: integer("total").notNull().default(0),
+    gpAmount: integer("gp_amount").notNull().default(0),
+    stockDeducted: integer("stock_deducted", { mode: "boolean" }).notNull().default(false),
+    createdBy: text("created_by").notNull(),
+    createdAt: createdAt(),
+    paidAt: integer("paid_at"),
+    voidedBy: text("voided_by"),
+    voidReason: text("void_reason"),
+  },
+  (t) => [
+    index("orders_branch_status_idx").on(t.tenantId, t.branchId, t.status),
+    index("orders_tenant_created_idx").on(t.tenantId, t.createdAt),
+  ],
+);
+
+export const KITCHEN_STATUSES = ["new", "sent", "preparing", "ready", "served", "void"] as const;
+
+export type ModifierSnapshot = { id: string; name: string; priceDelta: number };
+
+export const orderItems = sqliteTable(
+  "order_items",
+  {
+    id: id(),
+    tenantId: tenantId(),
+    orderId: text("order_id").notNull(),
+    productId: text("product_id").notNull(),
+    variantId: text("variant_id"),
+    name: text("name").notNull(),
+    variantName: text("variant_name"),
+    modifiers: text("modifiers", { mode: "json" }).$type<ModifierSnapshot[]>().notNull(),
+    unitPrice: integer("unit_price").notNull(),
+    qty: integer("qty").notNull(),
+    lineTotal: integer("line_total").notNull(),
+    note: text("note"),
+    station: text("station", { enum: ["kitchen", "bar"] }).notNull().default("kitchen"),
+    kitchenStatus: text("kitchen_status", { enum: KITCHEN_STATUSES }).notNull().default("new"),
+    sentAt: integer("sent_at"),
+    updatedAt: integer("updated_at").notNull(),
+  },
+  (t) => [
+    index("items_order_idx").on(t.orderId),
+    index("items_kitchen_idx").on(t.tenantId, t.kitchenStatus),
+  ],
+);
+
+export const payments = sqliteTable(
+  "payments",
+  {
+    id: id(),
+    tenantId: tenantId(),
+    orderId: text("order_id").notNull(),
+    method: text("method", { enum: ["cash", "promptpay", "delivery"] }).notNull(),
+    amount: integer("amount").notNull(),
+    received: integer("received"),
+    change: integer("change"),
+    ref: text("ref"),
+    createdBy: text("created_by").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("payments_order_idx").on(t.orderId)],
+);

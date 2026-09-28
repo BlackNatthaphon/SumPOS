@@ -1,0 +1,108 @@
+import { Hono } from "hono";
+import { and, asc, eq } from "drizzle-orm";
+import * as schema from "../../db/schema";
+import { channelSchema, tableSchema, zoneSchema } from "../../shared/schemas";
+import type { AppEnv } from "../env";
+import { requirePerm, requireTenant, requireUser } from "../middleware";
+import { body, ctx, fail, newId } from "../lib/http";
+
+export const floorRoutes = new Hono<AppEnv>()
+  .use(requireTenant, requireUser)
+  /** Zones and tables of the current branch, each table with its open order (if any). */
+  .get("/", async (c) => {
+    const { tenantId, branchId } = ctx(c);
+    const db = c.var.db;
+    const [zones, tables, open] = await db.batch([
+      db.select().from(schema.zones).where(and(eq(schema.zones.tenantId, tenantId), eq(schema.zones.branchId, branchId))).orderBy(asc(schema.zones.sort)),
+      db.select().from(schema.diningTables).where(and(eq(schema.diningTables.tenantId, tenantId), eq(schema.diningTables.branchId, branchId))).orderBy(asc(schema.diningTables.sort)),
+      db
+        .select({ id: schema.orders.id, tableId: schema.orders.tableId, orderNo: schema.orders.orderNo, total: schema.orders.total, createdAt: schema.orders.createdAt })
+        .from(schema.orders)
+        .where(and(eq(schema.orders.tenantId, tenantId), eq(schema.orders.branchId, branchId), eq(schema.orders.status, "open"))),
+    ]);
+    return c.json({
+      zones,
+      tables: tables.map((t) => ({ ...t, openOrder: open.find((o) => o.tableId === t.id) ?? null })),
+    });
+  })
+
+  .post("/zones", requirePerm("tables.manage"), async (c) => {
+    const { tenantId, branchId } = ctx(c);
+    const input = await body(c, zoneSchema);
+    const id = newId();
+    await c.var.db.insert(schema.zones).values({ id, tenantId, branchId, ...input });
+    return c.json({ id }, 201);
+  })
+  .put("/zones/:id", requirePerm("tables.manage"), async (c) => {
+    const { tenantId } = ctx(c);
+    const input = await body(c, zoneSchema);
+    const res = await c.var.db
+      .update(schema.zones)
+      .set(input)
+      .where(and(eq(schema.zones.id, c.req.param("id")), eq(schema.zones.tenantId, tenantId)))
+      .returning({ id: schema.zones.id });
+    if (!res.length) fail(404, "ไม่พบโซน");
+    return c.json({ ok: true });
+  })
+  .delete("/zones/:id", requirePerm("tables.manage"), async (c) => {
+    const { tenantId } = ctx(c);
+    const id = c.req.param("id");
+    await c.var.db.batch([
+      c.var.db.update(schema.diningTables).set({ zoneId: null }).where(and(eq(schema.diningTables.tenantId, tenantId), eq(schema.diningTables.zoneId, id))),
+      c.var.db.delete(schema.zones).where(and(eq(schema.zones.id, id), eq(schema.zones.tenantId, tenantId))),
+    ]);
+    return c.json({ ok: true });
+  })
+
+  .post("/tables", requirePerm("tables.manage"), async (c) => {
+    const { tenantId, branchId } = ctx(c);
+    const input = await body(c, tableSchema);
+    const id = newId();
+    await c.var.db.insert(schema.diningTables).values({ id, tenantId, branchId, ...input });
+    return c.json({ id }, 201);
+  })
+  .put("/tables/:id", requirePerm("tables.manage"), async (c) => {
+    const { tenantId } = ctx(c);
+    const input = await body(c, tableSchema);
+    const res = await c.var.db
+      .update(schema.diningTables)
+      .set(input)
+      .where(and(eq(schema.diningTables.id, c.req.param("id")), eq(schema.diningTables.tenantId, tenantId)))
+      .returning({ id: schema.diningTables.id });
+    if (!res.length) fail(404, "ไม่พบโต๊ะ");
+    return c.json({ ok: true });
+  })
+  .delete("/tables/:id", requirePerm("tables.manage"), async (c) => {
+    const { tenantId } = ctx(c);
+    await c.var.db
+      .delete(schema.diningTables)
+      .where(and(eq(schema.diningTables.id, c.req.param("id")), eq(schema.diningTables.tenantId, tenantId)));
+    return c.json({ ok: true });
+  });
+
+export const channelRoutes = new Hono<AppEnv>()
+  .use(requireTenant, requireUser)
+  .get("/", async (c) => {
+    const rows = await c.var.db
+      .select()
+      .from(schema.channels)
+      .where(eq(schema.channels.tenantId, c.var.tenant!.id))
+      .orderBy(asc(schema.channels.sort));
+    return c.json({ channels: rows });
+  })
+  .post("/", requirePerm("settings.manage"), async (c) => {
+    const input = await body(c, channelSchema);
+    const id = newId();
+    await c.var.db.insert(schema.channels).values({ id, tenantId: c.var.tenant!.id, ...input });
+    return c.json({ id }, 201);
+  })
+  .put("/:id", requirePerm("settings.manage"), async (c) => {
+    const input = await body(c, channelSchema);
+    const res = await c.var.db
+      .update(schema.channels)
+      .set(input)
+      .where(and(eq(schema.channels.id, c.req.param("id")), eq(schema.channels.tenantId, c.var.tenant!.id)))
+      .returning({ id: schema.channels.id });
+    if (!res.length) fail(404, "ไม่พบช่องทาง");
+    return c.json({ ok: true });
+  });

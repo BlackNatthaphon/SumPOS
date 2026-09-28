@@ -1,0 +1,115 @@
+import { useEffect, useState } from "react";
+import { useMutation } from "@tanstack/react-query";
+import QRCode from "qrcode";
+import { promptPayPayload } from "../../../shared/promptpay";
+import { toSatang } from "../../../shared/money";
+import { api } from "../../lib/api";
+import { baht } from "../../lib/format";
+import type { Order, Settings } from "../../lib/types";
+import { Button, cx, ErrorText, Field, Input, Modal } from "../../components/ui";
+
+type Method = "cash" | "promptpay" | "delivery";
+
+export function PayModal({ order, settings, onClose, onPaid }: { order: Order; settings: Settings; onClose: () => void; onPaid: () => void }) {
+  const isDelivery = order.channelType === "delivery";
+  const [method, setMethod] = useState<Method>(isDelivery ? "delivery" : "cash");
+  const [received, setReceived] = useState("");
+  const [ref, setRef] = useState(order.externalRef ?? "");
+  const [qr, setQr] = useState<string | null>(null);
+
+  const receivedSatang = received ? toSatang(Number(received)) : order.total;
+  const change = receivedSatang - order.total;
+
+  useEffect(() => {
+    if (method !== "promptpay" || !settings.promptpayId) return;
+    QRCode.toDataURL(promptPayPayload(settings.promptpayId, order.total), { width: 280, margin: 1 }).then(setQr);
+  }, [method, settings.promptpayId, order.total]);
+
+  const pay = useMutation({
+    mutationFn: () =>
+      api.post(`/orders/${order.id}/pay`, {
+        method,
+        ...(method === "cash" ? { received: receivedSatang } : {}),
+        ...(ref.trim() ? { ref: ref.trim() } : {}),
+      }),
+    onSuccess: onPaid,
+  });
+
+  const quick = [...new Set([order.total, ...[10000, 50000, 100000].filter((v) => v > order.total)])];
+  const methods: { key: Method; label: string }[] = isDelivery
+    ? [{ key: "delivery", label: "Delivery" }]
+    : [
+        { key: "cash", label: "เงินสด" },
+        { key: "promptpay", label: "PromptPay" },
+      ];
+
+  return (
+    <Modal open onClose={onClose} title={`ชำระเงิน ${baht(order.total)}`}>
+      <div className="mb-4 grid grid-cols-2 gap-2">
+        {methods.map((m) => (
+          <button
+            key={m.key}
+            onClick={() => setMethod(m.key)}
+            aria-pressed={method === m.key}
+            className={cx("h-12 rounded-lg border font-medium", method === m.key ? "border-brand bg-brand text-brand-fg" : "border-line")}
+          >
+            {m.label}
+          </button>
+        ))}
+      </div>
+
+      {method === "cash" && (
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-2">
+            {quick.map((v) => (
+              <Button key={v} variant="secondary" size="lg" onClick={() => setReceived(String(v / 100))}>
+                {v === order.total ? "พอดี" : baht(v)}
+              </Button>
+            ))}
+          </div>
+          <Field label="รับเงินมา (บาท)">
+            <Input type="number" inputMode="decimal" min={0} step="0.01" value={received} onChange={(e) => setReceived(e.target.value)} placeholder={String(order.total / 100)} className="h-12 text-lg" />
+          </Field>
+          <div className={cx("rounded-lg p-3 text-center text-lg", change < 0 ? "bg-danger/10 text-danger" : "bg-ok/10")}>
+            {change < 0 ? `ขาดอีก ${baht(-change)}` : `เงินทอน ${baht(change)}`}
+          </div>
+        </div>
+      )}
+
+      {method === "promptpay" &&
+        (settings.promptpayId ? (
+          <div className="flex flex-col items-center gap-2">
+            {qr ? <img src={qr} alt="PromptPay QR" width={280} height={280} className="rounded-lg bg-white p-2" /> : <div className="h-[280px]" />}
+            <div className="text-sm text-muted">สแกนจ่าย {baht(order.total)} — ตรวจสอบยอดเข้าก่อนกดยืนยัน</div>
+          </div>
+        ) : (
+          <p className="text-danger">ยังไม่ได้ตั้งค่า PromptPay ID ที่ “ตั้งค่าร้าน”</p>
+        ))}
+
+      {method === "delivery" && (
+        <div className="space-y-2">
+          <p className="text-muted">
+            ยอดจะเก็บโดย {order.channel?.name}
+            {order.gpAmount > 0 && ` (หัก GP ${baht(order.gpAmount)})`}
+          </p>
+          <Field label="เลขออเดอร์จากแอป (ถ้ามี)">
+            <Input value={ref} onChange={(e) => setRef(e.target.value)} maxLength={100} />
+          </Field>
+        </div>
+      )}
+
+      <div className="mt-5 space-y-2">
+        <ErrorText error={pay.error} />
+        <Button
+          size="lg"
+          className="w-full"
+          loading={pay.isPending}
+          disabled={(method === "cash" && change < 0) || (method === "promptpay" && !settings.promptpayId)}
+          onClick={() => pay.mutate()}
+        >
+          ยืนยันรับชำระ
+        </Button>
+      </div>
+    </Modal>
+  );
+}

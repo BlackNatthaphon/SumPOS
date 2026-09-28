@@ -1,0 +1,28 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "pos-saas",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-09-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/files/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "pos-db",
+      "database_id": "cf73efe2-0f13-4433-aad1-d74d13ac4bd3",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "pos-files" }],
+  "kv_namespaces": [{ "binding": "KV", "id": "d56b377ba2b14a5484dacc9b778ac095" }],
+  "durable_objects": {
+    "bindings": [{ "name": "KITCHEN", "class_name": "KitchenHub" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["KitchenHub"] }],
+  // ร้านแต่ละร้านอยู่ที่ https://pos.blacktech.digital/s/{slug}
+  "routes": [{ "pattern": "pos.blacktech.digital", "custom_domain": true }],
+  "observability": { "enabled": true }
+}
