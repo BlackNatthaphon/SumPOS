@@ -242,6 +242,7 @@ export function OrderPage() {
           order={order}
           settings={settings}
           onClose={() => setDialog(null)}
+          onPay={(p) => api.post(`/orders/${order.id}/pay`, p)}
           onPaid={() => {
             refresh();
             qc.invalidateQueries({ queryKey: ["shift"] });

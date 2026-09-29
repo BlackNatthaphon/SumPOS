@@ -12,13 +12,16 @@ export const PERMISSIONS = [
   "settings.manage",
   "users.manage",
   "stock.manage",
+  "billing.manage",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
+
+const OWNER_ONLY: readonly Permission[] = ["users.manage", "settings.manage", "billing.manage"];
 
 const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   owner: PERMISSIONS,
   superadmin: PERMISSIONS,
-  manager: PERMISSIONS.filter((p) => p !== "users.manage" && p !== "settings.manage"),
+  manager: PERMISSIONS.filter((p) => !OWNER_ONLY.includes(p)),
   cashier: ["pos", "kds", "shift.manage"],
   kitchen: ["kds"],
 };

@@ -183,6 +183,7 @@ export interface KdsItem extends OrderItem {
 export interface ShiftSummary {
   byMethod: { method: string; amount: number; count: number }[];
   counts: { status: string; count: number; total: number; discount: number }[];
+  drawerExpenses: number;
   expectedCash: number;
 }
 
@@ -204,5 +205,158 @@ export interface StaffUser {
   role: Role;
   active: boolean;
   hasPin: boolean;
+  createdAt: number;
+}
+
+// ───────────── Platform / billing ─────────────
+
+export interface Plan {
+  id: string;
+  code: string;
+  name: string;
+  priceMonthly: number;
+  maxBranches: number;
+  maxUsers: number;
+  maxProducts: number;
+  active: boolean;
+  tenantCount?: number;
+}
+
+export type TenantStatus = "trial" | "active" | "suspended";
+
+export interface Subscription {
+  id: string;
+  planId: string | null;
+  months: number;
+  startsAt: number;
+  endsAt: number;
+  amount: number;
+  status: "pending" | "approved" | "rejected";
+  note: string | null;
+  createdAt: number;
+  reviewedAt: number | null;
+}
+
+export interface RenewalRequest extends Subscription {
+  tenantId: string;
+  tenantName: string;
+  tenantSlug: string;
+  paidUntil: number;
+  hasSlip: boolean;
+}
+
+export interface PlatformPayment {
+  promptpayId: string | null;
+  bankName: string | null;
+  accountName: string | null;
+  accountNo: string | null;
+  contact: string | null;
+  note: string | null;
+}
+
+export interface Billing {
+  status: TenantStatus;
+  paidUntil: number;
+  plan: Plan | null;
+  plans: Plan[];
+  history: Subscription[];
+  payment: PlatformPayment;
+}
+
+export interface AdminTenantRow {
+  id: string;
+  slug: string;
+  name: string;
+  status: TenantStatus;
+  planId: string | null;
+  paidUntil: number;
+  createdAt: number;
+  ownerEmail: string | null;
+  orders30d: number;
+  sales30d: number;
+  lastOrderAt: number | null;
+  hasPending: boolean;
+}
+
+export interface AdminTenantDetail {
+  id: string;
+  slug: string;
+  name: string;
+  status: TenantStatus;
+  planId: string | null;
+  paidUntil: number;
+  createdAt: number;
+  logoUrl: string | null;
+  phone: string | null;
+  users: { id: string; name: string; email: string; role: string; active: boolean }[];
+  subscriptions: Subscription[];
+  usage: { products: number; activeUsers: number; orders30d: number; sales30d: number; lastOrderAt: number | null };
+}
+
+export interface AdminStats {
+  byStatus: { status: TenantStatus; n: number }[];
+  expiringSoon: { id: string; slug: string; name: string; status: TenantStatus; paidUntil: number }[];
+  expiredCount: number;
+  pendingCount: number;
+  revenue30d: number;
+}
+
+// ───────────── Stock ─────────────
+
+export interface Ingredient {
+  id: string;
+  name: string;
+  unit: string;
+  purchaseUnit: string | null;
+  purchaseFactor: number;
+  minLevel: number;
+  /** satang per base unit */
+  avgCost: number;
+  active: boolean;
+  onHand: number;
+}
+
+export interface RecipeLineRow {
+  id: string;
+  productId: string | null;
+  variantId: string | null;
+  modifierId: string | null;
+  ingredientId: string;
+  qty: number;
+}
+
+export interface Supplier {
+  id: string;
+  name: string;
+  phone: string | null;
+  note: string | null;
+  active: boolean;
+}
+
+export interface GoodsReceipt {
+  id: string;
+  docNo: string | null;
+  note: string | null;
+  total: number;
+  createdAt: number;
+  supplierName: string | null;
+  userName: string | null;
+  items: { id: string; ingredientId: string; name: string; unit: string; qty: number; unitPrice: number; lineTotal: number }[];
+}
+
+export type MovementType = "sale" | "sale_return" | "receive" | "adjust" | "waste" | "count";
+
+export interface StockMovement {
+  id: string;
+  ingredientId: string;
+  name: string;
+  unit: string;
+  type: MovementType;
+  qty: number;
+  unitCost: number;
+  refType: string | null;
+  refId: string | null;
+  note: string | null;
+  userName: string | null;
   createdAt: number;
 }

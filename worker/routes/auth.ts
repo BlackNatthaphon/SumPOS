@@ -10,11 +10,12 @@ import { body, fail } from "../lib/http";
 import { clearSessionCookie, createSession, setSessionCookie } from "../lib/session";
 import { rateLimit } from "../lib/rate-limit";
 import { auditLog } from "../lib/audit";
+import { tenantApiPath } from "../lib/tenant";
 
 // Verified against when the user does not exist, so timing does not reveal valid emails.
-const DUMMY_HASH = "pbkdf2$100000$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+export const DUMMY_HASH = "pbkdf2$100000$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
 
-const clientIp = (req: Request) => req.headers.get("cf-connecting-ip") ?? "local";
+export const clientIp = (req: Request) => req.headers.get("cf-connecting-ip") ?? "local";
 
 export const authRoutes = new Hono<AppEnv>()
   .use(requireTenant)
@@ -30,7 +31,7 @@ export const authRoutes = new Hono<AppEnv>()
     if (!user || !ok || !user.active) return fail(401, "อีเมลหรือรหัสผ่านไม่ถูกต้อง");
 
     const token = await createSession(c.var.db, { userId: user.id, tenantId: user.tenantId });
-    setSessionCookie(c, token, tenant.slug);
+    setSessionCookie(c, token, tenantApiPath(tenant.slug));
     await auditLog(c.var.db, { id: user.id, tenantId: user.tenantId, impersonatorId: null }, "auth.login");
     return c.json({ ok: true });
   })
@@ -38,7 +39,7 @@ export const authRoutes = new Hono<AppEnv>()
   .post("/logout", async (c) => {
     const user = c.var.user;
     if (user) await c.var.db.delete(schema.sessions).where(eq(schema.sessions.id, user.sessionId));
-    clearSessionCookie(c, c.var.tenant!.slug);
+    clearSessionCookie(c, tenantApiPath(c.var.tenant!.slug));
     return c.json({ ok: true });
   })
 
@@ -91,6 +92,6 @@ export const authRoutes = new Hono<AppEnv>()
       tenantId: target.tenantId,
       branchId: current.branchId,
     });
-    setSessionCookie(c, token, c.var.tenant!.slug);
+    setSessionCookie(c, token, tenantApiPath(c.var.tenant!.slug));
     return c.json({ ok: true });
   });

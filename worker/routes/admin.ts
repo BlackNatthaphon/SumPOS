@@ -1,0 +1,357 @@
+import { Hono } from "hono";
+import { and, asc, count, desc, eq, gte, inArray, isNull, like, max, or, sql, sum } from "drizzle-orm";
+import * as schema from "../../db/schema";
+import { extendSchema, loginSchema, planSchema, platformPaymentSchema, reviewSchema, tenantStatusSchema } from "../../shared/schemas";
+import { isValidPromptPayId } from "../../shared/promptpay";
+import { DAY_MS } from "../../shared/time";
+import type { AppEnv, DB } from "../env";
+import { requireSuperAdmin } from "../middleware";
+import { body, fail, newId } from "../lib/http";
+import { verifyPassword } from "../lib/crypto";
+import { rateLimit } from "../lib/rate-limit";
+import { auditLog } from "../lib/audit";
+import { clearSessionCookie, createSession, IMPERSONATION_TTL_MS, setSessionCookie } from "../lib/session";
+import { ADMIN_API_PATH, tenantApiPath, tenantAppPath } from "../lib/tenant";
+import { renewalPeriod } from "../lib/plans";
+import { getPlatformPayment, savePlatformPayment } from "../lib/platform-settings";
+import { clientIp, DUMMY_HASH } from "./auth";
+import { subscriptionCols } from "./billing";
+import { fileUrl } from "./settings";
+
+async function loadTenant(db: DB, id: string) {
+  const t = await db.query.tenants.findFirst({ where: eq(schema.tenants.id, id) });
+  if (!t) return fail(404, "ไม่พบร้านค้า");
+  return t;
+}
+
+/** Tenant-scoped audit entry written by a platform admin. */
+const adminAudit = (db: DB, adminId: string, tenantId: string, action: string, data?: Record<string, unknown>) =>
+  auditLog(db, { id: adminId, tenantId, impersonatorId: null }, action, { type: "tenant", id: tenantId }, { ...data, byPlatformAdmin: true });
+
+/** Applies an approved renewal: extends paid_until and moves the plan/status along. */
+function applyRenewal(db: DB, tenant: { id: string; status: string }, planId: string, endsAt: number) {
+  return db
+    .update(schema.tenants)
+    .set({ paidUntil: endsAt, planId, status: tenant.status === "suspended" ? "suspended" : "active" })
+    .where(eq(schema.tenants.id, tenant.id));
+}
+
+const authRoutes = new Hono<AppEnv>()
+  .post("/login", async (c) => {
+    const input = await body(c, loginSchema);
+    await rateLimit(c.env, `admin-login:${clientIp(c.req.raw)}`, 10, 600);
+    const user = await c.var.db.query.users.findFirst({
+      where: and(eq(schema.users.email, input.email), isNull(schema.users.tenantId), eq(schema.users.role, "superadmin")),
+    });
+    const ok = await verifyPassword(input.password, user?.passwordHash ?? DUMMY_HASH);
+    if (!user || !ok || !user.active) return fail(401, "อีเมลหรือรหัสผ่านไม่ถูกต้อง");
+    const token = await createSession(c.var.db, { userId: user.id, tenantId: null });
+    setSessionCookie(c, token, ADMIN_API_PATH);
+    await auditLog(c.var.db, { id: user.id, tenantId: null, impersonatorId: null }, "admin.login");
+    return c.json({ ok: true });
+  })
+  .post("/logout", async (c) => {
+    const user = c.var.user;
+    if (user) await c.var.db.delete(schema.sessions).where(eq(schema.sessions.id, user.sessionId));
+    clearSessionCookie(c, ADMIN_API_PATH);
+    return c.json({ ok: true });
+  })
+  .get("/me", (c) => {
+    const u = c.var.user;
+    return c.json({ user: u?.role === "superadmin" ? { id: u.id, name: u.name, email: u.email } : null });
+  });
+
+const protectedRoutes = new Hono<AppEnv>()
+  .use(requireSuperAdmin)
+
+  .get("/stats", async (c) => {
+    const db = c.var.db;
+    const now = Date.now();
+    const [byStatus, expiringSoon, expired, pending, revenue] = await Promise.all([
+      db.select({ status: schema.tenants.status, n: count() }).from(schema.tenants).groupBy(schema.tenants.status),
+      db
+        .select({ id: schema.tenants.id, slug: schema.tenants.slug, name: schema.tenants.name, status: schema.tenants.status, paidUntil: schema.tenants.paidUntil })
+        .from(schema.tenants)
+        .where(and(gte(schema.tenants.paidUntil, now), sql`${schema.tenants.paidUntil} < ${now + 7 * DAY_MS}`, sql`${schema.tenants.status} <> 'suspended'`))
+        .orderBy(asc(schema.tenants.paidUntil)),
+      db.select({ n: count() }).from(schema.tenants).where(and(sql`${schema.tenants.paidUntil} < ${now}`, sql`${schema.tenants.status} <> 'suspended'`)),
+      db.select({ n: count() }).from(schema.subscriptions).where(eq(schema.subscriptions.status, "pending")),
+      db
+        .select({ total: sum(schema.subscriptions.amount) })
+        .from(schema.subscriptions)
+        .where(and(eq(schema.subscriptions.status, "approved"), gte(schema.subscriptions.reviewedAt, now - 30 * DAY_MS))),
+    ]);
+    return c.json({
+      byStatus,
+      expiringSoon,
+      expiredCount: expired[0].n,
+      pendingCount: pending[0].n,
+      revenue30d: Number(revenue[0].total ?? 0),
+    });
+  })
+
+  // ── tenants
+  .get("/tenants", async (c) => {
+    const db = c.var.db;
+    const q = c.req.query("q")?.trim();
+    const status = c.req.query("status");
+    const since = Date.now() - 30 * DAY_MS;
+    const filters = [
+      q ? or(like(schema.tenants.name, `%${q}%`), like(schema.tenants.slug, `%${q}%`)) : undefined,
+      status === "trial" || status === "active" || status === "suspended" ? eq(schema.tenants.status, status) : undefined,
+      status === "expired" ? sql`${schema.tenants.paidUntil} < ${Date.now()}` : undefined,
+    ];
+    const tenants = await db
+      .select({
+        id: schema.tenants.id,
+        slug: schema.tenants.slug,
+        name: schema.tenants.name,
+        status: schema.tenants.status,
+        planId: schema.tenants.planId,
+        paidUntil: schema.tenants.paidUntil,
+        createdAt: schema.tenants.createdAt,
+      })
+      .from(schema.tenants)
+      .where(and(...filters))
+      .orderBy(desc(schema.tenants.createdAt))
+      .limit(500);
+    const ids = tenants.map((t) => t.id);
+    const [usage, owners, pending] = ids.length
+      ? await Promise.all([
+          db
+            .select({ tenantId: schema.orders.tenantId, orders: count(), sales: sum(schema.orders.total), lastOrderAt: max(schema.orders.createdAt) })
+            .from(schema.orders)
+            .where(and(inArray(schema.orders.tenantId, ids), eq(schema.orders.status, "paid"), gte(schema.orders.createdAt, since)))
+            .groupBy(schema.orders.tenantId),
+          db
+            .select({ tenantId: schema.users.tenantId, email: schema.users.email })
+            .from(schema.users)
+            .where(and(inArray(schema.users.tenantId, ids), eq(schema.users.role, "owner")))
+            .orderBy(asc(schema.users.createdAt)),
+          db
+            .select({ tenantId: schema.subscriptions.tenantId })
+            .from(schema.subscriptions)
+            .where(and(inArray(schema.subscriptions.tenantId, ids), eq(schema.subscriptions.status, "pending"))),
+        ])
+      : [[], [], []];
+    return c.json({
+      tenants: tenants.map((t) => {
+        const u = usage.find((x) => x.tenantId === t.id);
+        return {
+          ...t,
+          ownerEmail: owners.find((o) => o.tenantId === t.id)?.email ?? null,
+          orders30d: u?.orders ?? 0,
+          sales30d: Number(u?.sales ?? 0),
+          lastOrderAt: u?.lastOrderAt ?? null,
+          hasPending: pending.some((p) => p.tenantId === t.id),
+        };
+      }),
+    });
+  })
+
+  .get("/tenants/:id", async (c) => {
+    const db = c.var.db;
+    const tenant = await loadTenant(db, c.req.param("id"));
+    const since = Date.now() - 30 * DAY_MS;
+    const [settings, users, subs, productCount, usage] = await Promise.all([
+      db.query.tenantSettings.findFirst({ where: eq(schema.tenantSettings.tenantId, tenant.id) }),
+      db
+        .select({ id: schema.users.id, name: schema.users.name, email: schema.users.email, role: schema.users.role, active: schema.users.active })
+        .from(schema.users)
+        .where(eq(schema.users.tenantId, tenant.id))
+        .orderBy(asc(schema.users.createdAt)),
+      db.select(subscriptionCols).from(schema.subscriptions).where(eq(schema.subscriptions.tenantId, tenant.id)).orderBy(desc(schema.subscriptions.createdAt)),
+      db.select({ n: count() }).from(schema.products).where(eq(schema.products.tenantId, tenant.id)),
+      db
+        .select({ orders: count(), sales: sum(schema.orders.total), lastOrderAt: max(schema.orders.createdAt) })
+        .from(schema.orders)
+        .where(and(eq(schema.orders.tenantId, tenant.id), eq(schema.orders.status, "paid"), gte(schema.orders.createdAt, since))),
+    ]);
+    return c.json({
+      tenant: {
+        ...tenant,
+        logoUrl: fileUrl(settings?.logoKey ?? null),
+        phone: settings?.phone ?? null,
+        users,
+        subscriptions: subs,
+        usage: {
+          products: productCount[0].n,
+          activeUsers: users.filter((u) => u.active).length,
+          orders30d: usage[0].orders,
+          sales30d: Number(usage[0].sales ?? 0),
+          lastOrderAt: usage[0].lastOrderAt,
+        },
+      },
+    });
+  })
+
+  /** Manual renewal, e.g. after a bank transfer confirmed outside the app. */
+  .post("/tenants/:id/extend", async (c) => {
+    const db = c.var.db;
+    const input = await body(c, extendSchema);
+    const tenant = await loadTenant(db, c.req.param("id"));
+    const plan = await db.query.plans.findFirst({ where: eq(schema.plans.id, input.planId) });
+    if (!plan) return fail(422, "ไม่พบแพ็กเกจ");
+    const now = Date.now();
+    const period = renewalPeriod(tenant.paidUntil, input.months, now);
+    const admin = c.var.user!;
+    await db.batch([
+      db.insert(schema.subscriptions).values({
+        id: newId(),
+        tenantId: tenant.id,
+        planId: plan.id,
+        months: input.months,
+        ...period,
+        amount: input.amount,
+        status: "approved",
+        note: input.note,
+        createdBy: admin.id,
+        reviewedBy: admin.id,
+        reviewedAt: now,
+        createdAt: now,
+      }),
+      applyRenewal(db, tenant, plan.id, period.endsAt),
+      adminAudit(db, admin.id, tenant.id, "admin.tenant.extend", { planId: plan.id, months: input.months, amount: input.amount }),
+    ]);
+    return c.json({ paidUntil: period.endsAt });
+  })
+
+  .post("/tenants/:id/status", async (c) => {
+    const db = c.var.db;
+    const { status } = await body(c, tenantStatusSchema);
+    const tenant = await loadTenant(db, c.req.param("id"));
+    await db.batch([
+      db.update(schema.tenants).set({ status }).where(eq(schema.tenants.id, tenant.id)),
+      // suspending signs everyone out of the shop
+      ...(status === "suspended" ? [db.delete(schema.sessions).where(eq(schema.sessions.tenantId, tenant.id))] : []),
+      adminAudit(db, c.var.user!.id, tenant.id, "admin.tenant.status", { from: tenant.status, to: status }),
+    ]);
+    return c.json({ ok: true });
+  })
+
+  .post("/tenants/:id/plan", async (c) => {
+    const db = c.var.db;
+    const { planId } = await body(c, extendSchema.pick({ planId: true }));
+    const tenant = await loadTenant(db, c.req.param("id"));
+    const plan = await db.query.plans.findFirst({ where: eq(schema.plans.id, planId) });
+    if (!plan) return fail(422, "ไม่พบแพ็กเกจ");
+    await db.batch([
+      db.update(schema.tenants).set({ planId }).where(eq(schema.tenants.id, tenant.id)),
+      adminAudit(db, c.var.user!.id, tenant.id, "admin.tenant.plan", { from: tenant.planId, to: planId }),
+    ]);
+    return c.json({ ok: true });
+  })
+
+  /** Opens the shop as its owner for support. Short-lived, and marked in the audit log. */
+  .post("/tenants/:id/impersonate", async (c) => {
+    const db = c.var.db;
+    const tenant = await loadTenant(db, c.req.param("id"));
+    if (tenant.status === "suspended") return fail(409, "ร้านถูกระงับอยู่ — เปิดใช้งานก่อนจึงจะเข้าดูได้");
+    const owner = await db.query.users.findFirst({
+      where: and(eq(schema.users.tenantId, tenant.id), eq(schema.users.role, "owner"), eq(schema.users.active, true)),
+      orderBy: asc(schema.users.createdAt),
+    });
+    if (!owner) return fail(409, "ร้านนี้ไม่มีเจ้าของที่ใช้งานอยู่");
+    const admin = c.var.user!;
+    const token = await createSession(db, { userId: owner.id, tenantId: tenant.id, impersonatorId: admin.id, ttlMs: IMPERSONATION_TTL_MS });
+    setSessionCookie(c, token, tenantApiPath(tenant.slug), IMPERSONATION_TTL_MS);
+    await adminAudit(db, admin.id, tenant.id, "admin.impersonate", { ownerId: owner.id });
+    return c.json({ redirect: `${tenantAppPath(tenant.slug)}/admin` });
+  })
+
+  // ── renewal requests (payment slips)
+  .get("/subscriptions", async (c) => {
+    const status = c.req.query("status") === "all" ? undefined : "pending";
+    const rows = await c.var.db
+      .select({ ...subscriptionCols, tenantId: schema.subscriptions.tenantId, tenantName: schema.tenants.name, tenantSlug: schema.tenants.slug, paidUntil: schema.tenants.paidUntil, hasSlip: sql<number>`${schema.subscriptions.slipKey} is not null` })
+      .from(schema.subscriptions)
+      .innerJoin(schema.tenants, eq(schema.tenants.id, schema.subscriptions.tenantId))
+      .where(status ? eq(schema.subscriptions.status, status) : undefined)
+      .orderBy(desc(schema.subscriptions.createdAt))
+      .limit(200);
+    return c.json({ subscriptions: rows.map((r) => ({ ...r, hasSlip: !!r.hasSlip })) });
+  })
+
+  .get("/subscriptions/:id/slip", async (c) => {
+    const sub = await c.var.db.query.subscriptions.findFirst({ where: eq(schema.subscriptions.id, c.req.param("id")) });
+    if (!sub?.slipKey) return c.notFound();
+    const obj = await c.env.FILES.get(sub.slipKey);
+    if (!obj) return c.notFound();
+    const headers = new Headers();
+    obj.writeHttpMetadata(headers);
+    headers.set("cache-control", "private, max-age=3600");
+    headers.set("x-content-type-options", "nosniff");
+    return new Response(obj.body, { headers });
+  })
+
+  .post("/subscriptions/:id/approve", async (c) => {
+    const db = c.var.db;
+    const { note } = await body(c, reviewSchema);
+    const sub = await db.query.subscriptions.findFirst({ where: eq(schema.subscriptions.id, c.req.param("id")) });
+    if (!sub) return fail(404, "ไม่พบรายการ");
+    if (sub.status !== "pending") return fail(409, "รายการนี้ถูกตรวจสอบไปแล้ว");
+    const tenant = await loadTenant(db, sub.tenantId);
+    const now = Date.now();
+    const period = renewalPeriod(tenant.paidUntil, sub.months, now);
+    const admin = c.var.user!;
+    const [updated] = await db.batch([
+      db
+        .update(schema.subscriptions)
+        .set({ status: "approved", ...period, note, reviewedBy: admin.id, reviewedAt: now })
+        .where(and(eq(schema.subscriptions.id, sub.id), eq(schema.subscriptions.status, "pending")))
+        .returning({ id: schema.subscriptions.id }),
+      applyRenewal(db, tenant, sub.planId ?? tenant.planId ?? "", period.endsAt),
+      adminAudit(db, admin.id, tenant.id, "admin.renewal.approve", { subscriptionId: sub.id, months: sub.months, amount: sub.amount }),
+    ]);
+    if (!updated.length) return fail(409, "รายการนี้ถูกตรวจสอบไปแล้ว");
+    return c.json({ paidUntil: period.endsAt });
+  })
+
+  .post("/subscriptions/:id/reject", async (c) => {
+    const db = c.var.db;
+    const { note } = await body(c, reviewSchema);
+    const admin = c.var.user!;
+    const res = await db
+      .update(schema.subscriptions)
+      .set({ status: "rejected", note, reviewedBy: admin.id, reviewedAt: Date.now() })
+      .where(and(eq(schema.subscriptions.id, c.req.param("id")), eq(schema.subscriptions.status, "pending")))
+      .returning({ tenantId: schema.subscriptions.tenantId });
+    if (!res.length) return fail(409, "รายการนี้ถูกตรวจสอบไปแล้ว");
+    await adminAudit(db, admin.id, res[0].tenantId, "admin.renewal.reject", { subscriptionId: c.req.param("id"), note });
+    return c.json({ ok: true });
+  })
+
+  // ── plans
+  .get("/plans", async (c) => {
+    const rows = await c.var.db.select().from(schema.plans).orderBy(asc(schema.plans.priceMonthly));
+    const usage = await c.var.db.select({ planId: schema.tenants.planId, n: count() }).from(schema.tenants).groupBy(schema.tenants.planId);
+    return c.json({ plans: rows.map((p) => ({ ...p, tenantCount: usage.find((u) => u.planId === p.id)?.n ?? 0 })) });
+  })
+  .post("/plans", async (c) => {
+    const input = await body(c, planSchema);
+    const exists = await c.var.db.query.plans.findFirst({ where: eq(schema.plans.code, input.code) });
+    if (exists) return fail(409, "รหัสแพ็กเกจนี้มีอยู่แล้ว");
+    const id = newId();
+    await c.var.db.insert(schema.plans).values({ id, ...input });
+    return c.json({ id }, 201);
+  })
+  .put("/plans/:id", async (c) => {
+    const input = await body(c, planSchema);
+    const id = c.req.param("id");
+    const dup = await c.var.db.query.plans.findFirst({ where: eq(schema.plans.code, input.code) });
+    if (dup && dup.id !== id) return fail(409, "รหัสแพ็กเกจนี้มีอยู่แล้ว");
+    const res = await c.var.db.update(schema.plans).set(input).where(eq(schema.plans.id, id)).returning({ id: schema.plans.id });
+    if (!res.length) return fail(404, "ไม่พบแพ็กเกจ");
+    return c.json({ ok: true });
+  })
+
+  // ── where tenants pay
+  .get("/settings/payment", async (c) => c.json({ payment: await getPlatformPayment(c.var.db) }))
+  .put("/settings/payment", async (c) => {
+    const input = await body(c, platformPaymentSchema);
+    if (input.promptpayId && !isValidPromptPayId(input.promptpayId)) return fail(422, "PromptPay ID ไม่ถูกต้อง");
+    await savePlatformPayment(c.var.db, input);
+    return c.json({ ok: true });
+  });
+
+export const adminRoutes = new Hono<AppEnv>().route("/auth", authRoutes).route("/", protectedRoutes);

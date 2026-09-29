@@ -15,6 +15,10 @@
   --danger: #dc2626;
   --ok: #16a34a;
   --warn: #d97706;
+  /* charts: validated against --surface in each mode (dataviz palette slot 1) */
+  --chart-1: #2a78d6;
+  --chart-grid: #e1e0d9;
+  --chart-axis: #c3c2b7;
   color-scheme: light;
 }
 
@@ -28,6 +32,9 @@
   --danger: #f87171;
   --ok: #4ade80;
   --warn: #fbbf24;
+  --chart-1: #3987e5;
+  --chart-grid: #2c2c2a;
+  --chart-axis: #383835;
   color-scheme: dark;
 }
 
@@ -43,6 +50,7 @@
   --color-danger: var(--danger);
   --color-ok: var(--ok);
   --color-warn: var(--warn);
+  --color-chart-1: var(--chart-1);
   --font-sans: "IBM Plex Sans Thai", ui-sans-serif, system-ui, sans-serif;
 }
 

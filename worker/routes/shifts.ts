@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, lt, sql } from "drizzle-orm";
 import * as schema from "../../db/schema";
 import { closeShiftSchema, openShiftSchema } from "../../shared/schemas";
 import type { AppEnv, DB } from "../env";
@@ -32,8 +32,22 @@ export async function shiftSummary(db: DB, shift: Shift) {
       .where(eq(schema.orders.shiftId, shift.id))
       .groupBy(schema.orders.status),
   ]);
+  // expenses paid out of the drawer while the shift was open
+  const [drawer] = await db
+    .select({ amount: sql<number>`coalesce(sum(${schema.expenses.amount}), 0)` })
+    .from(schema.expenses)
+    .where(
+      and(
+        eq(schema.expenses.tenantId, shift.tenantId),
+        eq(schema.expenses.branchId, shift.branchId),
+        eq(schema.expenses.paidFromDrawer, true),
+        gte(schema.expenses.createdAt, shift.openedAt),
+        lt(schema.expenses.createdAt, shift.closedAt ?? Number.MAX_SAFE_INTEGER),
+      ),
+    );
   const cashSales = byMethod.find((m) => m.method === "cash")?.amount ?? 0;
-  return { byMethod, counts, expectedCash: shift.openingCash + cashSales };
+  const drawerExpenses = Number(drawer.amount);
+  return { byMethod, counts, drawerExpenses, expectedCash: shift.openingCash + cashSales - drawerExpenses };
 }
 
 export const shiftRoutes = new Hono<AppEnv>()

@@ -3,14 +3,35 @@ import { useMutation } from "@tanstack/react-query";
 import QRCode from "qrcode";
 import { promptPayPayload } from "../../../shared/promptpay";
 import { toSatang } from "../../../shared/money";
-import { api } from "../../lib/api";
 import { baht } from "../../lib/format";
 import type { Order, Settings } from "../../lib/types";
 import { Button, cx, ErrorText, Field, Input, Modal } from "../../components/ui";
 
 type Method = "cash" | "promptpay" | "delivery";
 
-export function PayModal({ order, settings, onClose, onPaid }: { order: Order; settings: Settings; onClose: () => void; onPaid: () => void }) {
+export interface PayInput {
+  method: Method;
+  /** cash only */
+  received?: number;
+  ref?: string;
+}
+
+type Payable = Pick<Order, "total" | "channelType" | "externalRef" | "gpAmount"> & { channel: { name: string } | null };
+
+/** Collects payment details; `onPay` decides where the payment goes (server or local queue). */
+export function PayModal({
+  order,
+  settings,
+  onClose,
+  onPay,
+  onPaid,
+}: {
+  order: Payable;
+  settings: Settings;
+  onClose: () => void;
+  onPay: (p: PayInput) => Promise<unknown>;
+  onPaid: () => void;
+}) {
   const isDelivery = order.channelType === "delivery";
   const [method, setMethod] = useState<Method>(isDelivery ? "delivery" : "cash");
   const [received, setReceived] = useState("");
@@ -27,12 +48,14 @@ export function PayModal({ order, settings, onClose, onPaid }: { order: Order; s
 
   const pay = useMutation({
     mutationFn: () =>
-      api.post(`/orders/${order.id}/pay`, {
+      onPay({
         method,
         ...(method === "cash" ? { received: receivedSatang } : {}),
         ...(ref.trim() ? { ref: ref.trim() } : {}),
       }),
     onSuccess: onPaid,
+    // the local queue must work offline; server calls fail fast with a clear error instead
+    networkMode: "always",
   });
 
   const quick = [...new Set([order.total, ...[10000, 50000, 100000].filter((v) => v > order.total)])];

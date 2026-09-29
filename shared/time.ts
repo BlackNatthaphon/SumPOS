@@ -14,3 +14,21 @@ export function bkkStartOfDay(ts: number) {
 }
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** YYYY-MM-DD (Bangkok) → epoch ms of that day's 00:00 Bangkok. */
+export const bkkDayStart = (iso: string) => Date.parse(`${iso}T00:00:00+07:00`);
+
+/** YYYY-MM-DD in Bangkok time */
+export const bkkIsoDate = (ts: number) => new Date(ts + TH_OFFSET_MS).toISOString().slice(0, 10);
+
+/** Inclusive Bangkok date range → [start, end) epoch ms. */
+export function bkkRange(from: string, to: string) {
+  return { start: bkkDayStart(from), end: bkkDayStart(to) + DAY_MS };
+}
+
+/** Every YYYY-MM-DD from..to inclusive (for filling empty days in charts). */
+export function bkkDays(from: string, to: string) {
+  const days: string[] = [];
+  for (let t = bkkDayStart(from); t <= bkkDayStart(to); t += DAY_MS) days.push(bkkIsoDate(t));
+  return days;
+}

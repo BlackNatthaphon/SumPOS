@@ -71,7 +71,7 @@ export const productSchema = z.object({
   sort: z.number().int().default(0),
   active: z.boolean().default(true),
   variants: z
-    .array(z.object({ name: z.string().trim().min(1).max(50), priceDelta: z.number().int() }))
+    .array(z.object({ id: z.string().optional(), name: z.string().trim().min(1).max(50), priceDelta: z.number().int() }))
     .default([]),
   modifierGroupIds: z.array(z.string()).default([]),
 });
@@ -82,7 +82,7 @@ export const modifierGroupSchema = z.object({
   maxSelect: z.number().int().min(1).max(20),
   sort: z.number().int().default(0),
   modifiers: z
-    .array(z.object({ name: z.string().trim().min(1).max(100), priceDelta: z.number().int() }))
+    .array(z.object({ id: z.string().optional(), name: z.string().trim().min(1).max(100), priceDelta: z.number().int() }))
     .min(1),
 });
 
@@ -124,6 +124,122 @@ export const payOrderSchema = z.object({
   received: money.optional(),
   ref: z.string().max(100).optional(),
 });
+
+// ───────────── Stock ─────────────
+
+const qty = z.number().finite().min(0).max(1e9);
+
+export const ingredientSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  unit: z.string().trim().min(1).max(20),
+  purchaseUnit: z.string().trim().max(20).nullable().default(null),
+  purchaseFactor: z.number().finite().positive().max(1e6).default(1),
+  minLevel: qty.default(0),
+  active: z.boolean().default(true),
+});
+
+export const supplierSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  phone: z.string().max(50).nullable().default(null),
+  note: z.string().max(500).nullable().default(null),
+  active: z.boolean().default(true),
+});
+
+export const recipeSchema = z.object({
+  lines: z
+    .array(
+      z.object({
+        variantId: z.string().nullable().default(null),
+        modifierId: z.string().nullable().default(null),
+        ingredientId: z.string(),
+        qty: z.number().finite().positive().max(1e6),
+      }),
+    )
+    .max(200),
+});
+
+export const receiptSchema = z.object({
+  supplierId: z.string().nullable().default(null),
+  docNo: z.string().max(50).nullable().default(null),
+  note: z.string().max(500).nullable().default(null),
+  items: z
+    .array(
+      z.object({
+        ingredientId: z.string(),
+        // purchase units
+        qty: z.number().finite().positive().max(1e6),
+        // satang per purchase unit
+        unitPrice: money,
+      }),
+    )
+    .min(1)
+    .max(200),
+});
+
+export const adjustmentSchema = z.object({
+  type: z.enum(["adjust", "waste"]),
+  note: z.string().max(500).nullable().default(null),
+  items: z
+    .array(z.object({ ingredientId: z.string(), qty: z.number().finite().min(-1e9).max(1e9).refine((n) => n !== 0) }))
+    .min(1)
+    .max(200),
+});
+
+export const countSchema = z.object({
+  note: z.string().max(500).nullable().default(null),
+  items: z.array(z.object({ ingredientId: z.string(), counted: qty })).min(1).max(1000),
+});
+
+// ───────────── Accounting ─────────────
+
+export const EXPENSE_CATEGORIES = ["ค่าเช่า", "เงินเดือน / ค่าแรง", "ค่าน้ำ", "ค่าไฟ", "ค่าแก๊ส", "ซื้อของสด / ของใช้", "บรรจุภัณฑ์", "การตลาด", "ซ่อมบำรุง", "อื่นๆ"];
+
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+export const expenseSchema = z.object({
+  category: z.string().trim().min(1).max(50),
+  amount: money.refine((n) => n > 0, "ต้องมากกว่า 0"),
+  date: isoDate,
+  note: z.string().max(500).nullable().default(null),
+  paidFromDrawer: z.boolean().default(false),
+});
+
+export const rangeSchema = z.object({ from: isoDate, to: isoDate });
+
+// ───────────── Platform / billing ─────────────
+
+export const RENEW_MONTHS = [1, 3, 6, 12] as const;
+
+export const planSchema = z.object({
+  code: z.string().trim().toLowerCase().regex(/^[a-z0-9-]{2,30}$/),
+  name: z.string().trim().min(1).max(50),
+  priceMonthly: money,
+  maxBranches: z.number().int().min(1).max(1000),
+  maxUsers: z.number().int().min(1).max(10000),
+  maxProducts: z.number().int().min(1).max(100000),
+  active: z.boolean(),
+});
+
+export const extendSchema = z.object({
+  planId: z.string(),
+  months: z.number().int().min(1).max(36),
+  amount: money,
+  note: z.string().max(500).nullable().default(null),
+});
+
+export const tenantStatusSchema = z.object({ status: z.enum(["trial", "active", "suspended"]) });
+
+export const reviewSchema = z.object({ note: z.string().max(500).nullable().default(null) });
+
+export const platformPaymentSchema = z.object({
+  promptpayId: z.string().max(20).nullable(),
+  bankName: z.string().max(100).nullable(),
+  accountName: z.string().max(100).nullable(),
+  accountNo: z.string().max(50).nullable(),
+  contact: z.string().max(200).nullable(),
+  note: z.string().max(1000).nullable(),
+});
+export type PlatformPayment = z.infer<typeof platformPaymentSchema>;
 
 export const openShiftSchema = z.object({ openingCash: money });
 export const closeShiftSchema = z.object({ closingCash: money, note: z.string().max(500).optional() });

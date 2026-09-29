@@ -1,4 +1,5 @@
 import { API_BASE } from "./tenant";
+import { reportServerReachable } from "./online";
 
 export class ApiError extends Error {
   constructor(
@@ -9,15 +10,26 @@ export class ApiError extends Error {
   }
 }
 
+/** status 0 = the server could not be reached (offline, DNS, timeout). */
+export const NETWORK_ERROR = 0;
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const isForm = body instanceof FormData;
   const base = path.startsWith("/platform/") ? "/api" : API_BASE;
-  const res = await fetch(`${base}${path}`, {
-    method,
-    credentials: "same-origin",
-    headers: body !== undefined && !isForm ? { "content-type": "application/json" } : undefined,
-    body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${base}${path}`, {
+      method,
+      credentials: "same-origin",
+      headers: body !== undefined && !isForm ? { "content-type": "application/json" } : undefined,
+      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch {
+    reportServerReachable(false);
+    throw new ApiError(NETWORK_ERROR, "เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ (ออฟไลน์)");
+  }
+  reportServerReachable(true);
   const data = res.headers.get("content-type")?.includes("json") ? await res.json() : null;
   if (!res.ok) throw new ApiError(res.status, (data as { error?: string } | null)?.error ?? `HTTP ${res.status}`);
   return data as T;

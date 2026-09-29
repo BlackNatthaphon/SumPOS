@@ -201,7 +201,7 @@ function SettingsForm({ initial }: { initial: Settings }) {
         </Section>
 
         <Section title="สต็อก">
-          <Field label="ตัดสต็อกวัตถุดิบเมื่อ" hint="ระบบสต็อกวัตถุดิบจะเปิดใช้ในเวอร์ชันถัดไป">
+          <Field label="ตัดสต็อกวัตถุดิบเมื่อ" hint="ตามสูตรที่ตั้งไว้ในหน้า “สูตรอาหาร” — ยกเลิกรายการ/บิลแล้วระบบคืนสต็อกให้">
             <Select value={f.stockDeductOn} onChange={(e) => set("stockDeductOn", e.target.value as Settings["stockDeductOn"])}>
               <option value="pay">ชำระเงิน</option>
               <option value="send">ส่งเข้าครัว</option>

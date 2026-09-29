@@ -3,6 +3,9 @@ import { useCan, useMe } from "../../lib/auth";
 import { useTodayOrders } from "../../lib/queries";
 import { baht } from "../../lib/format";
 import { Card, PageHeader } from "../../components/ui";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "../../lib/api";
+import { fmtQty } from "../stock/stockShared";
 
 export function Dashboard() {
   const can = useCan();
@@ -33,6 +36,7 @@ export function Dashboard() {
           ))}
         </div>
       )}
+      {can("stock.manage") && <LowStock />}
       <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {can("pos") && <QuickLink to="/pos" title="หน้าขาย" desc="รับออเดอร์ รับชำระเงิน" />}
         {can("kds") && <QuickLink to="/kds" title="จอครัว" desc="ดูและอัปเดตออเดอร์ที่ต้องทำ" />}
@@ -40,6 +44,26 @@ export function Dashboard() {
         {can("settings.manage") && <QuickLink to="/admin/settings" title="ตั้งค่าร้าน" desc="โลโก้ สีธีม VAT PromptPay" />}
       </div>
     </>
+  );
+}
+
+function LowStock() {
+  const { data: low } = useQuery({
+    queryKey: ["stock", "low"],
+    queryFn: () => api.get<{ low: { id: string; name: string; unit: string; onHand: number; minLevel: number }[] }>("/stock/low").then((r) => r.low),
+  });
+  if (!low?.length) return null;
+  return (
+    <Link to="/admin/stock" className="mt-4 block rounded-xl border border-danger/40 bg-danger/10 p-4">
+      <div className="font-semibold text-danger">วัตถุดิบใกล้หมด {low.length} รายการ</div>
+      <div className="mt-1 text-sm">
+        {low
+          .slice(0, 6)
+          .map((i) => `${i.name} (${fmtQty(i.onHand)} ${i.unit})`)
+          .join(" · ")}
+        {low.length > 6 && " …"}
+      </div>
+    </Link>
   );
 }
 

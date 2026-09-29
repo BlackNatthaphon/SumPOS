@@ -38,6 +38,9 @@ export function Login() {
           <ShopLogo size={64} />
           <h1 className="text-xl font-semibold">{tenant?.shopName}</h1>
         </div>
+        {tenant?.status === "suspended" && (
+          <p className="mb-4 rounded-lg bg-danger/10 p-3 text-sm text-danger">ร้านนี้ถูกระงับการใช้งาน กรุณาติดต่อผู้ให้บริการ</p>
+        )}
         <form onSubmit={submit} className="space-y-4">
           <Field label="อีเมล">
             <Input required type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />

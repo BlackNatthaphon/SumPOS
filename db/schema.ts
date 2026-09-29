@@ -1,6 +1,6 @@
 // Money is stored as integer satang (1 baht = 100). Rates are basis points (7% = 700).
 // Timestamps are epoch milliseconds. Every tenant-owned table carries tenant_id.
-import { sqliteTable, text, integer, index, uniqueIndex, primaryKey } from "drizzle-orm/sqlite-core";
+import { sqliteTable, text, integer, real, index, uniqueIndex, primaryKey } from "drizzle-orm/sqlite-core";
 
 const id = () => text("id").primaryKey();
 const tenantId = () => text("tenant_id").notNull();
@@ -30,22 +30,35 @@ export const tenants = sqliteTable("tenants", {
   createdAt: createdAt(),
 });
 
+// One row per renewal: approved rows extend tenants.paid_until; pending rows are
+// tenant-submitted payment slips waiting for a super admin.
 export const subscriptions = sqliteTable(
   "subscriptions",
   {
     id: id(),
     tenantId: tenantId(),
     planId: text("plan_id"),
+    months: integer("months").notNull().default(1),
     startsAt: integer("starts_at").notNull(),
     endsAt: integer("ends_at").notNull(),
     amount: integer("amount").notNull().default(0),
     slipKey: text("slip_key"),
     status: text("status", { enum: ["pending", "approved", "rejected"] }).notNull().default("approved"),
     note: text("note"),
+    createdBy: text("created_by"),
+    reviewedBy: text("reviewed_by"),
+    reviewedAt: integer("reviewed_at"),
     createdAt: createdAt(),
   },
-  (t) => [index("subscriptions_tenant_idx").on(t.tenantId)],
+  (t) => [index("subscriptions_tenant_idx").on(t.tenantId), index("subscriptions_status_idx").on(t.status)],
 );
+
+// Platform-wide key/value settings (e.g. where tenants pay their subscription).
+export const platformSettings = sqliteTable("platform_settings", {
+  key: text("key").primaryKey(),
+  value: text("value", { mode: "json" }).notNull(),
+  updatedAt: integer("updated_at").notNull(),
+});
 
 export const branches = sqliteTable(
   "branches",
@@ -348,6 +361,8 @@ export const orderItems = sqliteTable(
     note: text("note"),
     station: text("station", { enum: ["kitchen", "bar"] }).notNull().default("kitchen"),
     kitchenStatus: text("kitchen_status", { enum: KITCHEN_STATUSES }).notNull().default("new"),
+    // ingredients for this line have been taken out of stock
+    stockDeducted: integer("stock_deducted", { mode: "boolean" }).notNull().default(false),
     sentAt: integer("sent_at"),
     updatedAt: integer("updated_at").notNull(),
   },
@@ -372,4 +387,147 @@ export const payments = sqliteTable(
     createdAt: createdAt(),
   },
   (t) => [index("payments_order_idx").on(t.orderId)],
+);
+
+// ───────────── Stock ─────────────
+// Quantities are REAL in the ingredient's base unit (g, ml, ชิ้น…).
+// Costs are REAL satang per base unit (a gram of coffee costs fractions of a satang).
+
+export const ingredients = sqliteTable(
+  "ingredients",
+  {
+    id: id(),
+    tenantId: tenantId(),
+    name: text("name").notNull(),
+    unit: text("unit").notNull(),
+    purchaseUnit: text("purchase_unit"),
+    // base units per purchase unit, e.g. 1000 when buying kg and using g
+    purchaseFactor: real("purchase_factor").notNull().default(1),
+    minLevel: real("min_level").notNull().default(0),
+    avgCost: real("avg_cost").notNull().default(0),
+    active: integer("active", { mode: "boolean" }).notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (t) => [index("ingredients_tenant_idx").on(t.tenantId)],
+);
+
+// Current quantity per branch; always changed together with a stock_movements row.
+export const stockLevels = sqliteTable(
+  "stock_levels",
+  {
+    tenantId: tenantId(),
+    branchId: text("branch_id").notNull(),
+    ingredientId: text("ingredient_id").notNull(),
+    qty: real("qty").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.branchId, t.ingredientId] }), index("stock_levels_tenant_idx").on(t.tenantId, t.branchId)],
+);
+
+export const MOVEMENT_TYPES = ["sale", "sale_return", "receive", "adjust", "waste", "count"] as const;
+
+export const stockMovements = sqliteTable(
+  "stock_movements",
+  {
+    id: id(),
+    tenantId: tenantId(),
+    branchId: text("branch_id").notNull(),
+    ingredientId: text("ingredient_id").notNull(),
+    type: text("type", { enum: MOVEMENT_TYPES }).notNull(),
+    // signed: negative takes stock out
+    qty: real("qty").notNull(),
+    unitCost: real("unit_cost").notNull().default(0),
+    refType: text("ref_type"),
+    refId: text("ref_id"),
+    note: text("note"),
+    createdBy: text("created_by"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("movements_tenant_created_idx").on(t.tenantId, t.branchId, t.createdAt),
+    index("movements_ingredient_idx").on(t.ingredientId, t.createdAt),
+    index("movements_ref_idx").on(t.refType, t.refId),
+  ],
+);
+
+// Bill of materials. Product-level lines always apply; variant/modifier lines are added
+// on top when that variant/modifier is chosen.
+export const recipeLines = sqliteTable(
+  "recipe_lines",
+  {
+    id: id(),
+    tenantId: tenantId(),
+    productId: text("product_id"),
+    variantId: text("variant_id"),
+    modifierId: text("modifier_id"),
+    ingredientId: text("ingredient_id").notNull(),
+    qty: real("qty").notNull(),
+  },
+  (t) => [
+    index("recipe_product_idx").on(t.tenantId, t.productId),
+    index("recipe_modifier_idx").on(t.tenantId, t.modifierId),
+  ],
+);
+
+export const suppliers = sqliteTable(
+  "suppliers",
+  {
+    id: id(),
+    tenantId: tenantId(),
+    name: text("name").notNull(),
+    phone: text("phone"),
+    note: text("note"),
+    active: integer("active", { mode: "boolean" }).notNull().default(true),
+  },
+  (t) => [index("suppliers_tenant_idx").on(t.tenantId)],
+);
+
+export const goodsReceipts = sqliteTable(
+  "goods_receipts",
+  {
+    id: id(),
+    tenantId: tenantId(),
+    branchId: text("branch_id").notNull(),
+    supplierId: text("supplier_id"),
+    docNo: text("doc_no"),
+    note: text("note"),
+    total: integer("total").notNull(),
+    createdBy: text("created_by").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("receipts_tenant_created_idx").on(t.tenantId, t.createdAt)],
+);
+
+export const goodsReceiptItems = sqliteTable(
+  "goods_receipt_items",
+  {
+    id: id(),
+    tenantId: tenantId(),
+    receiptId: text("receipt_id").notNull(),
+    ingredientId: text("ingredient_id").notNull(),
+    // in purchase units, as written on the supplier's bill
+    qty: real("qty").notNull(),
+    unitPrice: integer("unit_price").notNull(),
+    lineTotal: integer("line_total").notNull(),
+  },
+  (t) => [index("receipt_items_receipt_idx").on(t.receiptId)],
+);
+
+// ───────────── Accounting ─────────────
+
+export const expenses = sqliteTable(
+  "expenses",
+  {
+    id: id(),
+    tenantId: tenantId(),
+    branchId: text("branch_id").notNull(),
+    category: text("category").notNull(),
+    amount: integer("amount").notNull(),
+    // epoch ms of the business day (00:00 Bangkok) the expense belongs to
+    date: integer("date").notNull(),
+    note: text("note"),
+    paidFromDrawer: integer("paid_from_drawer", { mode: "boolean" }).notNull().default(false),
+    createdBy: text("created_by").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("expenses_tenant_date_idx").on(t.tenantId, t.branchId, t.date)],
 );

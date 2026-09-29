@@ -11,6 +11,11 @@ import { channelRoutes, floorRoutes } from "./routes/floor";
 import { orderRoutes } from "./routes/orders";
 import { kdsRoutes } from "./routes/kds";
 import { shiftRoutes } from "./routes/shifts";
+import { billingRoutes } from "./routes/billing";
+import { adminRoutes } from "./routes/admin";
+import { stockRoutes } from "./routes/stock";
+import { expenseRoutes, reportRoutes } from "./routes/reports";
+import { salesRoutes } from "./routes/sales";
 
 export { KitchenHub } from "./kitchen-hub";
 
@@ -25,12 +30,18 @@ const tenantApi = new Hono<AppEnv>()
   .route("/channels", channelRoutes)
   .route("/orders", orderRoutes)
   .route("/kds", kdsRoutes)
-  .route("/shifts", shiftRoutes);
+  .route("/shifts", shiftRoutes)
+  .route("/billing", billingRoutes)
+  .route("/stock", stockRoutes)
+  .route("/reports", reportRoutes)
+  .route("/expenses", expenseRoutes)
+  .route("/sales", salesRoutes);
 
 const app = new Hono<AppEnv>()
   .use(context)
   .use("/api/*", sameOrigin)
   .route("/api/platform", platformRoutes)
+  .route("/api/admin", adminRoutes)
   .route("/api/t/:slug", tenantApi)
   .route("/files", fileRoutes)
   .all("/api/*", (c) => c.json({ error: "Not found" }, 404));

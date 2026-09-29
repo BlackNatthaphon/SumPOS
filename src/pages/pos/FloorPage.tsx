@@ -3,6 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import { api } from "../../lib/api";
 import { useRealtime } from "../../lib/realtime";
+import { useOnline } from "../../lib/online";
 import { useChannels, useCurrentShift, useFloor, useTodayOrders } from "../../lib/queries";
 import { baht, CHANNEL_LABEL, minutesAgo } from "../../lib/format";
 import type { Channel } from "../../lib/types";
@@ -12,6 +13,7 @@ import { PosHeader } from "./PosHeader";
 
 export function FloorPage() {
   const connected = useRealtime();
+  const online = useOnline();
   const navigate = useNavigate();
   const floor = useFloor();
   const { data: channels } = useChannels();
@@ -37,7 +39,15 @@ export function FloorPage() {
         <h1 className="font-semibold">โต๊ะ / ออเดอร์</h1>
       </PosHeader>
 
-      {!shiftLoading && !shift && (
+      {!online && (
+        <div className="flex flex-wrap items-center justify-center gap-3 bg-danger/15 px-4 py-2 text-sm">
+          ออฟไลน์ — บิลโต๊ะแก้ไขไม่ได้จนกว่าเน็ตจะกลับมา ใช้ “ขายด่วน” เพื่อขายต่อได้
+          <Button size="sm" onClick={() => navigate("/pos/quick")}>
+            ไปขายด่วน
+          </Button>
+        </div>
+      )}
+      {online && !shiftLoading && !shift && (
         <div className="flex items-center justify-center gap-3 bg-warn/15 px-4 py-2 text-sm">
           ยังไม่ได้เปิดกะ — ต้องเปิดกะก่อนรับชำระเงิน
           <Button size="sm" onClick={() => setShiftModal(true)}>
@@ -88,6 +98,9 @@ export function FloorPage() {
         </section>
 
         <aside className="w-full shrink-0 border-t border-line bg-surface p-4 lg:w-80 lg:border-l lg:border-t-0">
+          <Button size="lg" className="mb-2 w-full" onClick={() => navigate("/pos/quick")}>
+            ขายด่วน (หน้าเคาน์เตอร์ / ออฟไลน์ได้)
+          </Button>
           <div className="grid grid-cols-2 gap-2">
             {channels
               ?.filter((c) => c.active && c.type !== "dine_in")

@@ -1,0 +1,44 @@
+import { and, count, eq } from "drizzle-orm";
+import * as schema from "../../db/schema";
+import type { DB, TenantCtx } from "../env";
+import { fail } from "./http";
+
+export const TRIAL_PLAN_ID = "plan-trial";
+
+export type Plan = typeof schema.plans.$inferSelect;
+
+export async function tenantPlan(db: DB, tenant: Pick<TenantCtx, "planId">) {
+  const plan = await db.query.plans.findFirst({ where: eq(schema.plans.id, tenant.planId ?? TRIAL_PLAN_ID) });
+  return plan ?? null;
+}
+
+/** Rejects creating another user/product when the tenant's plan limit is reached. */
+export async function assertPlanLimit(db: DB, tenant: TenantCtx, kind: "users" | "products") {
+  const plan = await tenantPlan(db, tenant);
+  if (!plan) return;
+  const [row] =
+    kind === "users"
+      ? await db.select({ n: count() }).from(schema.users).where(and(eq(schema.users.tenantId, tenant.id), eq(schema.users.active, true)))
+      : await db.select({ n: count() }).from(schema.products).where(eq(schema.products.tenantId, tenant.id));
+  const max = kind === "users" ? plan.maxUsers : plan.maxProducts;
+  if (row.n >= max) {
+    fail(402, `แพ็กเกจ ${plan.name} ใช้${kind === "users" ? "พนักงาน" : "เมนู"}ได้สูงสุด ${max} รายการ — อัปเกรดแพ็กเกจเพื่อเพิ่ม`);
+  }
+}
+
+/** Adds calendar months, clamping to the end of shorter months (Jan 31 + 1 → Feb 28/29). */
+export function addMonths(ts: number, months: number) {
+  const d = new Date(ts);
+  const day = d.getUTCDate();
+  d.setUTCDate(1);
+  d.setUTCMonth(d.getUTCMonth() + months);
+  const lastDay = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+  d.setUTCDate(Math.min(day, lastDay));
+  return d.getTime();
+}
+
+/** A renewal starts when the current period ends, or now if it already lapsed. */
+export function renewalPeriod(paidUntil: number, months: number, now = Date.now()) {
+  const startsAt = Math.max(now, paidUntil);
+  return { startsAt, endsAt: addMonths(startsAt, months) };
+}

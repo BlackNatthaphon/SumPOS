@@ -21,7 +21,11 @@ export const context = createMiddleware<AppEnv>(async (c, next) => {
   if (slug) {
     const row = await db.query.tenants.findFirst({ where: eq(schema.tenants.slug, slug) });
     if (!row) return c.json({ error: "ไม่พบร้านค้านี้" }, 404);
-    tenant = { id: row.id, slug: row.slug, name: row.name, status: row.status, paidUntil: row.paidUntil };
+    tenant = { id: row.id, slug: row.slug, name: row.name, status: row.status, planId: row.planId, paidUntil: row.paidUntil };
+    // a suspended shop keeps only its public branding endpoint (so the login page can explain)
+    if (row.status === "suspended" && !new URL(c.req.url).pathname.endsWith("/public/tenant")) {
+      return c.json({ error: "ร้านค้านี้ถูกระงับการใช้งาน กรุณาติดต่อผู้ให้บริการ" }, 403);
+    }
   }
   c.set("tenant", tenant);
 

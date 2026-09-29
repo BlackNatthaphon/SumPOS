@@ -7,6 +7,7 @@ import { requirePerm, requireTenant, requireUser } from "../middleware";
 import { body, fail, newId } from "../lib/http";
 import { hashPassword } from "../lib/crypto";
 import { auditLog } from "../lib/audit";
+import { assertPlanLimit } from "../lib/plans";
 
 const publicCols = {
   id: schema.users.id,
@@ -36,6 +37,7 @@ export const userRoutes = new Hono<AppEnv>()
       where: and(eq(schema.users.tenantId, tenantId), eq(schema.users.email, input.email)),
     });
     if (exists) fail(409, "อีเมลนี้มีอยู่แล้ว");
+    if (input.active) await assertPlanLimit(c.var.db, c.var.tenant!, "users");
     const id = newId();
     await c.var.db.insert(schema.users).values({
       id,
@@ -63,6 +65,7 @@ export const userRoutes = new Hono<AppEnv>()
     if (id === c.var.user!.id && (input.role !== target.role || !input.active)) {
       fail(422, "ไม่สามารถเปลี่ยนสิทธิ์หรือปิดบัญชีของตัวเองได้");
     }
+    if (!target.active && input.active) await assertPlanLimit(c.var.db, c.var.tenant!, "users");
     await c.var.db
       .update(schema.users)
       .set({

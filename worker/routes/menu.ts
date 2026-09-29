@@ -6,6 +6,7 @@ import type { AppEnv, DB } from "../env";
 import { requirePerm, requireTenant, requireUser } from "../middleware";
 import { body, fail, newId } from "../lib/http";
 import { fileUrl } from "./settings";
+import { assertPlanLimit } from "../lib/plans";
 
 export async function loadMenu(db: DB, tenantId: string) {
   const [categories, products, variants, groups, mods, links] = await db.batch([
@@ -42,17 +43,49 @@ async function assertGroupsOwned(db: DB, ids: string[], tenantId: string) {
   if (rows.length !== new Set(ids).size) fail(422, "กลุ่มตัวเลือกไม่ถูกต้อง");
 }
 
-function productChildren(db: DB, tenantId: string, productId: string, input: { variants: { name: string; priceDelta: number }[]; modifierGroupIds: string[] }) {
+type Child = { id?: string; name: string; priceDelta: number };
+
+/**
+ * Updates child rows in place, keeping ids that recipes and past orders refer to.
+ * Rows sent with a known id are updated, rows without one are inserted, missing ones deleted
+ * (together with their recipe lines).
+ */
+function syncChildren(
+  db: DB,
+  table: typeof schema.productVariants | typeof schema.modifiers,
+  existingIds: string[],
+  rows: Child[],
+  values: (row: Child, sort: number) => Record<string, unknown>,
+) {
+  const kept = rows.filter((r) => r.id && existingIds.includes(r.id)).map((r) => r.id!);
+  const removed = existingIds.filter((id) => !kept.includes(id));
+  const recipeCol = table === schema.modifiers ? schema.recipeLines.modifierId : schema.recipeLines.variantId;
   return [
-    db.delete(schema.productVariants).where(eq(schema.productVariants.productId, productId)),
-    db.delete(schema.productModifierGroups).where(eq(schema.productModifierGroups.productId, productId)),
-    ...(input.variants.length
-      ? [db.insert(schema.productVariants).values(input.variants.map((v, i) => ({ id: newId(), tenantId, productId, ...v, sort: i })))]
+    ...(removed.length
+      ? [db.delete(schema.recipeLines).where(inArray(recipeCol, removed)), db.delete(table).where(inArray(table.id, removed))]
       : []),
+    ...rows.map((r, i) =>
+      r.id && kept.includes(r.id)
+        ? db.update(table).set({ name: r.name, priceDelta: r.priceDelta, sort: i }).where(eq(table.id, r.id))
+        : db.insert(table).values({ id: newId(), name: r.name, priceDelta: r.priceDelta, sort: i, ...values(r, i) } as never),
+    ),
+  ];
+}
+
+async function productChildren(db: DB, tenantId: string, productId: string, input: { variants: Child[]; modifierGroupIds: string[] }) {
+  const existing = await db.select({ id: schema.productVariants.id }).from(schema.productVariants).where(eq(schema.productVariants.productId, productId));
+  return [
+    ...syncChildren(db, schema.productVariants, existing.map((e) => e.id), input.variants, () => ({ tenantId, productId })),
+    db.delete(schema.productModifierGroups).where(eq(schema.productModifierGroups.productId, productId)),
     ...(input.modifierGroupIds.length
       ? [db.insert(schema.productModifierGroups).values([...new Set(input.modifierGroupIds)].map((groupId) => ({ tenantId, productId, groupId })))]
       : []),
   ];
+}
+
+async function groupChildren(db: DB, tenantId: string, groupId: string, modifiers: Child[]) {
+  const existing = await db.select({ id: schema.modifiers.id }).from(schema.modifiers).where(eq(schema.modifiers.groupId, groupId));
+  return syncChildren(db, schema.modifiers, existing.map((e) => e.id), modifiers, () => ({ tenantId, groupId }));
 }
 
 export const menuRoutes = new Hono<AppEnv>()
@@ -90,10 +123,11 @@ export const menuRoutes = new Hono<AppEnv>()
     const tenantId = c.var.tenant!.id;
     if (input.categoryId) await assertOwned(c.var.db, schema.categories, input.categoryId, tenantId);
     await assertGroupsOwned(c.var.db, modifierGroupIds, tenantId);
+    await assertPlanLimit(c.var.db, c.var.tenant!, "products");
     const id = newId();
     await c.var.db.batch([
       c.var.db.insert(schema.products).values({ id, tenantId, ...input, createdAt: Date.now() }),
-      ...productChildren(c.var.db, tenantId, id, { variants, modifierGroupIds }),
+      ...(await productChildren(c.var.db, tenantId, id, { variants, modifierGroupIds })),
     ]);
     return c.json({ id }, 201);
   })
@@ -106,7 +140,7 @@ export const menuRoutes = new Hono<AppEnv>()
     await assertGroupsOwned(c.var.db, modifierGroupIds, tenantId);
     await c.var.db.batch([
       c.var.db.update(schema.products).set(input).where(eq(schema.products.id, id)),
-      ...productChildren(c.var.db, tenantId, id, { variants, modifierGroupIds }),
+      ...(await productChildren(c.var.db, tenantId, id, { variants, modifierGroupIds })),
     ]);
     return c.json({ ok: true });
   })
@@ -114,6 +148,7 @@ export const menuRoutes = new Hono<AppEnv>()
     const id = c.req.param("id");
     await assertOwned(c.var.db, schema.products, id, c.var.tenant!.id);
     await c.var.db.batch([
+      c.var.db.delete(schema.recipeLines).where(eq(schema.recipeLines.productId, id)),
       c.var.db.delete(schema.productVariants).where(eq(schema.productVariants.productId, id)),
       c.var.db.delete(schema.productModifierGroups).where(eq(schema.productModifierGroups.productId, id)),
       c.var.db.delete(schema.products).where(eq(schema.products.id, id)),
@@ -128,7 +163,7 @@ export const menuRoutes = new Hono<AppEnv>()
     const id = newId();
     await c.var.db.batch([
       c.var.db.insert(schema.modifierGroups).values({ id, tenantId, ...input }),
-      c.var.db.insert(schema.modifiers).values(modifiers.map((m, i) => ({ id: newId(), tenantId, groupId: id, ...m, sort: i }))),
+      c.var.db.insert(schema.modifiers).values(modifiers.map((m, i) => ({ id: newId(), tenantId, groupId: id, name: m.name, priceDelta: m.priceDelta, sort: i }))),
     ]);
     return c.json({ id }, 201);
   })
@@ -139,16 +174,17 @@ export const menuRoutes = new Hono<AppEnv>()
     await assertOwned(c.var.db, schema.modifierGroups, id, tenantId);
     await c.var.db.batch([
       c.var.db.update(schema.modifierGroups).set(input).where(eq(schema.modifierGroups.id, id)),
-      c.var.db.delete(schema.modifiers).where(eq(schema.modifiers.groupId, id)),
-      c.var.db.insert(schema.modifiers).values(modifiers.map((m, i) => ({ id: newId(), tenantId, groupId: id, ...m, sort: i }))),
+      ...(await groupChildren(c.var.db, tenantId, id, modifiers)),
     ]);
     return c.json({ ok: true });
   })
   .delete("/modifier-groups/:id", requirePerm("menu.manage"), async (c) => {
     const id = c.req.param("id");
     await assertOwned(c.var.db, schema.modifierGroups, id, c.var.tenant!.id);
+    const mods = await c.var.db.select({ id: schema.modifiers.id }).from(schema.modifiers).where(eq(schema.modifiers.groupId, id));
     await c.var.db.batch([
       c.var.db.delete(schema.productModifierGroups).where(eq(schema.productModifierGroups.groupId, id)),
+      ...(mods.length ? [c.var.db.delete(schema.recipeLines).where(inArray(schema.recipeLines.modifierId, mods.map((m) => m.id)))] : []),
       c.var.db.delete(schema.modifiers).where(eq(schema.modifiers.groupId, id)),
       c.var.db.delete(schema.modifierGroups).where(eq(schema.modifierGroups.id, id)),
     ]);

@@ -24,7 +24,7 @@ export function Receipt({ order, settings }: { order: Order; settings: Settings 
         <div className="mt-1 font-bold">{settings.vatMode !== "none" ? "ใบเสร็จรับเงิน/ใบกำกับภาษีอย่างย่อ" : "ใบเสร็จรับเงิน"}</div>
       </div>
       <div className="my-2 border-t border-dashed border-black" />
-      <Row l={`เลขที่ ${order.receiptNo ?? "-"}`} r={`#${order.orderNo}`} />
+      <Row l={`เลขที่ ${order.receiptNo ?? "รอออกเลข (ใบรับเงินชั่วคราว)"}`} r={`#${order.orderNo}`} />
       <Row l={fmtDateTime(order.paidAt ?? order.createdAt)} r={order.tableName ? `โต๊ะ ${order.tableName}` : (order.channel?.name ?? "")} />
       <div className="my-2 border-t border-dashed border-black" />
       {items.map((i) => (

@@ -1,0 +1,245 @@
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, useParams } from "react-router";
+import { toSatang } from "../../../shared/money";
+import { ROLE_LABELS, type Role } from "../../../shared/permissions";
+import { api } from "../../lib/api";
+import { baht, fmtDateTime } from "../../lib/format";
+import type { AdminTenantDetail, Plan, TenantStatus } from "../../lib/types";
+import { Badge, Button, Card, ErrorText, Field, Input, Modal, Select } from "../../components/ui";
+import { fmtDate, TenantStatusBadge, useAdminPlans } from "./shared";
+
+const SUB_STATUS = { pending: ["รอตรวจ", "warn"], approved: ["อนุมัติ", "ok"], rejected: ["ปฏิเสธ", "danger"] } as const;
+
+export function TenantDetailPage() {
+  const { id } = useParams();
+  const qc = useQueryClient();
+  const { data: plans } = useAdminPlans();
+  const { data: t } = useQuery({
+    queryKey: ["admin", "tenant", id],
+    queryFn: () => api.get<{ tenant: AdminTenantDetail }>(`/admin/tenants/${id}`).then((r) => r.tenant),
+  });
+  const [extending, setExtending] = useState(false);
+
+  const refresh = () => qc.invalidateQueries({ queryKey: ["admin"] });
+  const setStatus = useMutation({
+    mutationFn: (status: TenantStatus) => api.post(`/admin/tenants/${id}/status`, { status }),
+    onSuccess: refresh,
+  });
+  const setPlan = useMutation({
+    mutationFn: (planId: string) => api.post(`/admin/tenants/${id}/plan`, { planId }),
+    onSuccess: refresh,
+  });
+  const impersonate = useMutation({
+    mutationFn: () => api.post<{ redirect: string }>(`/admin/tenants/${id}/impersonate`),
+    onSuccess: (r) => location.assign(r.redirect),
+  });
+
+  if (!t) return null;
+  const planName = (pid: string | null) => plans?.find((p) => p.id === pid)?.name ?? "—";
+
+  return (
+    <>
+      <Link to="/platform/tenants" className="text-sm text-muted hover:text-fg">
+        ← ร้านค้าทั้งหมด
+      </Link>
+      <div className="mb-5 mt-2 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          {t.logoUrl ? (
+            <img src={t.logoUrl} alt="" className="h-12 w-12 rounded-lg border border-line object-contain" />
+          ) : (
+            <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-surface-2 text-xl font-bold">{t.name.charAt(0)}</div>
+          )}
+          <div>
+            <h1 className="text-2xl font-semibold">{t.name}</h1>
+            <a href={`/s/${t.slug}`} target="_blank" rel="noopener" className="text-sm text-muted hover:underline">
+              {location.host}/s/{t.slug}
+            </a>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" loading={impersonate.isPending} disabled={t.status === "suspended"} onClick={() => impersonate.mutate()}>
+            เข้าดูร้าน (ในฐานะเจ้าของ)
+          </Button>
+          <Button onClick={() => setExtending(true)}>ต่ออายุ</Button>
+        </div>
+      </div>
+      <ErrorText error={impersonate.error ?? setStatus.error ?? setPlan.error} />
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card className="space-y-3">
+          <h2 className="font-semibold">สถานะ</h2>
+          <div className="flex items-center justify-between">
+            <TenantStatusBadge status={t.status} paidUntil={t.paidUntil} />
+            <span className="text-sm text-muted">ถึง {fmtDate(t.paidUntil)}</span>
+          </div>
+          <Field label="แพ็กเกจ">
+            <Select value={t.planId ?? ""} onChange={(e) => setPlan.mutate(e.target.value)} disabled={setPlan.isPending}>
+              {plans?.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name} ({baht(p.priceMonthly)}/เดือน){!p.active && " — ปิดขาย"}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          {t.status === "suspended" ? (
+            <Button variant="secondary" className="w-full" loading={setStatus.isPending} onClick={() => setStatus.mutate(t.subscriptions.some((s) => s.status === "approved" && s.months > 0) ? "active" : "trial")}>
+              เปิดใช้งานร้านอีกครั้ง
+            </Button>
+          ) : (
+            <Button
+              variant="danger"
+              className="w-full"
+              loading={setStatus.isPending}
+              onClick={() => confirm(`ระงับร้าน "${t.name}"? ทุกคนในร้านจะถูกออกจากระบบทันที`) && setStatus.mutate("suspended")}
+            >
+              ระงับร้าน
+            </Button>
+          )}
+        </Card>
+
+        <Card className="space-y-2">
+          <h2 className="font-semibold">การใช้งาน</h2>
+          <Stat l="ยอดขาย 30 วัน" r={baht(t.usage.sales30d)} />
+          <Stat l="จำนวนบิล 30 วัน" r={String(t.usage.orders30d)} />
+          <Stat l="ขายล่าสุด" r={t.usage.lastOrderAt ? fmtDateTime(t.usage.lastOrderAt) : "ยังไม่มี"} />
+          <Stat l="เมนู" r={String(t.usage.products)} />
+          <Stat l="พนักงานที่ใช้งาน" r={String(t.usage.activeUsers)} />
+          <Stat l="สมัครเมื่อ" r={fmtDate(t.createdAt)} />
+        </Card>
+
+        <Card>
+          <h2 className="mb-2 font-semibold">ผู้ใช้</h2>
+          <ul className="space-y-2 text-sm">
+            {t.users.map((u) => (
+              <li key={u.id} className="flex items-center justify-between gap-2">
+                <span className={u.active ? "" : "text-muted line-through"}>
+                  {u.name}
+                  <span className="block text-xs text-muted">{u.email}</span>
+                </span>
+                <Badge>{ROLE_LABELS[u.role as Role] ?? u.role}</Badge>
+              </li>
+            ))}
+          </ul>
+          {t.phone && <p className="mt-3 text-sm text-muted">โทรร้าน: {t.phone}</p>}
+        </Card>
+      </div>
+
+      <h2 className="mb-3 mt-8 font-semibold">ประวัติการชำระ / ต่ออายุ</h2>
+      <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+        <table className="w-full text-sm">
+          <thead className="bg-surface-2 text-left text-muted">
+            <tr>
+              <th className="p-3">วันที่</th>
+              <th className="p-3">แพ็กเกจ</th>
+              <th className="p-3">ช่วงเวลา</th>
+              <th className="p-3 text-right">ยอด</th>
+              <th className="p-3">สถานะ</th>
+              <th className="p-3">หมายเหตุ</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {t.subscriptions.map((s) => (
+              <tr key={s.id}>
+                <td className="p-3">{fmtDate(s.createdAt)}</td>
+                <td className="p-3">
+                  {planName(s.planId)} {s.months > 0 && `× ${s.months} เดือน`}
+                </td>
+                <td className="p-3 text-muted">{s.startsAt ? `${fmtDate(s.startsAt)} – ${fmtDate(s.endsAt)}` : "—"}</td>
+                <td className="p-3 text-right tabular-nums">{baht(s.amount)}</td>
+                <td className="p-3">
+                  <Badge tone={SUB_STATUS[s.status][1]}>{SUB_STATUS[s.status][0]}</Badge>
+                </td>
+                <td className="p-3 text-muted">{s.note}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {extending && plans && <ExtendModal tenant={t} plans={plans} onClose={() => setExtending(false)} onDone={refresh} />}
+    </>
+  );
+}
+
+function Stat({ l, r }: { l: string; r: string }) {
+  return (
+    <div className="flex justify-between text-sm">
+      <span className="text-muted">{l}</span>
+      <span className="tabular-nums">{r}</span>
+    </div>
+  );
+}
+
+function ExtendModal({ tenant, plans, onClose, onDone }: { tenant: AdminTenantDetail; plans: Plan[]; onClose: () => void; onDone: () => void }) {
+  const initialPlan = plans.find((p) => p.id === tenant.planId && p.active) ?? plans.find((p) => p.active) ?? plans[0];
+  const [planId, setPlanId] = useState(initialPlan?.id ?? "");
+  const [months, setMonths] = useState(1);
+  const plan = plans.find((p) => p.id === planId);
+  const [amount, setAmount] = useState(String(((plan?.priceMonthly ?? 0) * 1) / 100));
+  const [note, setNote] = useState("");
+
+  const recalc = (p: Plan | undefined, m: number) => setAmount(String(((p?.priceMonthly ?? 0) * m) / 100));
+
+  const m = useMutation({
+    mutationFn: () => api.post(`/admin/tenants/${tenant.id}/extend`, { planId, months, amount: toSatang(Number(amount || 0)), note: note.trim() || null }),
+    onSuccess: () => {
+      onDone();
+      onClose();
+    },
+  });
+
+  return (
+    <Modal open onClose={onClose} title={`ต่ออายุ ${tenant.name}`}>
+      <form
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          m.mutate();
+        }}
+      >
+        <Field label="แพ็กเกจ">
+          <Select
+            value={planId}
+            onChange={(e) => {
+              setPlanId(e.target.value);
+              recalc(plans.find((p) => p.id === e.target.value), months);
+            }}
+          >
+            {plans.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name} ({baht(p.priceMonthly)}/เดือน)
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="จำนวนเดือน">
+          <Input
+            type="number"
+            min={1}
+            max={36}
+            value={months}
+            onChange={(e) => {
+              const n = Number(e.target.value);
+              setMonths(n);
+              recalc(plan, n);
+            }}
+          />
+        </Field>
+        <Field label="ยอดที่ได้รับ (บาท)" hint="ใส่ 0 ถ้าให้ใช้ฟรี">
+          <Input type="number" min={0} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        </Field>
+        <Field label="หมายเหตุ">
+          <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="เช่น โอนเข้าบัญชี 29/09" maxLength={500} />
+        </Field>
+        <p className="text-sm text-muted">
+          จะต่อจาก {fmtDate(Math.max(Date.now(), tenant.paidUntil))} ออกไป {months} เดือน
+        </p>
+        <ErrorText error={m.error} />
+        <Button type="submit" className="w-full" loading={m.isPending}>
+          ยืนยันต่ออายุ
+        </Button>
+      </form>
+    </Modal>
+  );
+}

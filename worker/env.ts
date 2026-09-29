@@ -18,6 +18,7 @@ export interface TenantCtx {
   slug: string;
   name: string;
   status: "trial" | "active" | "suspended";
+  planId: string | null;
   paidUntil: number;
 }
 

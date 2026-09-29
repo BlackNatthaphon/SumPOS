@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toSatang } from "../../shared/money";
 import { api } from "../lib/api";
+import { useOutbox } from "../lib/outbox";
 import { baht, PAY_LABEL } from "../lib/format";
 import type { Shift } from "../lib/types";
 import { Button, ErrorText, Field, Input, Modal } from "./ui";
@@ -42,6 +43,7 @@ export function CloseShiftModal({ shift, open, onClose }: { shift: Shift; open: 
   const qc = useQueryClient();
   const [cash, setCash] = useState("");
   const [note, setNote] = useState("");
+  const outbox = useOutbox();
   const m = useMutation({
     mutationFn: () =>
       api.post<{ difference: number }>(`/shifts/${shift.id}/close`, { closingCash: toSatang(Number(cash || 0)), note: note || undefined }),
@@ -75,8 +77,14 @@ export function CloseShiftModal({ shift, open, onClose }: { shift: Shift; open: 
               {s.byMethod.map((b) => (
                 <Line key={b.method} l={`${PAY_LABEL[b.method as keyof typeof PAY_LABEL] ?? b.method} (${b.count} บิล)`} r={baht(b.amount)} />
               ))}
+              {s.drawerExpenses > 0 && <Line l="จ่ายค่าใช้จ่ายจากลิ้นชัก" r={`-${baht(s.drawerExpenses)}`} />}
               <Line l="เงินสดที่ควรมีในลิ้นชัก" r={baht(s.expectedCash)} bold />
             </div>
+          )}
+          {outbox.entries.length > 0 && (
+            <p className="rounded-lg bg-danger/10 p-3 text-sm text-danger">
+              มีบิลขายด่วน {outbox.entries.length} บิลในเครื่องนี้ที่ยังไม่ได้ส่งขึ้นระบบ — ซิงก์ให้เสร็จก่อนปิดกะ ไม่เช่นนั้นยอดเงินสดจะไม่ตรง
+            </p>
           )}
           <Field label="นับเงินสดได้จริง (บาท)">
             <Input type="number" inputMode="decimal" min={0} step="0.01" required value={cash} onChange={(e) => setCash(e.target.value)} />
@@ -85,7 +93,7 @@ export function CloseShiftModal({ shift, open, onClose }: { shift: Shift; open: 
             <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
           </Field>
           <ErrorText error={m.error} />
-          <Button type="submit" className="w-full" loading={m.isPending}>
+          <Button type="submit" className="w-full" loading={m.isPending} disabled={outbox.entries.length > 0}>
             ยืนยันปิดกะ
           </Button>
         </form>

@@ -8,6 +8,27 @@
       "when": 1790612295269,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1790616823910,
+      "tag": "0001_super_admin",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1790618116316,
+      "tag": "0002_stock",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1790648832577,
+      "tag": "0003_accounting",
+      "breakpoints": true
     }
   ]
 }

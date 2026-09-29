@@ -9,5 +9,8 @@ export function slugFromPath(pathname: string): string | null {
 /** Cookie path that scopes a session to one shop, so several shops can be open in one browser. */
 export const tenantApiPath = (slug: string) => `/api/t/${slug}`;
 
+/** Cookie path of platform super-admin sessions. */
+export const ADMIN_API_PATH = "/api/admin";
+
 /** Where the shop's web app lives. */
 export const tenantAppPath = (slug: string) => `/s/${slug}`;

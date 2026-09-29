@@ -12,6 +12,8 @@ import { body, ctx, fail, newId } from "../lib/http";
 import { nextCounter } from "../lib/counter";
 import { auditLog } from "../lib/audit";
 import { assertOpen, loadOrder, loadOrderDetail, notifyKitchen, recalcOrder, sendNewItems } from "../services/orders";
+import { deductOrderStock, returnOrderStock } from "../services/stock";
+import { getSettings } from "./settings";
 
 const reasonSchema = z.object({ reason: z.string().trim().min(1).max(200) });
 
@@ -190,17 +192,22 @@ export const orderRoutes = new Hono<AppEnv>()
       .returning({ id: schema.orderItems.id, name: schema.orderItems.name, qty: schema.orderItems.qty });
     if (!res.length) return fail(404, "ไม่พบรายการ");
     await recalcOrder(db, order);
+    await returnOrderStock(db, order, c.var.user!.id, [res[0].id]);
     await auditLog(db, c.var.user, "order.item.void", { type: "order", id: order.id }, { item: res[0], reason });
     notifyKitchen(c, branchId, { type: "items", orderId: order.id });
     return c.json({ ok: true });
   })
 
   .post("/:id/send", async (c) => {
-    const { tenantId, branchId } = ctx(c);
+    const { tenantId, branchId, user } = ctx(c);
     const order = await loadOrder(c.var.db, tenantId, c.req.param("id"));
     assertOpen(order);
     const sent = await sendNewItems(c.var.db, order.id);
-    if (sent) notifyKitchen(c, branchId, { type: "items", orderId: order.id });
+    if (sent) {
+      const settings = await getSettings(c.var.db, tenantId);
+      if (settings.stockDeductOn === "send") await deductOrderStock(c.var.db, order, user.id);
+      notifyKitchen(c, branchId, { type: "items", orderId: order.id });
+    }
     return c.json({ sent });
   })
 
@@ -287,6 +294,8 @@ export const orderRoutes = new Hono<AppEnv>()
         .set({ status: "paid", paidAt: now, receiptNo, shiftId: shift.id })
         .where(and(eq(schema.orders.id, order.id), eq(schema.orders.status, "open"))),
     ]);
+    // both settings end up here: "pay" deducts everything, "send" catches items sent just now
+    await deductOrderStock(db, order, user.id);
     notifyKitchen(c, branchId, { type: "orders", orderId: order.id });
     return c.json({ receiptNo, change });
   })
@@ -314,6 +323,7 @@ export const orderRoutes = new Hono<AppEnv>()
       db.update(schema.orderItems).set({ kitchenStatus: "void", updatedAt: now }).where(eq(schema.orderItems.orderId, order.id)),
       auditLog(db, c.var.user, "order.void", { type: "order", id: order.id }, { reason, previousStatus: order.status, total: order.total }),
     ]);
+    await returnOrderStock(db, order, user.id);
     notifyKitchen(c, branchId, { type: "orders", orderId: order.id });
     return c.json({ ok: true });
   });

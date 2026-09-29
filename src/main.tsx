@@ -1,23 +1,70 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient } from "@tanstack/react-query";
+import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
+import { createSyncStoragePersister } from "@tanstack/query-sync-storage-persister";
 import { BrowserRouter } from "react-router";
 import { App } from "./App";
-import { APP_BASE } from "./lib/tenant";
+import { APP_BASE, TENANT_SLUG } from "./lib/tenant";
+import { startOutboxSync } from "./lib/outbox";
 import "./index.css";
 
 const queryClient = new QueryClient({
   defaultOptions: {
-    queries: { retry: 1, refetchOnWindowFocus: true },
+    queries: {
+      retry: 1,
+      refetchOnWindowFocus: true,
+      // kept so the persisted copy below can serve the POS while offline
+      gcTime: 7 * 24 * 60 * 60 * 1000,
+    },
   },
 });
 
+// What the POS needs to keep selling without a network. Everything else refetches.
+const OFFLINE_KEYS = new Set(["menu", "channels", "settings", "floor", "me", "public-tenant", "shift"]);
+
+function safeStorage() {
+  try {
+    localStorage.setItem("__probe", "1");
+    localStorage.removeItem("__probe");
+    return localStorage;
+  } catch {
+    return undefined;
+  }
+}
+
+const persister = createSyncStoragePersister({
+  storage: safeStorage(),
+  key: `pos-cache-${TENANT_SLUG ?? "platform"}`,
+  throttleTime: 2000,
+});
+
+if (TENANT_SLUG) startOutboxSync();
+
+if ("serviceWorker" in navigator && import.meta.env.PROD) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {
+      // offline support is a bonus; the app works without it
+    });
+  });
+}
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <QueryClientProvider client={queryClient}>
+    <PersistQueryClientProvider
+      client={queryClient}
+      persistOptions={{
+        persister,
+        maxAge: 7 * 24 * 60 * 60 * 1000,
+        buster: "v1",
+        dehydrateOptions: {
+          shouldDehydrateQuery: (q) => q.state.status === "success" && OFFLINE_KEYS.has(String(q.queryKey[0])),
+        },
+      }}
+    >
       <BrowserRouter basename={APP_BASE || undefined}>
         <App />
       </BrowserRouter>
-    </QueryClientProvider>
+    </PersistQueryClientProvider>
   </StrictMode>,
 );

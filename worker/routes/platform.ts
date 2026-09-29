@@ -6,7 +6,8 @@ import type { AppEnv, DB } from "../env";
 import { hashPassword } from "../lib/crypto";
 import { body, fail, newId } from "../lib/http";
 import { createSession, setSessionCookie } from "../lib/session";
-import { tenantAppPath } from "../lib/tenant";
+import { tenantApiPath, tenantAppPath } from "../lib/tenant";
+import { TRIAL_PLAN_ID } from "../lib/plans";
 
 const TRIAL_DAYS = 14;
 const DAY = 24 * 60 * 60 * 1000;
@@ -33,7 +34,7 @@ export const platformRoutes = new Hono<AppEnv>()
     });
 
     const token = await createSession(db, { userId: ownerId, tenantId, branchId });
-    setSessionCookie(c, token, input.slug);
+    setSessionCookie(c, token, tenantApiPath(input.slug));
     return c.json({ redirect: `${tenantAppPath(input.slug)}/admin` }, 201);
   });
 
@@ -58,12 +59,15 @@ export async function seedTenant(
       slug: input.slug,
       name: input.shopName,
       status: "trial",
+      planId: TRIAL_PLAN_ID,
       paidUntil: now + TRIAL_DAYS * DAY,
       createdAt: now,
     }),
     db.insert(schema.subscriptions).values({
       id: newId(),
       ...t,
+      planId: TRIAL_PLAN_ID,
+      months: 0,
       startsAt: now,
       endsAt: now + TRIAL_DAYS * DAY,
       note: "ทดลองใช้ฟรี",

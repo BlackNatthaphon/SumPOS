@@ -15,7 +15,8 @@ export function UserMenu() {
     mutationFn: () => api.post("/auth/logout"),
     onSuccess: () => {
       qc.clear();
-      location.assign(`${APP_BASE}/login`);
+      // a platform admin viewing the shop goes back to the console
+      location.assign(me?.impersonating ? "/platform/tenants" : `${APP_BASE}/login`);
     },
   });
 

@@ -15,7 +15,22 @@ import { ShiftsPage } from "./pages/admin/ShiftsPage";
 import { OrdersPage } from "./pages/admin/OrdersPage";
 import { FloorPage } from "./pages/pos/FloorPage";
 import { OrderPage } from "./pages/pos/OrderPage";
+import { QuickSalePage } from "./pages/pos/QuickSalePage";
 import { KdsPage } from "./pages/kds/KdsPage";
+import { BillingPage } from "./pages/admin/BillingPage";
+import { StockPage } from "./pages/stock/StockPage";
+import { RecipesPage } from "./pages/stock/RecipesPage";
+import { ReportsPage } from "./pages/reports/ReportsPage";
+import { ExpensesPage } from "./pages/reports/ExpensesPage";
+import { RequireSuperAdmin } from "./pages/platform/adminAuth";
+import { PlatformLogin } from "./pages/platform/PlatformLogin";
+import { PlatformLayout } from "./pages/platform/PlatformLayout";
+import { PlatformDashboard } from "./pages/platform/PlatformDashboard";
+import { TenantsPage } from "./pages/platform/TenantsPage";
+import { TenantDetailPage } from "./pages/platform/TenantDetailPage";
+import { RenewalsPage } from "./pages/platform/RenewalsPage";
+import { PlansPage } from "./pages/platform/PlansPage";
+import { PaymentSettingsPage } from "./pages/platform/PaymentSettingsPage";
 
 export function App() {
   const { data: tenant, isLoading, error } = useTenant();
@@ -31,10 +46,19 @@ export function App() {
   if (isLoading) return <FullPageSpinner />;
   if (error) return <div className="p-10 text-center">{error.message}</div>;
 
-  // Platform (root domain): marketing + signup. Super-admin comes in Phase 4.
+  // Platform (outside /s/{slug}): marketing + signup, and the super-admin console.
   if (!tenant) {
     return (
       <Routes>
+        <Route path="/platform/login" element={<PlatformLogin />} />
+        <Route path="/platform" element={<RequireSuperAdmin><PlatformLayout /></RequireSuperAdmin>}>
+          <Route index element={<PlatformDashboard />} />
+          <Route path="tenants" element={<TenantsPage />} />
+          <Route path="tenants/:id" element={<TenantDetailPage />} />
+          <Route path="renewals" element={<RenewalsPage />} />
+          <Route path="plans" element={<PlansPage />} />
+          <Route path="settings" element={<PaymentSettingsPage />} />
+        </Route>
         <Route path="*" element={<Landing />} />
       </Routes>
     );
@@ -45,6 +69,7 @@ export function App() {
       <Route path="/login" element={<Login />} />
       <Route path="/pos" element={<RequireAuth perm="pos"><FloorPage /></RequireAuth>} />
       <Route path="/pos/order/:id" element={<RequireAuth perm="pos"><OrderPage /></RequireAuth>} />
+      <Route path="/pos/quick" element={<RequireAuth perm="pos"><QuickSalePage /></RequireAuth>} />
       <Route path="/kds" element={<RequireAuth perm="kds"><KdsPage /></RequireAuth>} />
       <Route path="/admin" element={<RequireAuth><AdminLayout /></RequireAuth>}>
         <Route index element={<Dashboard />} />
@@ -55,6 +80,11 @@ export function App() {
         <Route path="channels" element={<RequireAuth perm="settings.manage"><ChannelsPage /></RequireAuth>} />
         <Route path="users" element={<RequireAuth perm="users.manage"><UsersPage /></RequireAuth>} />
         <Route path="settings" element={<RequireAuth perm="settings.manage"><SettingsPage /></RequireAuth>} />
+        <Route path="billing" element={<RequireAuth perm="billing.manage"><BillingPage /></RequireAuth>} />
+        <Route path="stock" element={<RequireAuth perm="stock.manage"><StockPage /></RequireAuth>} />
+        <Route path="recipes" element={<RequireAuth perm="stock.manage"><RecipesPage /></RequireAuth>} />
+        <Route path="reports" element={<RequireAuth perm="reports.view"><ReportsPage /></RequireAuth>} />
+        <Route path="expenses" element={<RequireAuth perm="reports.view"><ExpensesPage /></RequireAuth>} />
       </Route>
       <Route path="*" element={<Navigate to="/admin" replace />} />
     </Routes>

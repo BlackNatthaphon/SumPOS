@@ -139,7 +139,7 @@ function ProductForm({ product, categories, groups, onClose }: { product: Produc
     price: product ? bahtStr(product.price) : "",
     sku: product?.sku ?? "",
     active: product?.active ?? true,
-    variants: product?.variants.map((v) => ({ name: v.name, priceDelta: bahtStr(v.priceDelta) })) ?? [],
+    variants: product?.variants.map((v) => ({ id: v.id as string | undefined, name: v.name, priceDelta: bahtStr(v.priceDelta) })) ?? [],
     modifierGroupIds: product?.modifierGroupIds ?? [],
   });
 
@@ -153,7 +153,7 @@ function ProductForm({ product, categories, groups, onClose }: { product: Produc
         price: toSatang(Number(f.price || 0)),
         sku: f.sku.trim() || null,
         active: f.active,
-        variants: f.variants.filter((v) => v.name.trim()).map((v) => ({ name: v.name.trim(), priceDelta: toSatang(Number(v.priceDelta || 0)) })),
+        variants: f.variants.filter((v) => v.name.trim()).map((v) => ({ id: v.id, name: v.name.trim(), priceDelta: toSatang(Number(v.priceDelta || 0)) })),
         modifierGroupIds: f.modifierGroupIds,
       },
     });
@@ -201,7 +201,7 @@ function ProductForm({ product, categories, groups, onClose }: { product: Produc
                 </Button>
               </div>
             ))}
-            <Button type="button" variant="secondary" size="sm" onClick={() => setF({ ...f, variants: [...f.variants, { name: "", priceDelta: "0" }] })}>
+            <Button type="button" variant="secondary" size="sm" onClick={() => setF({ ...f, variants: [...f.variants, { id: undefined, name: "", priceDelta: "0" }] })}>
               + เพิ่มแบบ
             </Button>
           </div>
@@ -280,7 +280,7 @@ function GroupForm({ group, onClose }: { group: ModifierGroup | null; onClose: (
     name: group?.name ?? "",
     minSelect: group?.minSelect ?? 0,
     maxSelect: group?.maxSelect ?? 1,
-    modifiers: group?.modifiers.map((m) => ({ name: m.name, priceDelta: bahtStr(m.priceDelta) })) ?? [{ name: "", priceDelta: "0" }],
+    modifiers: group?.modifiers.map((m) => ({ id: m.id as string | undefined, name: m.name, priceDelta: bahtStr(m.priceDelta) })) ?? [{ id: undefined, name: "", priceDelta: "0" }],
   });
   return (
     <Modal open onClose={onClose} title={group ? "แก้ไขกลุ่มตัวเลือก" : "เพิ่มกลุ่มตัวเลือก"}>
@@ -295,7 +295,7 @@ function GroupForm({ group, onClose }: { group: ModifierGroup | null; onClose: (
               name: f.name,
               minSelect: f.minSelect,
               maxSelect: Math.max(f.maxSelect, f.minSelect, 1),
-              modifiers: f.modifiers.filter((m) => m.name.trim()).map((m) => ({ name: m.name.trim(), priceDelta: toSatang(Number(m.priceDelta || 0)) })),
+              modifiers: f.modifiers.filter((m) => m.name.trim()).map((m) => ({ id: m.id, name: m.name.trim(), priceDelta: toSatang(Number(m.priceDelta || 0)) })),
             },
           });
         }}
@@ -322,7 +322,7 @@ function GroupForm({ group, onClose }: { group: ModifierGroup | null; onClose: (
               </Button>
             </div>
           ))}
-          <Button type="button" variant="secondary" size="sm" onClick={() => setF({ ...f, modifiers: [...f.modifiers, { name: "", priceDelta: "0" }] })}>
+          <Button type="button" variant="secondary" size="sm" onClick={() => setF({ ...f, modifiers: [...f.modifiers, { id: undefined, name: "", priceDelta: "0" }] })}>
             + เพิ่มตัวเลือก
           </Button>
         </fieldset>

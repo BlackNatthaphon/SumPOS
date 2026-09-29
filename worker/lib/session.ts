@@ -5,9 +5,9 @@ import * as schema from "../../db/schema";
 import type { AppEnv, DB } from "../env";
 import { SESSION_COOKIE } from "../middleware";
 import { randomToken, sha256 } from "./crypto";
-import { tenantApiPath } from "./tenant";
 
-const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+export const IMPERSONATION_TTL_MS = 2 * 60 * 60 * 1000;
 
 export async function defaultBranchId(db: DB, tenantId: string) {
   const branch = await db
@@ -22,7 +22,7 @@ export async function defaultBranchId(db: DB, tenantId: string) {
 /** Creates a session row and returns the raw token (only its hash is stored). */
 export async function createSession(
   db: DB,
-  opts: { userId: string; tenantId: string | null; branchId?: string | null; impersonatorId?: string | null },
+  opts: { userId: string; tenantId: string | null; branchId?: string | null; impersonatorId?: string | null; ttlMs?: number },
 ) {
   const token = randomToken();
   const now = Date.now();
@@ -33,23 +33,26 @@ export async function createSession(
     tenantId: opts.tenantId,
     branchId,
     impersonatorId: opts.impersonatorId ?? null,
-    expiresAt: now + SESSION_TTL_MS,
+    expiresAt: now + (opts.ttlMs ?? SESSION_TTL_MS),
     createdAt: now,
   });
   return token;
 }
 
-/** The cookie is scoped to the shop's API path, so each shop keeps its own session. */
-export function setSessionCookie(c: Context<AppEnv>, token: string, slug: string) {
+/**
+ * The cookie is scoped to one API path (a shop's /api/t/{slug}, or /api/admin), so every
+ * shop and the platform admin keep independent sessions in the same browser.
+ */
+export function setSessionCookie(c: Context<AppEnv>, token: string, path: string, ttlMs = SESSION_TTL_MS) {
   setCookie(c, SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: "Lax",
     secure: new URL(c.req.url).protocol === "https:",
-    path: tenantApiPath(slug),
-    maxAge: SESSION_TTL_MS / 1000,
+    path,
+    maxAge: ttlMs / 1000,
   });
 }
 
-export function clearSessionCookie(c: Context<AppEnv>, slug: string) {
-  deleteCookie(c, SESSION_COOKIE, { path: tenantApiPath(slug) });
+export function clearSessionCookie(c: Context<AppEnv>, path: string) {
+  deleteCookie(c, SESSION_COOKIE, { path });
 }
