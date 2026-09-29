@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { and, asc, count, desc, eq, inArray, sql, sum } from "drizzle-orm";
 import * as schema from "../../db/schema";
-import { adjustmentSchema, countSchema, ingredientSchema, receiptSchema, recipeSchema, supplierSchema } from "../../shared/schemas";
+import { adjustmentSchema, countSchema, ingredientSchema, receiptSchema, recipeSchema, supplierSchema, transferSchema } from "../../shared/schemas";
 import { roundQty, weightedAvgCost } from "../../shared/stock";
 import type { AppEnv, DB } from "../env";
 import { requirePerm, requireTenant, requireUser } from "../middleware";
@@ -235,6 +235,31 @@ export const stockRoutes = new Hono<AppEnv>()
       auditLog(c.var.db, user, `stock.${input.type}`, undefined, { items: input.items, note: input.note }),
     ]);
     return c.json({ ok: true });
+  })
+
+  // ── transfer between branches: out of the current branch, into another
+  .post("/transfers", async (c) => {
+    const { tenantId, branchId, user } = ctx(c);
+    const input = await body(c, transferSchema);
+    if (input.toBranchId === branchId) return fail(422, "เลือกสาขาปลายทางที่ไม่ใช่สาขานี้");
+    const to = await c.var.db.query.branches.findFirst({
+      where: and(eq(schema.branches.id, input.toBranchId), eq(schema.branches.tenantId, tenantId), eq(schema.branches.active, true)),
+    });
+    if (!to) return fail(404, "ไม่พบสาขา");
+    const ings = await ownedIngredients(c.var.db, tenantId, input.items.map((i) => i.ingredientId));
+    const refId = newId();
+    const moves: Movement[] = input.items.flatMap((it) => {
+      const base = { tenantId, ingredientId: it.ingredientId, type: "transfer" as const, unitCost: ings.get(it.ingredientId)!.avgCost, refType: "transfer", refId, note: input.note, createdBy: user.id };
+      return [
+        { ...base, branchId, qty: -it.qty },
+        { ...base, branchId: to.id, qty: it.qty },
+      ];
+    });
+    await runBatch(c.var.db, [
+      ...movementStatements(c.var.db, moves),
+      auditLog(c.var.db, user, "stock.transfer", { type: "transfer", id: refId }, { to: to.id, items: input.items }),
+    ]);
+    return c.json({ id: refId }, 201);
   })
 
   // ── stock count: record the difference between counted and system quantity

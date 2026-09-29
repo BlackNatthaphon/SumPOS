@@ -393,3 +393,61 @@ export function SupplierForm({ supplier, onClose }: { supplier: Supplier | null;
     </Modal>
   );
 }
+
+export function TransferModal({ ingredients, branches, currentId, onClose }: { ingredients: Ingredient[]; branches: { id: string; name: string }[]; currentId: string | null; onClose: () => void }) {
+  const targets = branches.filter((b) => b.id !== currentId);
+  const [to, setTo] = useState(targets[0]?.id ?? "");
+  const [note, setNote] = useState("");
+  const [rows, setRows] = useState<AdjustRow[]>([{ ingredientId: "", qty: "" }]);
+  const setRow = (i: number, patch: Partial<AdjustRow>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const valid = rows.filter((r) => r.ingredientId && Number(r.qty) > 0);
+  const save = useStockMutation(
+    () => api.post("/stock/transfers", { toBranchId: to, note: note.trim() || null, items: valid.map((r) => ({ ingredientId: r.ingredientId, qty: Number(r.qty) })) }),
+    onClose,
+  );
+  return (
+    <Modal open onClose={onClose} title={t("โอนสต็อกไปสาขาอื่น")}>
+      <form
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save.mutate(undefined);
+        }}
+      >
+        <Field label={t("สาขาปลายทาง")}>
+          <Select value={to} onChange={(e) => setTo(e.target.value)} required>
+            {targets.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        {rows.map((r, i) => {
+          const ing = ingredients.find((x) => x.id === r.ingredientId);
+          return (
+            <div key={i} className="flex gap-2">
+              <div className="flex-1">
+                <IngredientSelect value={r.ingredientId} onChange={(id) => setRow(i, { ingredientId: id })} ingredients={ingredients} />
+              </div>
+              <div className="relative w-32">
+                <Input type="number" step="any" min={0} value={r.qty} onChange={(e) => setRow(i, { qty: e.target.value })} className="pr-10" />
+                <span className="pointer-events-none absolute right-2 top-2.5 text-xs text-muted">{ing?.unit}</span>
+              </div>
+            </div>
+          );
+        })}
+        <Button type="button" variant="secondary" size="sm" onClick={() => setRows([...rows, { ingredientId: "", qty: "" }])}>
+          {t("+ เพิ่มรายการ")}
+        </Button>
+        <Field label={t("หมายเหตุ")}>
+          <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
+        </Field>
+        <ErrorText error={save.error} />
+        <Button type="submit" className="w-full" loading={save.isPending} disabled={!valid.length || !to}>
+          {t("โอนสต็อก")}
+        </Button>
+      </form>
+    </Modal>
+  );
+}

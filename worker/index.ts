@@ -18,6 +18,10 @@ import { adminRoutes } from "./routes/admin";
 import { stockRoutes } from "./routes/stock";
 import { expenseRoutes, reportRoutes } from "./routes/reports";
 import { salesRoutes } from "./routes/sales";
+import { branchRoutes } from "./routes/branches";
+import { customerRoutes } from "./routes/customers";
+import { qrRoutes } from "./routes/qr";
+import { platformLineWebhook, shopLineWebhook } from "./routes/line";
 
 export { KitchenHub } from "./kitchen-hub";
 
@@ -37,12 +41,17 @@ const tenantApi = new Hono<AppEnv>()
   .route("/stock", stockRoutes)
   .route("/reports", reportRoutes)
   .route("/expenses", expenseRoutes)
-  .route("/sales", salesRoutes);
+  .route("/sales", salesRoutes)
+  .route("/branches", branchRoutes)
+  .route("/customers", customerRoutes)
+  .route("/qr", qrRoutes)
+  .route("/line", shopLineWebhook);
 
 const app = new Hono<AppEnv>()
   .use(context)
   .use("/api/*", sameOrigin)
   .route("/api/platform", platformRoutes)
+  .route("/api/platform/line", platformLineWebhook)
   .route("/api/admin", adminRoutes)
   .route("/api/t/:slug", tenantApi)
   .route("/files", fileRoutes)

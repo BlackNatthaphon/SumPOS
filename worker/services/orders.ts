@@ -1,11 +1,13 @@
 import type { Context } from "hono";
 import { and, eq, inArray, ne } from "drizzle-orm";
 import * as schema from "../../db/schema";
-import { computeTotals } from "../../shared/pricing";
+import { computeTotals, lineTotal } from "../../shared/pricing";
 import type { AppEnv, DB } from "../env";
 import { fail } from "../lib/http";
 import { kitchenStub, type KitchenEvent } from "../kitchen-hub";
 import { getSettings } from "../routes/settings";
+import { notifyShop } from "../lib/line";
+import { roundQty } from "../../shared/stock";
 
 export type Order = typeof schema.orders.$inferSelect;
 
@@ -19,13 +21,17 @@ export async function loadOrder(db: DB, tenantId: string, orderId: string) {
 
 export async function loadOrderDetail(db: DB, tenantId: string, orderId: string) {
   const order = await loadOrder(db, tenantId, orderId);
-  const [items, payments, table, channel] = await db.batch([
+  const [items, payments, table, channel, customer] = await db.batch([
     db.select().from(schema.orderItems).where(eq(schema.orderItems.orderId, orderId)).orderBy(schema.orderItems.updatedAt),
     db.select().from(schema.payments).where(eq(schema.payments.orderId, orderId)),
     db.select({ name: schema.diningTables.name }).from(schema.diningTables).where(eq(schema.diningTables.id, order.tableId ?? "")),
     db.select().from(schema.channels).where(eq(schema.channels.id, order.channelId)),
+    db
+      .select({ id: schema.customers.id, name: schema.customers.name, phone: schema.customers.phone, points: schema.customers.points })
+      .from(schema.customers)
+      .where(eq(schema.customers.id, order.customerId ?? "")),
   ]);
-  return { ...order, tableName: table[0]?.name ?? null, channel: channel[0] ?? null, items, payments };
+  return { ...order, tableName: table[0]?.name ?? null, channel: channel[0] ?? null, customer: customer[0] ?? null, items, payments };
 }
 
 export function assertOpen(order: Order) {
@@ -42,17 +48,26 @@ export async function recalcOrder(db: DB, order: Order) {
       .from(schema.orderItems)
       .where(and(eq(schema.orderItems.orderId, order.id), ne(schema.orderItems.kitchenStatus, "void"))),
   ]);
+  const subtotal = items.reduce((s, i) => s + i.lineTotal, 0);
+  // staff discount first, then points; if items were removed after redeeming, give back
+  // the points that no longer fit so the customer is never charged points for nothing
+  const discount = Math.min(order.discount, subtotal);
+  let pointsRedeemed = order.pointsRedeemed;
+  const pointValue = settings.loyaltyPointValue;
+  if (pointsRedeemed * pointValue > subtotal - discount) pointsRedeemed = Math.floor((subtotal - discount) / pointValue);
+  const loyaltyDiscount = pointsRedeemed * pointValue;
   const totals = computeTotals({
     lineTotals: items.map((i) => i.lineTotal),
-    discount: order.discount,
+    discount: discount + loyaltyDiscount,
     channelType: order.channelType,
     vatMode: settings.vatMode,
     vatRate: settings.vatRate,
     serviceChargeRate: settings.serviceChargeRate,
     gpRate: channel?.gpRate ?? 0,
   });
-  await db.update(schema.orders).set(totals).where(eq(schema.orders.id, order.id));
-  return totals;
+  const stored = { ...totals, discount, loyaltyDiscount, pointsRedeemed };
+  await db.update(schema.orders).set(stored).where(eq(schema.orders.id, order.id));
+  return stored;
 }
 
 /** Marks every not-yet-sent item of an order as sent to the kitchen. Returns how many. */
@@ -70,4 +85,64 @@ export async function sendNewItems(db: DB, orderId: string) {
 export function notifyKitchen(c: Context<AppEnv>, branchId: string, event: KitchenEvent) {
   const tenantId = c.var.tenant!.id;
   c.executionCtx.waitUntil(kitchenStub(c.env, tenantId, branchId).broadcast(event).catch(() => {}));
+}
+
+/** LINE alert when a sale pushed ingredients below their minimum level. */
+export function alertLowStock(c: Context<AppEnv>, crossed: { name: string; unit: string; onHand: number }[]) {
+  if (!crossed.length) return;
+  notifyShop(c, "low_stock", "วัตถุดิบใกล้หมด: {0}", [crossed.map((x) => `${x.name} (${roundQty(x.onHand)} ${x.unit})`).join(", ")]);
+}
+
+export type AddItemInput = { productId: string; variantId: string | null; modifierIds: string[]; qty: number; note: string | null };
+
+/**
+ * Validates a menu selection and returns the priced, snapshotted order-item fields.
+ * Shared by the POS and QR self-ordering so both enforce the same rules and prices.
+ */
+export async function priceItem(db: DB, tenantId: string, input: AddItemInput) {
+  const product = await db.query.products.findFirst({
+    where: and(eq(schema.products.id, input.productId), eq(schema.products.tenantId, tenantId), eq(schema.products.active, true)),
+  });
+  if (!product) return fail(422, "ไม่พบเมนู");
+
+  const [variants, links, category] = await db.batch([
+    db.select().from(schema.productVariants).where(eq(schema.productVariants.productId, product.id)),
+    db.select().from(schema.productModifierGroups).where(eq(schema.productModifierGroups.productId, product.id)),
+    db.select({ station: schema.categories.station }).from(schema.categories).where(eq(schema.categories.id, product.categoryId ?? "")),
+  ]);
+
+  let variant = null;
+  if (variants.length) {
+    variant = variants.find((v) => v.id === input.variantId);
+    if (!variant) return fail(422, "กรุณาเลือกตัวเลือกของเมนู");
+  }
+
+  const groupIds = links.map((l) => l.groupId);
+  const [groups, mods] = groupIds.length
+    ? await db.batch([
+        db.select().from(schema.modifierGroups).where(inArray(schema.modifierGroups.id, groupIds)),
+        db.select().from(schema.modifiers).where(and(inArray(schema.modifiers.groupId, groupIds), eq(schema.modifiers.active, true))),
+      ])
+    : [[], []];
+  const chosen = [...new Set(input.modifierIds)].map((id) => mods.find((m) => m.id === id));
+  if (chosen.some((m) => !m)) return fail(422, "ตัวเลือกเสริมไม่ถูกต้อง");
+  for (const g of groups) {
+    const n = chosen.filter((m) => m!.groupId === g.id).length;
+    if (n < g.minSelect || n > g.maxSelect) return fail(422, `"${g.name}" เลือกได้ ${g.minSelect}-${g.maxSelect} รายการ`);
+  }
+
+  const snapshot = chosen.map((m) => ({ id: m!.id, name: m!.name, priceDelta: m!.priceDelta }));
+  const price = lineTotal(product.price, variant?.priceDelta ?? 0, snapshot.map((m) => m.priceDelta), input.qty);
+  return {
+    productId: product.id,
+    variantId: variant?.id ?? null,
+    name: product.name,
+    variantName: variant?.name ?? null,
+    modifiers: snapshot,
+    unitPrice: price.unitPrice,
+    qty: input.qty,
+    lineTotal: price.lineTotal,
+    note: input.note,
+    station: (category[0]?.station ?? "kitchen") as "kitchen" | "bar",
+  };
 }

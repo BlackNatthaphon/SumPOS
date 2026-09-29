@@ -6,6 +6,7 @@ import { discard, retry, syncNow, useOutbox } from "../../lib/outbox";
 import { baht, fmtDateTime } from "../../lib/format";
 import { ShopLogo } from "../../components/ShopLogo";
 import { UserMenu } from "../../components/UserMenu";
+import { BranchSwitch } from "../../components/BranchSwitch";
 import { Badge, Button, Empty, Modal } from "../../components/ui";
 import { t } from "../../lib/i18n";
 
@@ -24,6 +25,7 @@ export function PosHeader({ connected, children }: { connected: boolean; childre
         <span className={live ? "sr-only" : ""}>{live ? t("ออนไลน์") : online ? t("กำลังเชื่อมต่อ") : t("ออฟไลน์")}</span>
       </span>
       <SyncBadge />
+      <BranchSwitch />
       <div className="flex min-w-0 flex-1 items-center gap-2">{children}</div>
       <UserMenu />
     </header>

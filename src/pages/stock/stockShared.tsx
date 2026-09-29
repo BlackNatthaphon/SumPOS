@@ -26,6 +26,7 @@ export const MOVEMENT_LABEL: Record<MovementType, string> = {
   adjust: t("ปรับยอด"),
   waste: t("ของเสีย"),
   count: t("ตรวจนับ"),
+  transfer: t("โอนระหว่างสาขา"),
 };
 
 export function IngredientSelect({ value, onChange, ingredients }: { value: string; onChange: (id: string) => void; ingredients: Ingredient[] }) {

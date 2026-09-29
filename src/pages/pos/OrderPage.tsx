@@ -13,9 +13,10 @@ import { Receipt } from "../../components/Receipt";
 import { PosHeader } from "./PosHeader";
 import { needsOptions, ProductOptionsModal, type ItemSelection } from "./ProductOptionsModal";
 import { PayModal } from "./PayModal";
+import { MemberModal } from "./MemberModal";
 import { t } from "../../lib/i18n";
 
-type Dialog = null | "pay" | "discount" | "void" | "move" | "receipt" | { voidItem: OrderItem };
+type Dialog = null | "pay" | "discount" | "void" | "move" | "receipt" | "member" | { voidItem: OrderItem };
 
 export function OrderPage() {
   const { id } = useParams();
@@ -85,6 +86,11 @@ export function OrderPage() {
           {order.customerName && ` · ${order.customerName}`}
           {order.externalRef && ` · ${order.externalRef}`}
         </div>
+        {order.customer && (
+          <button onClick={() => isOpen && setDialog("member")} className="mt-1 text-left text-sm">
+            <Badge tone="brand">{t("สมาชิก")}</Badge> {order.customer.name ?? order.customer.phone} · {t("{0} แต้ม", order.customer.points)}
+          </button>
+        )}
       </div>
 
       <ul className="min-h-0 flex-1 divide-y divide-line overflow-auto">
@@ -99,7 +105,8 @@ export function OrderPage() {
                 {i.modifiers.length > 0 && <div className="text-sm text-muted">+ {i.modifiers.map((m) => m.name).join(", ")}</div>}
                 {i.note && <div className="text-sm text-warn">“{i.note}”</div>}
                 <div className="mt-1">
-                  <Badge tone={i.kitchenStatus === "new" ? "warn" : i.kitchenStatus === "ready" ? "ok" : "neutral"}>{KITCHEN_LABEL[i.kitchenStatus]}</Badge>
+                  <Badge tone={i.kitchenStatus === "new" ? "warn" : i.kitchenStatus === "ready" ? "ok" : "neutral"}>{KITCHEN_LABEL[i.kitchenStatus]}</Badge>{" "}
+                  {i.source === "qr" && <Badge tone="brand">QR</Badge>}
                 </div>
               </div>
               <div className="shrink-0 text-right">
@@ -127,6 +134,7 @@ export function OrderPage() {
       <div className="space-y-1 border-t border-line p-3 text-sm">
         <Row l={t("รวม")} r={baht(order.subtotal)} />
         {order.discount > 0 && <Row l={t("ส่วนลด")} r={`-${baht(order.discount)}`} />}
+        {!!order.loyaltyDiscount && <Row l={t("ใช้แต้ม {0} แต้ม", order.pointsRedeemed)} r={`-${baht(order.loyaltyDiscount)}`} />}
         {order.serviceCharge > 0 && <Row l="Service charge" r={baht(order.serviceCharge)} />}
         {settings.vatMode === "excluded" && <Row l="VAT" r={baht(order.vat)} />}
         <div className="flex justify-between pt-1 text-xl font-bold">
@@ -144,6 +152,9 @@ export function OrderPage() {
             {t("ชำระเงิน")}
           </Button>
           <div className="col-span-2 flex flex-wrap gap-2">
+            <Button variant="ghost" size="sm" onClick={() => setDialog("member")}>
+              {t("สมาชิก")}
+            </Button>
             {can("order.discount") && (
               <Button variant="ghost" size="sm" onClick={() => setDialog("discount")}>
                 {t("ส่วนลด")}
@@ -267,6 +278,7 @@ export function OrderPage() {
         </Modal>
       )}
       {dialog === "discount" && <DiscountModal order={order} onClose={() => setDialog(null)} onDone={refresh} />}
+      {dialog === "member" && <MemberModal order={order} settings={settings} onClose={() => setDialog(null)} onDone={refresh} />}
       {dialog === "move" && <MoveTableModal order={order} onClose={() => setDialog(null)} onDone={refresh} />}
       {dialog === "void" && (
         <ReasonModal

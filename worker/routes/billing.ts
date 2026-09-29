@@ -9,6 +9,8 @@ import { randomToken } from "../lib/crypto";
 import { auditLog } from "../lib/audit";
 import { tenantPlan } from "../lib/plans";
 import { getPlatformPayment } from "../lib/platform-settings";
+import { notifyPlatform } from "../lib/line";
+import { formatMoney } from "../../shared/money";
 
 export const SLIP_TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
 const MAX_SLIP_BYTES = 5 * 1024 * 1024;
@@ -88,5 +90,6 @@ export const billingRoutes = new Hono<AppEnv>()
       createdAt: Date.now(),
     });
     await auditLog(db, c.var.user, "billing.renew.request", { type: "subscription", id }, { planId: plan.id, months });
+    notifyPlatform(c, "สลิปใหม่จาก {0} ({1}): {2} × {3} เดือน = {4}", [tenant.name, tenant.slug, plan.name, months, `฿${formatMoney(plan.priceMonthly * months)}`]);
     return c.json({ id }, 201);
   });

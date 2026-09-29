@@ -1,7 +1,8 @@
 import { Hono } from "hono";
 import { and, asc, count, desc, eq, gte, inArray, isNull, like, max, or, sql, sum } from "drizzle-orm";
 import * as schema from "../../db/schema";
-import { extendSchema, loginSchema, planSchema, platformPaymentSchema, reviewSchema, tenantStatusSchema } from "../../shared/schemas";
+import { extendSchema, lineSettingsSchema, loginSchema, planSchema, platformPaymentSchema, reviewSchema, tenantStatusSchema } from "../../shared/schemas";
+import { getPlatformLine, pushLine, savePlatformLine } from "../lib/line";
 import { isValidPromptPayId } from "../../shared/promptpay";
 import { DAY_MS } from "../../shared/time";
 import type { AppEnv, DB } from "../env";
@@ -343,6 +344,35 @@ const protectedRoutes = new Hono<AppEnv>()
     const res = await c.var.db.update(schema.plans).set(input).where(eq(schema.plans.id, id)).returning({ id: schema.plans.id });
     if (!res.length) return fail(404, "ไม่พบแพ็กเกจ");
     return c.json({ ok: true });
+  })
+
+  // ── platform owner's LINE (new slips)
+  .get("/settings/line", async (c) => {
+    const line = await getPlatformLine(c.var.db);
+    return c.json({
+      hasToken: !!line.token,
+      hasSecret: !!line.secret,
+      targets: line.targets,
+      webhookUrl: `${new URL(c.req.url).origin}/api/platform/line/webhook`,
+    });
+  })
+  .put("/settings/line", async (c) => {
+    const input = await body(c, lineSettingsSchema.omit({ events: true }));
+    const line = await getPlatformLine(c.var.db);
+    await savePlatformLine(c.var.db, {
+      token: input.token !== undefined ? input.token : line.token,
+      secret: input.secret !== undefined ? input.secret : line.secret,
+      targets: input.targets ?? line.targets,
+    });
+    return c.json({ ok: true });
+  })
+  .post("/settings/line/test", async (c) => {
+    const line = await getPlatformLine(c.var.db);
+    if (!line.token) return fail(422, "ยังไม่ได้ใส่ Channel access token");
+    if (!line.targets.length) return fail(422, "ยังไม่มีผู้รับ — เพิ่มบอทเป็นเพื่อนหรือเชิญเข้ากลุ่มก่อน");
+    const res = await pushLine(line.token, line.targets, "[POS Cloud] ทดสอบการแจ้งเตือน ✅");
+    if (!res.ok) return fail(422, `LINE ตอบกลับ: ${res.error}`);
+    return c.json({ ok: true, sent: res.sent });
   })
 
   // ── where tenants pay

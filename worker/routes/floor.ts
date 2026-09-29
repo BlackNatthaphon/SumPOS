@@ -1,10 +1,11 @@
 import { Hono } from "hono";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import * as schema from "../../db/schema";
 import { channelSchema, tableSchema, zoneSchema } from "../../shared/schemas";
 import type { AppEnv } from "../env";
 import { requirePerm, requireTenant, requireUser } from "../middleware";
 import { body, ctx, fail, newId } from "../lib/http";
+import { randomToken } from "../lib/crypto";
 
 export const floorRoutes = new Hono<AppEnv>()
   .use(requireTenant, requireUser)
@@ -20,9 +21,20 @@ export const floorRoutes = new Hono<AppEnv>()
         .from(schema.orders)
         .where(and(eq(schema.orders.tenantId, tenantId), eq(schema.orders.branchId, branchId), eq(schema.orders.status, "open"))),
     ]);
+    // QR items still waiting for staff to confirm ("confirm" mode)
+    const pending = open.length
+      ? await db
+          .select({ orderId: schema.orderItems.orderId, n: sql<number>`count(*)` })
+          .from(schema.orderItems)
+          .where(and(inArray(schema.orderItems.orderId, open.map((o) => o.id)), eq(schema.orderItems.source, "qr"), eq(schema.orderItems.kitchenStatus, "new")))
+          .groupBy(schema.orderItems.orderId)
+      : [];
     return c.json({
       zones,
-      tables: tables.map((t) => ({ ...t, openOrder: open.find((o) => o.tableId === t.id) ?? null })),
+      tables: tables.map((t) => {
+        const o = open.find((x) => x.tableId === t.id);
+        return { ...t, openOrder: o ? { ...o, pendingQr: Number(pending.find((p) => p.orderId === o.id)?.n ?? 0) } : null };
+      }),
     });
   })
 
@@ -71,6 +83,18 @@ export const floorRoutes = new Hono<AppEnv>()
       .returning({ id: schema.diningTables.id });
     if (!res.length) fail(404, "ไม่พบโต๊ะ");
     return c.json({ ok: true });
+  })
+  /** Creates (or replaces, invalidating printed codes) the table's QR ordering token. */
+  .post("/tables/:id/qr", requirePerm("tables.manage"), async (c) => {
+    const { tenantId } = ctx(c);
+    const token = randomToken(18);
+    const res = await c.var.db
+      .update(schema.diningTables)
+      .set({ qrToken: token })
+      .where(and(eq(schema.diningTables.id, c.req.param("id")), eq(schema.diningTables.tenantId, tenantId)))
+      .returning({ id: schema.diningTables.id });
+    if (!res.length) return fail(404, "ไม่พบโต๊ะ");
+    return c.json({ qrToken: token });
   })
   .delete("/tables/:id", requirePerm("tables.manage"), async (c) => {
     const { tenantId } = ctx(c);

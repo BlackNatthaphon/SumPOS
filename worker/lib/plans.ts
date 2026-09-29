@@ -12,21 +12,25 @@ export async function tenantPlan(db: DB, tenant: Pick<TenantCtx, "planId">) {
   return plan ?? null;
 }
 
-/** Rejects creating another user/product when the tenant's plan limit is reached. */
-export async function assertPlanLimit(db: DB, tenant: TenantCtx, kind: "users" | "products") {
+/** Rejects creating another user/product/branch when the tenant's plan limit is reached. */
+export async function assertPlanLimit(db: DB, tenant: TenantCtx, kind: "users" | "products" | "branches") {
   const plan = await tenantPlan(db, tenant);
   if (!plan) return;
   const [row] =
     kind === "users"
       ? await db.select({ n: count() }).from(schema.users).where(and(eq(schema.users.tenantId, tenant.id), eq(schema.users.active, true)))
-      : await db.select({ n: count() }).from(schema.products).where(eq(schema.products.tenantId, tenant.id));
-  const max = kind === "users" ? plan.maxUsers : plan.maxProducts;
+      : kind === "products"
+        ? await db.select({ n: count() }).from(schema.products).where(eq(schema.products.tenantId, tenant.id))
+        : await db.select({ n: count() }).from(schema.branches).where(and(eq(schema.branches.tenantId, tenant.id), eq(schema.branches.active, true)));
+  const max = kind === "users" ? plan.maxUsers : kind === "products" ? plan.maxProducts : plan.maxBranches;
   if (row.n >= max) {
     fail(
       402,
       kind === "users"
         ? `แพ็กเกจ ${plan.name} มีพนักงานได้สูงสุด ${max} คน — อัปเกรดแพ็กเกจเพื่อเพิ่ม`
-        : `แพ็กเกจ ${plan.name} มีเมนูได้สูงสุด ${max} รายการ — อัปเกรดแพ็กเกจเพื่อเพิ่ม`,
+        : kind === "products"
+          ? `แพ็กเกจ ${plan.name} มีเมนูได้สูงสุด ${max} รายการ — อัปเกรดแพ็กเกจเพื่อเพิ่ม`
+          : `แพ็กเกจ ${plan.name} มีได้สูงสุด ${max} สาขา — อัปเกรดแพ็กเกจเพื่อเพิ่ม`,
     );
   }
 }

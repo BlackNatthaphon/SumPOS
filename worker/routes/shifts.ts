@@ -6,6 +6,8 @@ import type { AppEnv, DB } from "../env";
 import { requireActiveTenant, requirePerm, requireTenant, requireUser } from "../middleware";
 import { body, ctx, fail, newId } from "../lib/http";
 import { auditLog } from "../lib/audit";
+import { notifyShop } from "../lib/line";
+import { formatMoney } from "../../shared/money";
 
 type Shift = typeof schema.shifts.$inferSelect;
 
@@ -116,5 +118,16 @@ export const shiftRoutes = new Hono<AppEnv>()
       closingCash: input.closingCash,
       expectedCash: summary.expectedCash,
     });
+    const branch = await c.var.db.query.branches.findFirst({ where: eq(schema.branches.id, shift.branchId) });
+    const sales = summary.byMethod.reduce((s, m) => s + Number(m.amount), 0);
+    const money = (n: number) => `฿${formatMoney(n)}`;
+    notifyShop(c, "shift_close", "ปิดกะ {0} โดย {1}\nยอดขาย {2}\nเงินสดควรมี {3} · นับได้ {4} · ส่วนต่าง {5}", [
+      branch?.name ?? "",
+      user.name,
+      money(sales),
+      money(summary.expectedCash),
+      money(input.closingCash),
+      money(input.closingCash - summary.expectedCash),
+    ]);
     return c.json({ summary, difference: input.closingCash - summary.expectedCash });
   });

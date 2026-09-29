@@ -81,6 +81,7 @@ function SettingsForm({ initial }: { initial: Settings }) {
   const ppInvalid = !!f.promptpayId?.trim() && !isValidPromptPayId(f.promptpayId);
 
   return (
+    <>
     <form
       onSubmit={(e) => {
         e.preventDefault();
@@ -209,6 +210,36 @@ function SettingsForm({ initial }: { initial: Settings }) {
             </Select>
           </Field>
         </Section>
+
+        <Section title={t("QR สั่งอาหารที่โต๊ะ")} desc={t("พิมพ์ QR ของแต่ละโต๊ะได้ที่หน้า “โต๊ะ”")}>
+          <Field label={t("เมื่อลูกค้าสั่งผ่าน QR")}>
+            <Select value={f.qrMode} onChange={(e) => set("qrMode", e.target.value as Settings["qrMode"])}>
+              <option value="auto">{t("ส่งเข้าครัวทันที")}</option>
+              <option value="confirm">{t("รอพนักงานกดยืนยันก่อน")}</option>
+              <option value="off">{t("ปิดการสั่งผ่าน QR")}</option>
+            </Select>
+          </Field>
+        </Section>
+
+        <Section title={t("สะสมแต้มสมาชิก")}>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" className="h-4 w-4 accent-brand" checked={f.loyaltyEnabled} onChange={(e) => set("loyaltyEnabled", e.target.checked)} />
+            {t("เปิดระบบสะสมแต้ม")}
+          </label>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label={t("ได้ 1 แต้มทุกๆ (บาท)")}>
+              <Input type="number" min={1} disabled={!f.loyaltyEnabled} value={f.loyaltyEarnBaht} onChange={(e) => set("loyaltyEarnBaht", Math.max(1, Math.round(Number(e.target.value))))} />
+            </Field>
+            <Field label={t("1 แต้มแลกเป็นส่วนลด (บาท)")}>
+              <Input type="number" min={0.01} step="0.01" disabled={!f.loyaltyEnabled} value={f.loyaltyPointValue / 100} onChange={(e) => set("loyaltyPointValue", Math.max(1, Math.round(Number(e.target.value) * 100)))} />
+            </Field>
+          </div>
+          {f.loyaltyEnabled && (
+            <p className="text-sm text-muted">
+              {t("คืนกลับให้ลูกค้าประมาณ {0}% ของยอดซื้อ", ((f.loyaltyPointValue / 100 / f.loyaltyEarnBaht) * 100).toFixed(1))}
+            </p>
+          )}
+        </Section>
       </div>
 
       <div className="sticky bottom-0 mt-6 flex items-center justify-end gap-3 border-t border-line bg-bg py-3">
@@ -219,6 +250,87 @@ function SettingsForm({ initial }: { initial: Settings }) {
         </Button>
       </div>
     </form>
+    <LineSettings settings={initial} />
+    </>
+  );
+}
+
+const LINE_EVENT_LABEL: Record<string, string> = {
+  shift_close: t("ปิดกะ (สรุปยอดและเงินสด)"),
+  low_stock: t("วัตถุดิบใกล้หมด"),
+  void: t("ยกเลิกบิล"),
+  qr_order: t("ออเดอร์ใหม่จาก QR"),
+};
+
+/** LINE Messaging API: secrets are write-only; recipients arrive through the webhook. */
+function LineSettings({ settings }: { settings: Settings }) {
+  const qc = useQueryClient();
+  const [token, setToken] = useState("");
+  const [secret, setSecret] = useState("");
+  const [events, setEvents] = useState<string[]>(settings.lineEvents);
+  const save = useMutation({
+    mutationFn: () => api.put("/settings/line", { events, ...(token.trim() ? { token: token.trim() } : {}), ...(secret.trim() ? { secret: secret.trim() } : {}) }),
+    onSuccess: () => {
+      setToken("");
+      setSecret("");
+      qc.invalidateQueries({ queryKey: ["settings"] });
+    },
+  });
+  const test = useMutation({ mutationFn: () => api.post<{ sent: number }>("/settings/line/test") });
+  const clear = useMutation({ mutationFn: () => api.put("/settings/line", { events, token: null, secret: null, targets: [] }), onSuccess: () => qc.invalidateQueries({ queryKey: ["settings"] }) });
+
+  return (
+    <div className="mt-5">
+      <Section title={t("แจ้งเตือนทาง LINE")} desc={t("ใช้ LINE Official Account ของร้าน (Messaging API)")}>
+        <ol className="list-decimal space-y-1 pl-5 text-sm text-muted">
+          <li>{t("สร้าง Messaging API channel ที่ developers.line.biz แล้วคัดลอก Channel secret และ Channel access token มาใส่ด้านล่าง")}</li>
+          <li>
+            {t("ตั้ง Webhook URL เป็น")} <code className="break-all rounded bg-surface-2 px-1 text-fg">{settings.lineWebhookUrl}</code> {t("และเปิด Use webhook")}
+          </li>
+          <li>{t("เพิ่มบอทเป็นเพื่อน หรือเชิญเข้ากลุ่มไลน์ของร้าน — ระบบจะบันทึกผู้รับให้อัตโนมัติ")}</li>
+        </ol>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Channel secret" hint={settings.hasLineSecret ? t("ตั้งไว้แล้ว — ใส่ใหม่เพื่อเปลี่ยน") : undefined}>
+            <Input type="password" autoComplete="off" value={secret} onChange={(e) => setSecret(e.target.value)} />
+          </Field>
+          <Field label="Channel access token" hint={settings.hasLineToken ? t("ตั้งไว้แล้ว — ใส่ใหม่เพื่อเปลี่ยน") : undefined}>
+            <Input type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} />
+          </Field>
+        </div>
+        <fieldset>
+          <legend className="mb-2 text-sm font-medium">{t("แจ้งเมื่อ")}</legend>
+          <div className="flex flex-wrap gap-4">
+            {Object.entries(LINE_EVENT_LABEL).map(([k, label]) => (
+              <label key={k} className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 accent-brand"
+                  checked={events.includes(k)}
+                  onChange={(e) => setEvents(e.target.checked ? [...events, k] : events.filter((x) => x !== k))}
+                />
+                {label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <p className="text-sm">{t("ผู้รับตอนนี้: {0}", settings.lineTargets.length ? t("{0} ราย", settings.lineTargets.length) : t("ยังไม่มี"))}</p>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <ErrorText error={save.error ?? test.error ?? clear.error} />
+          {test.data && <span className="text-sm text-ok">{t("ส่งแล้ว {0} ราย", test.data.sent)}</span>}
+          {(settings.hasLineToken || settings.hasLineSecret) && (
+            <Button type="button" variant="ghost" className="text-danger" onClick={() => confirm(t("ลบการเชื่อมต่อ LINE ทั้งหมด?")) && clear.mutate()}>
+              {t("ยกเลิกการเชื่อมต่อ")}
+            </Button>
+          )}
+          <Button type="button" variant="secondary" loading={test.isPending} disabled={!settings.hasLineToken} onClick={() => test.mutate()}>
+            {t("ส่งข้อความทดสอบ")}
+          </Button>
+          <Button type="button" loading={save.isPending} onClick={() => save.mutate()}>
+            {t("บันทึก LINE")}
+          </Button>
+        </div>
+      </Section>
+    </div>
   );
 }
 

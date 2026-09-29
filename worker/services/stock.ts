@@ -128,7 +128,29 @@ export async function deductOrderStock(db: DB, order: { id: string; tenantId: st
       ),
     )
     .returning(itemCols);
-  await runBatch(db, movementStatements(db, await itemMovements(db, order, claimed, -1, userId)));
+  const moves = await itemMovements(db, order, claimed, -1, userId);
+  await runBatch(db, movementStatements(db, moves));
+  return crossedMinimum(db, order.branchId, moves);
+}
+
+/**
+ * Ingredients that this deduction pushed to or below their minimum level (were above it
+ * before). Used to alert once, when stock crosses the line, not on every later sale.
+ */
+async function crossedMinimum(db: DB, branchId: string, moves: Movement[]) {
+  if (!moves.length) return [];
+  const ids = moves.map((m) => m.ingredientId);
+  const rows = await db
+    .select({ id: schema.ingredients.id, name: schema.ingredients.name, unit: schema.ingredients.unit, minLevel: schema.ingredients.minLevel, qty: schema.stockLevels.qty })
+    .from(schema.ingredients)
+    .innerJoin(schema.stockLevels, and(eq(schema.stockLevels.ingredientId, schema.ingredients.id), eq(schema.stockLevels.branchId, branchId)))
+    .where(inArray(schema.ingredients.id, ids));
+  return rows
+    .filter((r) => {
+      const used = -(moves.find((m) => m.ingredientId === r.id)?.qty ?? 0);
+      return r.minLevel > 0 && r.qty <= r.minLevel && r.qty + used > r.minLevel;
+    })
+    .map((r) => ({ name: r.name, unit: r.unit, onHand: r.qty }));
 }
 
 /** Puts ingredients back for deducted items that are being voided (all of the order's when itemIds is omitted). */

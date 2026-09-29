@@ -1,7 +1,7 @@
 import { createMiddleware } from "hono/factory";
 import { getCookie } from "hono/cookie";
 import { drizzle } from "drizzle-orm/d1";
-import { and, eq, gt } from "drizzle-orm";
+import { and, asc, eq, gt } from "drizzle-orm";
 import * as schema from "../db/schema";
 import { can, type Permission } from "../shared/permissions";
 import type { AppEnv } from "./env";
@@ -41,6 +41,19 @@ export const context = createMiddleware<AppEnv>(async (c, next) => {
       .get();
     // a session is only valid for the shop it was issued for
     if (row && row.user.active && row.session.tenantId === (tenant?.id ?? null)) {
+      // a session whose branch was closed lands on the shop's first open branch
+      if (tenant && !row.session.branchId) {
+        const first = await db
+          .select({ id: schema.branches.id })
+          .from(schema.branches)
+          .where(and(eq(schema.branches.tenantId, tenant.id), eq(schema.branches.active, true)))
+          .orderBy(asc(schema.branches.createdAt))
+          .get();
+        if (first) {
+          row.session.branchId = first.id;
+          await db.update(schema.sessions).set({ branchId: first.id }).where(eq(schema.sessions.id, sessionId));
+        }
+      }
       c.set("user", {
         id: row.user.id,
         tenantId: row.session.tenantId,

@@ -45,8 +45,22 @@ export const settingsSchema = z.object({
   serviceChargeRate: rateBp,
   promptpayId: z.string().max(20).nullable(),
   stockDeductOn: z.enum(["send", "pay"]),
+  qrMode: z.enum(["off", "auto", "confirm"]),
+  loyaltyEnabled: z.boolean(),
+  loyaltyEarnBaht: z.number().int().min(1).max(100000),
+  loyaltyPointValue: z.number().int().min(1).max(100000),
 });
 export type SettingsInput = z.infer<typeof settingsSchema>;
+
+export const LINE_EVENTS = ["shift_close", "low_stock", "void", "qr_order"] as const;
+
+export const lineSettingsSchema = z.object({
+  // omitted = keep the stored secret; null = remove it
+  token: z.string().trim().min(10).max(500).nullable().optional(),
+  secret: z.string().trim().min(10).max(200).nullable().optional(),
+  events: z.array(z.enum(LINE_EVENTS)).max(10),
+  targets: z.array(z.string().regex(/^[CRU][0-9a-f]{32}$/, "LINE ID ไม่ถูกต้อง")).max(10).optional(),
+});
 
 export const userSchema = z.object({
   email: z.email().trim().toLowerCase(),
@@ -189,6 +203,34 @@ export const adjustmentSchema = z.object({
 export const countSchema = z.object({
   note: z.string().max(500).nullable().default(null),
   items: z.array(z.object({ ingredientId: z.string(), counted: qty })).min(1).max(1000),
+});
+
+// ───────────── Branches ─────────────
+
+export const branchSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  address: z.string().max(500).nullable().default(null),
+  phone: z.string().max(50).nullable().default(null),
+  active: z.boolean().default(true),
+});
+
+export const transferSchema = z.object({
+  toBranchId: z.string(),
+  note: z.string().max(500).nullable().default(null),
+  items: z.array(z.object({ ingredientId: z.string(), qty: z.number().finite().positive().max(1e9) })).min(1).max(200),
+});
+
+// ───────────── Members ─────────────
+
+export const phoneSchema = z
+  .string()
+  .transform((s) => s.replace(/\D/g, ""))
+  .pipe(z.string().regex(/^0\d{8,9}$/, "เบอร์โทรไม่ถูกต้อง"));
+
+export const customerSchema = z.object({
+  phone: phoneSchema,
+  name: z.string().trim().max(100).nullable().default(null),
+  note: z.string().max(500).nullable().default(null),
 });
 
 // ───────────── Accounting ─────────────

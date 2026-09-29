@@ -8,7 +8,7 @@ import { requirePerm, requireTenant, requireUser } from "../middleware";
 import { body, ctx, fail, newId } from "../lib/http";
 import { nextCounter } from "../lib/counter";
 import { auditLog } from "../lib/audit";
-import { notifyKitchen } from "../services/orders";
+import { alertLowStock, notifyKitchen } from "../services/orders";
 import { deductOrderStock } from "../services/stock";
 
 const MAX_AGE_MS = 30 * DAY_MS;
@@ -121,7 +121,7 @@ export const salesRoutes = new Hono<AppEnv>()
         createdAt: sale.paidAt,
       }),
     ]);
-    await deductOrderStock(db, { id: sale.id, tenantId, branchId }, user.id);
+    alertLowStock(c, await deductOrderStock(db, { id: sale.id, tenantId, branchId }, user.id));
     if (!sale.live) {
       await auditLog(db, user, "order.offline_sync", { type: "order", id: sale.id }, { total: sale.total, paidAt: sale.paidAt, delayMs: now - sale.paidAt });
     }

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { useFloor } from "../../lib/queries";
+import { TableQr } from "./TableQr";
 import type { DiningTable, Zone } from "../../lib/types";
 import { Button, Card, ErrorText, Field, Input, Modal, PageHeader, Select } from "../../components/ui";
 import { t } from "../../lib/i18n";
@@ -107,6 +108,12 @@ function TableForm({ table, zones, onClose }: { table: DiningTable | null; zones
           <input type="checkbox" className="h-4 w-4 accent-brand" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} />
           {t("เปิดใช้งาน")}
         </label>
+        {table && (
+          <div className="rounded-lg border border-line p-3">
+            <div className="mb-2 text-sm font-medium">{t("QR สั่งอาหารที่โต๊ะ")}</div>
+            <TableQr table={table} />
+          </div>
+        )}
         <ErrorText error={m.error} />
         <div className="flex gap-2">
           {table && (

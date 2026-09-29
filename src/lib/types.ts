@@ -41,6 +41,15 @@ export interface Settings {
   serviceChargeRate: number;
   promptpayId: string | null;
   stockDeductOn: "send" | "pay";
+  qrMode: "off" | "auto" | "confirm";
+  loyaltyEnabled: boolean;
+  loyaltyEarnBaht: number;
+  loyaltyPointValue: number;
+  hasLineToken: boolean;
+  hasLineSecret: boolean;
+  lineWebhookUrl: string;
+  lineTargets: string[];
+  lineEvents: string[];
 }
 
 export interface Category {
@@ -106,7 +115,8 @@ export interface DiningTable {
   seats: number;
   sort: number;
   active: boolean;
-  openOrder: { id: string; orderNo: string; total: number; createdAt: number } | null;
+  qrToken: string | null;
+  openOrder: { id: string; orderNo: string; total: number; createdAt: number; pendingQr: number } | null;
 }
 
 export interface Channel {
@@ -130,6 +140,7 @@ export interface OrderItem {
   note: string | null;
   station: "kitchen" | "bar";
   kitchenStatus: KitchenStatus;
+  source?: "staff" | "qr";
   sentAt: number | null;
 }
 
@@ -165,6 +176,10 @@ export interface Order extends OrderSummary {
   vat: number;
   gpAmount: number;
   voidReason: string | null;
+  loyaltyDiscount?: number;
+  pointsRedeemed?: number;
+  pointsEarned?: number;
+  customer?: { id: string; name: string | null; phone: string; points: number } | null;
   tableName: string | null;
   channel: Channel | null;
   items: OrderItem[];
@@ -344,7 +359,7 @@ export interface GoodsReceipt {
   items: { id: string; ingredientId: string; name: string; unit: string; qty: number; unitPrice: number; lineTotal: number }[];
 }
 
-export type MovementType = "sale" | "sale_return" | "receive" | "adjust" | "waste" | "count";
+export type MovementType = "sale" | "sale_return" | "receive" | "adjust" | "waste" | "count" | "transfer";
 
 export interface StockMovement {
   id: string;
@@ -358,5 +373,27 @@ export interface StockMovement {
   refId: string | null;
   note: string | null;
   userName: string | null;
+  createdAt: number;
+}
+
+// ───────────── Branches / members ─────────────
+
+export interface Branch {
+  id: string;
+  name: string;
+  address: string | null;
+  phone: string | null;
+  active: boolean;
+}
+
+export interface Customer {
+  id: string;
+  phone: string;
+  name: string | null;
+  points: number;
+  visits: number;
+  totalSpent: number;
+  note: string | null;
+  lastVisitAt: number | null;
   createdAt: number;
 }

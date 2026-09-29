@@ -4,15 +4,18 @@ import { api } from "../../lib/api";
 import { baht, fmtDateTime } from "../../lib/format";
 import type { GoodsReceipt, Ingredient, MovementType, StockMovement, Supplier } from "../../lib/types";
 import { Badge, Button, cx, Empty, Input, PageHeader, Select } from "../../components/ui";
-import { AdjustModal, CountModal, IngredientForm, ReceiveModal, SupplierForm } from "./StockModals";
+import { AdjustModal, CountModal, IngredientForm, ReceiveModal, SupplierForm, TransferModal } from "./StockModals";
+import { useBranches } from "../../components/BranchSwitch";
 import { fmtCost, fmtQty, isLow, MOVEMENT_LABEL, useIngredients, useSuppliers } from "./stockShared";
 import { t } from "../../lib/i18n";
 
 type Tab = "ingredients" | "receipts" | "movements" | "suppliers";
-type Dialog = null | "receive" | "adjust" | "count" | { ingredient: Ingredient | null } | { supplier: Supplier | null };
+type Dialog = null | "receive" | "adjust" | "count" | "transfer" | { ingredient: Ingredient | null } | { supplier: Supplier | null };
 
 export function StockPage() {
   const { data: ingredients } = useIngredients();
+  const { data: branchData } = useBranches();
+  const openBranches = branchData?.branches.filter((b) => b.active) ?? [];
   const [tab, setTab] = useState<Tab>("ingredients");
   const [dialog, setDialog] = useState<Dialog>(null);
   const list = ingredients ?? [];
@@ -24,6 +27,11 @@ export function StockPage() {
         title={t("สต็อกวัตถุดิบ")}
         actions={
           <>
+            {openBranches.length > 1 && (
+              <Button variant="secondary" onClick={() => setDialog("transfer")} disabled={!list.length}>
+                {t("โอนสต็อก")}
+              </Button>
+            )}
             <Button variant="secondary" onClick={() => setDialog("count")} disabled={!list.length}>
               {t("ตรวจนับ")}
             </Button>
@@ -59,6 +67,7 @@ export function StockPage() {
       {dialog === "receive" && <ReceiveModal ingredients={list} onClose={close} />}
       {dialog === "adjust" && <AdjustModal ingredients={list} onClose={close} />}
       {dialog === "count" && <CountModal ingredients={list} onClose={close} />}
+      {dialog === "transfer" && <TransferModal ingredients={list} branches={openBranches} currentId={branchData?.currentId ?? null} onClose={close} />}
       {dialog && typeof dialog === "object" && "ingredient" in dialog && <IngredientForm ingredient={dialog.ingredient} onClose={close} />}
       {dialog && typeof dialog === "object" && "supplier" in dialog && <SupplierForm supplier={dialog.supplier} onClose={close} />}
     </>

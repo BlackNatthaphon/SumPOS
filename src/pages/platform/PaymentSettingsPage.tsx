@@ -69,6 +69,57 @@ export function PaymentSettingsPage() {
           </Button>
         </div>
       </Card>
+      <PlatformLineSettings />
     </>
+  );
+}
+
+/** The platform owner's LINE account, notified when a shop submits a payment slip. */
+export function PlatformLineSettings() {
+  const qc = useQueryClient();
+  const { data } = useQuery({
+    queryKey: ["admin", "line"],
+    queryFn: () => api.get<{ hasToken: boolean; hasSecret: boolean; targets: string[]; webhookUrl: string }>("/admin/settings/line"),
+  });
+  const [token, setToken] = useState("");
+  const [secret, setSecret] = useState("");
+  const save = useMutation({
+    mutationFn: () => api.put("/admin/settings/line", { ...(token.trim() ? { token: token.trim() } : {}), ...(secret.trim() ? { secret: secret.trim() } : {}) }),
+    onSuccess: () => {
+      setToken("");
+      setSecret("");
+      qc.invalidateQueries({ queryKey: ["admin", "line"] });
+    },
+  });
+  const test = useMutation({ mutationFn: () => api.post<{ sent: number }>("/admin/settings/line/test") });
+  if (!data) return null;
+  return (
+    <Card className="mt-5 space-y-4 p-5">
+      <div>
+        <h2 className="font-semibold">{t("แจ้งเตือน LINE เมื่อมีสลิปใหม่")}</h2>
+        <p className="text-sm text-muted">
+          {t("ตั้ง Webhook URL เป็น")} <code className="break-all rounded bg-surface-2 px-1 text-fg">{data.webhookUrl}</code>
+        </p>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Channel secret" hint={data.hasSecret ? t("ตั้งไว้แล้ว — ใส่ใหม่เพื่อเปลี่ยน") : undefined}>
+          <Input type="password" autoComplete="off" value={secret} onChange={(e) => setSecret(e.target.value)} />
+        </Field>
+        <Field label="Channel access token" hint={data.hasToken ? t("ตั้งไว้แล้ว — ใส่ใหม่เพื่อเปลี่ยน") : undefined}>
+          <Input type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} />
+        </Field>
+      </div>
+      <p className="text-sm">{t("ผู้รับตอนนี้: {0}", data.targets.length ? t("{0} ราย", data.targets.length) : t("ยังไม่มี"))}</p>
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <ErrorText error={save.error ?? test.error} />
+        {test.data && <span className="text-sm text-ok">{t("ส่งแล้ว {0} ราย", test.data.sent)}</span>}
+        <Button variant="secondary" loading={test.isPending} disabled={!data.hasToken} onClick={() => test.mutate()}>
+          {t("ส่งข้อความทดสอบ")}
+        </Button>
+        <Button loading={save.isPending} onClick={() => save.mutate()}>
+          {t("บันทึก LINE")}
+        </Button>
+      </div>
+    </Card>
   );
 }

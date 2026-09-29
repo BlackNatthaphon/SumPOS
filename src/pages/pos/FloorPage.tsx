@@ -87,6 +87,7 @@ export function FloorPage() {
                     <>
                       <span className="tabular-nums">{baht(o.total)}</span>
                       <span className="text-xs opacity-80">{minutesAgo(o.createdAt)}{" "}{t("นาที")}</span>
+                      {o.pendingQr > 0 && <span className="mt-1 animate-pulse rounded-full bg-warn px-2 text-xs font-semibold text-black">{t("QR รอยืนยัน {0}", o.pendingQr)}</span>}
                     </>
                   ) : (
                     <span className="text-xs text-muted">{it.seats}{" "}{t("ที่นั่ง")}</span>

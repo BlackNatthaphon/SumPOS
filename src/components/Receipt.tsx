@@ -37,6 +37,7 @@ export function Receipt({ order, settings }: { order: Order; settings: Settings 
       <div className="my-2 border-t border-dashed border-black" />
       <Row l={t("รวม")} r={formatMoney(order.subtotal)} />
       {order.discount > 0 && <Row l={t("ส่วนลด")} r={`-${formatMoney(order.discount)}`} />}
+      {!!order.loyaltyDiscount && <Row l={t("ใช้แต้ม {0} แต้ม", order.pointsRedeemed)} r={`-${formatMoney(order.loyaltyDiscount)}`} />}
       {order.serviceCharge > 0 && <Row l={`Service charge ${settings.serviceChargeRate / 100}%`} r={formatMoney(order.serviceCharge)} />}
       {settings.vatMode === "excluded" && <Row l={`VAT ${settings.vatRate / 100}%`} r={formatMoney(order.vat)} />}
       <Row l={t("ยอดสุทธิ")} r={formatMoney(order.total)} bold />
@@ -45,6 +46,13 @@ export function Receipt({ order, settings }: { order: Order; settings: Settings 
         <>
           <Row l={PAY_LABEL[payment.method]} r={formatMoney(payment.received ?? payment.amount)} />
           {!!payment.change && <Row l={t("เงินทอน")} r={formatMoney(payment.change)} />}
+        </>
+      )}
+      {order.customer && (
+        <>
+          <div className="my-2 border-t border-dashed border-black" />
+          <Row l={t("สมาชิก {0}", order.customer.name ?? `***${order.customer.phone.slice(-4)}`)} r={t("+{0} แต้ม", order.pointsEarned ?? 0)} />
+          <Row l={t("แต้มคงเหลือ")} r={String(order.customer.points)} />
         </>
       )}
       <div className="my-2 border-t border-dashed border-black" />

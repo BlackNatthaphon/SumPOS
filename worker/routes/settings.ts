@@ -1,7 +1,9 @@
 import { Hono } from "hono";
 import { eq } from "drizzle-orm";
 import * as schema from "../../db/schema";
-import { settingsSchema } from "../../shared/schemas";
+import { lineSettingsSchema, settingsSchema } from "../../shared/schemas";
+import { translate } from "../../shared/i18n";
+import { pushLine } from "../lib/line";
 import { isValidPromptPayId } from "../../shared/promptpay";
 import type { AppEnv, DB } from "../env";
 import { requirePerm, requireTenant, requireUser } from "../middleware";
@@ -42,8 +44,42 @@ export const publicRoutes = new Hono<AppEnv>().get("/tenant", async (c) => {
 export const settingsRoutes = new Hono<AppEnv>()
   .use(requireTenant, requireUser)
   .get("/", async (c) => {
+    const { lineToken, lineSecret, ...s } = await getSettings(c.var.db, c.var.tenant!.id);
+    return c.json({
+      settings: {
+        ...s,
+        logoUrl: fileUrl(s.logoKey),
+        // secrets never leave the server; the UI only needs to know whether they're set
+        hasLineToken: !!lineToken,
+        hasLineSecret: !!lineSecret,
+        lineWebhookUrl: `${new URL(c.req.url).origin}/api/t/${c.var.tenant!.slug}/line/webhook`,
+      },
+    });
+  })
+
+  .put("/line", requirePerm("settings.manage"), async (c) => {
+    const input = await body(c, lineSettingsSchema);
+    await c.var.db
+      .update(schema.tenantSettings)
+      .set({
+        lineEvents: input.events,
+        ...(input.token !== undefined ? { lineToken: input.token } : {}),
+        ...(input.secret !== undefined ? { lineSecret: input.secret } : {}),
+        ...(input.targets !== undefined ? { lineTargets: input.targets } : {}),
+        updatedAt: Date.now(),
+      })
+      .where(eq(schema.tenantSettings.tenantId, c.var.tenant!.id));
+    await auditLog(c.var.db, c.var.user, "settings.line");
+    return c.json({ ok: true });
+  })
+
+  .post("/line/test", requirePerm("settings.manage"), async (c) => {
     const s = await getSettings(c.var.db, c.var.tenant!.id);
-    return c.json({ settings: { ...s, logoUrl: fileUrl(s.logoKey) } });
+    if (!s.lineToken) return fail(422, "ยังไม่ได้ใส่ Channel access token");
+    if (!s.lineTargets.length) return fail(422, "ยังไม่มีผู้รับ — เพิ่มบอทเป็นเพื่อนหรือเชิญเข้ากลุ่มก่อน");
+    const result = await pushLine(s.lineToken, s.lineTargets, translate(s.language, "ทดสอบการแจ้งเตือนจาก {0} ✅", [s.shopName]));
+    if (!result.ok) return fail(422, `LINE ตอบกลับ: ${result.error}`);
+    return c.json({ ok: true, sent: result.sent });
   })
 
   .put("/", requirePerm("settings.manage"), async (c) => {

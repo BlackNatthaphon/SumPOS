@@ -2,8 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { and, desc, eq, gte, inArray, isNull } from "drizzle-orm";
 import * as schema from "../../db/schema";
-import { addItemSchema, createOrderSchema, payOrderSchema } from "../../shared/schemas";
-import { lineTotal } from "../../shared/pricing";
+import { addItemSchema, createOrderSchema, customerSchema, payOrderSchema } from "../../shared/schemas";
 import { can } from "../../shared/permissions";
 import { bkkDateKey, bkkStartOfDay } from "../../shared/time";
 import type { AppEnv } from "../env";
@@ -11,9 +10,13 @@ import { requireActiveTenant, requirePerm, requireTenant, requireUser } from "..
 import { body, ctx, fail, newId } from "../lib/http";
 import { nextCounter } from "../lib/counter";
 import { auditLog } from "../lib/audit";
-import { assertOpen, loadOrder, loadOrderDetail, notifyKitchen, recalcOrder, sendNewItems } from "../services/orders";
+import { alertLowStock, assertOpen, loadOrder, loadOrderDetail, notifyKitchen, priceItem, recalcOrder, sendNewItems } from "../services/orders";
 import { deductOrderStock, returnOrderStock } from "../services/stock";
+import { reverseLoyalty, settleLoyalty } from "../services/loyalty";
+import { findOrCreateCustomer } from "./customers";
 import { getSettings } from "./settings";
+import { notifyShop } from "../lib/line";
+import { formatMoney } from "../../shared/money";
 
 const reasonSchema = z.object({ reason: z.string().trim().min(1).max(200) });
 
@@ -95,60 +98,11 @@ export const orderRoutes = new Hono<AppEnv>()
     const order = await loadOrder(db, tenantId, c.req.param("id"));
     assertOpen(order);
 
-    const product = await db.query.products.findFirst({
-      where: and(eq(schema.products.id, input.productId), eq(schema.products.tenantId, tenantId), eq(schema.products.active, true)),
-    });
-    if (!product) return fail(422, "ไม่พบเมนู");
-
-    const [variants, links, category] = await db.batch([
-      db.select().from(schema.productVariants).where(eq(schema.productVariants.productId, product.id)),
-      db.select().from(schema.productModifierGroups).where(eq(schema.productModifierGroups.productId, product.id)),
-      db.select({ station: schema.categories.station }).from(schema.categories).where(eq(schema.categories.id, product.categoryId ?? "")),
-    ]);
-
-    let variant = null;
-    if (variants.length) {
-      variant = variants.find((v) => v.id === input.variantId);
-      if (!variant) return fail(422, "กรุณาเลือกตัวเลือกของเมนู");
-    }
-
-    const groupIds = links.map((l) => l.groupId);
-    const [groups, mods] = groupIds.length
-      ? await db.batch([
-          db.select().from(schema.modifierGroups).where(inArray(schema.modifierGroups.id, groupIds)),
-          db.select().from(schema.modifiers).where(and(inArray(schema.modifiers.groupId, groupIds), eq(schema.modifiers.active, true))),
-        ])
-      : [[], []];
-    const chosen = [...new Set(input.modifierIds)].map((id) => mods.find((m) => m.id === id));
-    if (chosen.some((m) => !m)) return fail(422, "ตัวเลือกเสริมไม่ถูกต้อง");
-    for (const g of groups) {
-      const n = chosen.filter((m) => m!.groupId === g.id).length;
-      if (n < g.minSelect || n > g.maxSelect) return fail(422, `"${g.name}" เลือกได้ ${g.minSelect}-${g.maxSelect} รายการ`);
-    }
-
-    const snapshot = chosen.map((m) => ({ id: m!.id, name: m!.name, priceDelta: m!.priceDelta }));
-    const price = lineTotal(product.price, variant?.priceDelta ?? 0, snapshot.map((m) => m.priceDelta), input.qty);
     const id = newId();
-    await db.insert(schema.orderItems).values({
-      id,
-      tenantId,
-      orderId: order.id,
-      productId: product.id,
-      variantId: variant?.id ?? null,
-      name: product.name,
-      variantName: variant?.name ?? null,
-      modifiers: snapshot,
-      unitPrice: price.unitPrice,
-      qty: input.qty,
-      lineTotal: price.lineTotal,
-      note: input.note,
-      station: category[0]?.station ?? "kitchen",
-      updatedAt: Date.now(),
-    });
+    await db.insert(schema.orderItems).values({ id, tenantId, orderId: order.id, ...(await priceItem(db, tenantId, input)), updatedAt: Date.now() });
     await recalcOrder(db, order);
     return c.json({ id }, 201);
   })
-
   // Edit an item that has not been sent to the kitchen yet. qty 0 removes it.
   .patch("/:id/items/:itemId", async (c) => {
     const { tenantId } = ctx(c);
@@ -205,7 +159,7 @@ export const orderRoutes = new Hono<AppEnv>()
     const sent = await sendNewItems(c.var.db, order.id);
     if (sent) {
       const settings = await getSettings(c.var.db, tenantId);
-      if (settings.stockDeductOn === "send") await deductOrderStock(c.var.db, order, user.id);
+      if (settings.stockDeductOn === "send") alertLowStock(c, await deductOrderStock(c.var.db, order, user.id));
       notifyKitchen(c, branchId, { type: "items", orderId: order.id });
     }
     return c.json({ sent });
@@ -241,6 +195,43 @@ export const orderRoutes = new Hono<AppEnv>()
     return c.json({ ok: true });
   })
 
+  // ── members
+  .post("/:id/customer", async (c) => {
+    const { tenantId } = ctx(c);
+    const input = await body(c, customerSchema.pick({ phone: true, name: true }));
+    const db = c.var.db;
+    const order = await loadOrder(db, tenantId, c.req.param("id"));
+    assertOpen(order);
+    const customer = await findOrCreateCustomer(db, tenantId, input.phone, input.name ?? null);
+    // switching member drops any points redeemed for the previous one
+    await db.update(schema.orders).set({ customerId: customer.id, pointsRedeemed: 0 }).where(eq(schema.orders.id, order.id));
+    await recalcOrder(db, { ...order, customerId: customer.id, pointsRedeemed: 0 });
+    return c.json({ customer });
+  })
+  .delete("/:id/customer", async (c) => {
+    const { tenantId } = ctx(c);
+    const db = c.var.db;
+    const order = await loadOrder(db, tenantId, c.req.param("id"));
+    assertOpen(order);
+    await db.update(schema.orders).set({ customerId: null, pointsRedeemed: 0 }).where(eq(schema.orders.id, order.id));
+    await recalcOrder(db, { ...order, customerId: null, pointsRedeemed: 0 });
+    return c.json({ ok: true });
+  })
+  .post("/:id/redeem", async (c) => {
+    const { tenantId } = ctx(c);
+    const { points } = await body(c, z.object({ points: z.number().int().min(0).max(10_000_000) }));
+    const db = c.var.db;
+    const order = await loadOrder(db, tenantId, c.req.param("id"));
+    assertOpen(order);
+    const settings = await getSettings(db, tenantId);
+    if (!settings.loyaltyEnabled) return fail(422, "ร้านยังไม่เปิดระบบสะสมแต้ม");
+    if (!order.customerId) return fail(422, "กรุณาเลือกสมาชิกก่อน");
+    const customer = await db.query.customers.findFirst({ where: eq(schema.customers.id, order.customerId) });
+    if (!customer || points > customer.points) return fail(422, "แต้มไม่พอ");
+    const totals = await recalcOrder(db, { ...order, pointsRedeemed: points });
+    return c.json({ pointsRedeemed: totals.pointsRedeemed, loyaltyDiscount: totals.loyaltyDiscount });
+  })
+
   .post("/:id/pay", async (c) => {
     const { tenantId, branchId, user } = ctx(c);
     const input = await body(c, payOrderSchema);
@@ -262,6 +253,10 @@ export const orderRoutes = new Hono<AppEnv>()
     if (!itemCount.length) return fail(422, "ออเดอร์ยังไม่มีรายการ");
 
     if (input.method === "delivery" && order.channelType !== "delivery") return fail(422, "ออเดอร์นี้ไม่ใช่ Delivery");
+    if (totals.pointsRedeemed > 0) {
+      const member = await db.query.customers.findFirst({ where: eq(schema.customers.id, order.customerId ?? "") });
+      if (!member || member.points < totals.pointsRedeemed) return fail(409, "แต้มไม่พอ");
+    }
     let received: number | null = null;
     let change: number | null = null;
     if (input.method === "cash") {
@@ -295,9 +290,10 @@ export const orderRoutes = new Hono<AppEnv>()
         .where(and(eq(schema.orders.id, order.id), eq(schema.orders.status, "open"))),
     ]);
     // both settings end up here: "pay" deducts everything, "send" catches items sent just now
-    await deductOrderStock(db, order, user.id);
+    alertLowStock(c, await deductOrderStock(db, order, user.id));
+    const pointsEarned = await settleLoyalty(db, { ...order, ...totals }, now);
     notifyKitchen(c, branchId, { type: "orders", orderId: order.id });
-    return c.json({ receiptNo, change });
+    return c.json({ receiptNo, change, pointsEarned });
   })
 
   .post("/:id/void", async (c) => {
@@ -324,6 +320,8 @@ export const orderRoutes = new Hono<AppEnv>()
       auditLog(db, c.var.user, "order.void", { type: "order", id: order.id }, { reason, previousStatus: order.status, total: order.total }),
     ]);
     await returnOrderStock(db, order, user.id);
+    if (order.status === "paid") await reverseLoyalty(db, order);
     notifyKitchen(c, branchId, { type: "orders", orderId: order.id });
+    notifyShop(c, "void", "ยกเลิกบิล #{0} ยอด {1} โดย {2}\nเหตุผล: {3}", [order.orderNo, `฿${formatMoney(order.total)}`, user.name, reason]);
     return c.json({ ok: true });
   });

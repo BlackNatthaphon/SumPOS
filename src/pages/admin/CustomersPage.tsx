@@ -1,0 +1,130 @@
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api } from "../../lib/api";
+import { t } from "../../lib/i18n";
+import { useCan } from "../../lib/auth";
+import { useSettings } from "../../lib/queries";
+import { baht, fmtDateTime } from "../../lib/format";
+import { csvBaht, downloadCsv } from "../../lib/csv";
+import type { Customer } from "../../lib/types";
+import { Button, Empty, ErrorText, Field, Input, Modal, PageHeader } from "../../components/ui";
+
+export function CustomersPage() {
+  const [q, setQ] = useState("");
+  const { data: settings } = useSettings();
+  const { data } = useQuery({
+    queryKey: ["customers", q],
+    queryFn: () => api.get<{ customers: Customer[] }>(`/customers?q=${encodeURIComponent(q)}`).then((r) => r.customers),
+    placeholderData: (p) => p,
+  });
+  const [edit, setEdit] = useState<Customer | null>(null);
+
+  return (
+    <>
+      <PageHeader title={t("สมาชิก")} />
+      {settings && !settings.loyaltyEnabled && <p className="mb-4 rounded-lg bg-warn/15 p-3 text-sm">{t("ระบบสะสมแต้มยังปิดอยู่ — เปิดได้ที่ “ตั้งค่าร้าน”")}</p>}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <Input className="max-w-xs" placeholder={t("ค้นหาเบอร์โทร / ชื่อ")} value={q} onChange={(e) => setQ(e.target.value)} />
+        {!!data?.length && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() =>
+              downloadCsv(
+                "members.csv",
+                [t("เบอร์โทร"), t("ชื่อ"), t("แต้ม"), t("จำนวนครั้ง"), t("ยอดใช้จ่ายรวม")],
+                data.map((c) => [c.phone, c.name, c.points, c.visits, csvBaht(c.totalSpent)]),
+              )
+            }
+          >
+            {t("ส่งออก CSV")}
+          </Button>
+        )}
+      </div>
+      {!data?.length ? (
+        <Empty>{t("ยังไม่มีสมาชิก — ผูกเบอร์ลูกค้าได้จากหน้าบิลตอนขาย")}</Empty>
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+          <table className="w-full text-sm">
+            <thead className="bg-surface-2 text-left text-muted">
+              <tr>
+                <th className="p-3">{t("สมาชิก")}</th>
+                <th className="p-3 text-right">{t("แต้ม")}</th>
+                <th className="p-3 text-right">{t("จำนวนครั้ง")}</th>
+                <th className="p-3 text-right">{t("ยอดใช้จ่ายรวม")}</th>
+                <th className="p-3">{t("มาล่าสุด")}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {data.map((c) => (
+                <tr key={c.id} onClick={() => setEdit(c)} className="cursor-pointer hover:bg-surface-2">
+                  <td className="p-3">
+                    <div className="font-medium">{c.name ?? "—"}</div>
+                    <div className="text-xs text-muted">{c.phone}</div>
+                  </td>
+                  <td className="p-3 text-right tabular-nums">{c.points.toLocaleString()}</td>
+                  <td className="p-3 text-right tabular-nums">{c.visits}</td>
+                  <td className="p-3 text-right tabular-nums">{baht(c.totalSpent)}</td>
+                  <td className="p-3 text-muted">{c.lastVisitAt ? fmtDateTime(c.lastVisitAt) : "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {edit && <CustomerForm customer={edit} onClose={() => setEdit(null)} />}
+    </>
+  );
+}
+
+function CustomerForm({ customer, onClose }: { customer: Customer; onClose: () => void }) {
+  const qc = useQueryClient();
+  const can = useCan();
+  const [f, setF] = useState({ phone: customer.phone, name: customer.name ?? "", note: customer.note ?? "" });
+  const [delta, setDelta] = useState("");
+  const done = () => {
+    qc.invalidateQueries({ queryKey: ["customers"] });
+    onClose();
+  };
+  const save = useMutation({
+    mutationFn: () => api.put(`/customers/${customer.id}`, { phone: f.phone, name: f.name.trim() || null, note: f.note.trim() || null }),
+    onSuccess: done,
+  });
+  const adjust = useMutation({ mutationFn: () => api.post(`/customers/${customer.id}/points`, { delta: Number(delta) }), onSuccess: done });
+  return (
+    <Modal open onClose={onClose} title={customer.name ?? customer.phone}>
+      <form
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save.mutate();
+        }}
+      >
+        <Field label={t("เบอร์โทร")}>
+          <Input required value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
+        </Field>
+        <Field label={t("ชื่อ")}>
+          <Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+        </Field>
+        <Field label={t("หมายเหตุ")}>
+          <Input value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder={t("เช่น แพ้ถั่ว")} />
+        </Field>
+        <ErrorText error={save.error} />
+        <Button type="submit" className="w-full" loading={save.isPending}>
+          {t("บันทึก")}
+        </Button>
+      </form>
+      {can("order.discount") && (
+        <div className="mt-5 space-y-2 border-t border-line pt-4">
+          <Field label={t("ปรับแต้ม (+/−) · ตอนนี้ {0} แต้ม", customer.points)}>
+            <Input type="number" value={delta} onChange={(e) => setDelta(e.target.value)} />
+          </Field>
+          <ErrorText error={adjust.error} />
+          <Button variant="secondary" className="w-full" disabled={!Number(delta)} loading={adjust.isPending} onClick={() => adjust.mutate()}>
+            {t("ปรับแต้ม")}
+          </Button>
+        </div>
+      )}
+    </Modal>
+  );
+}

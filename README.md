@@ -89,4 +89,5 @@ pnpm deploy
 - [x] Phase 3 — ค่าใช้จ่าย (หักลิ้นชักได้), งบกำไรขาดทุน (COGS จริง, GP, ของเสีย), รายงานรายวัน/ชั่วโมง/ช่องทาง/เมนู/พนักงาน, export CSV
 - [x] Phase 4 — Super-admin, แพ็กเกจ + ลิมิต, ต่ออายุจากสลิป, ระงับร้าน, เข้าดูร้านแทนเจ้าของ
 - [x] Phase 5a — ขายด่วน + ออฟไลน์ (PWA service worker, cache ข้อมูลในเครื่อง, คิวบิลใน IndexedDB, ซิงก์อัตโนมัติแบบส่งซ้ำได้)
-- [ ] Phase 5 — QR สั่งอาหารที่โต๊ะ, สมาชิก, หลายสาขา, LINE แจ้งเตือน
+- [x] 2 ภาษา (ไทย/อังกฤษ) — `node scripts/i18n-wrap.mjs` ครอบข้อความไทยใหม่, `node --experimental-strip-types scripts/i18n-collect.mjs` หาคำที่ยังไม่แปล (test จะ fail ถ้าขาด)
+- [x] Phase 5b — หลายสาขา + โอนสต็อก, สมาชิก/สะสมแต้ม, QR สั่งอาหารที่โต๊ะ, แจ้งเตือน LINE (Messaging API) ทั้งร้านและ Super-admin

@@ -22,6 +22,9 @@ import { StockPage } from "./pages/stock/StockPage";
 import { RecipesPage } from "./pages/stock/RecipesPage";
 import { ReportsPage } from "./pages/reports/ReportsPage";
 import { ExpensesPage } from "./pages/reports/ExpensesPage";
+import { CustomersPage } from "./pages/admin/CustomersPage";
+import { BranchesPage } from "./pages/admin/BranchesPage";
+import { QrOrderPage } from "./pages/qr/QrOrderPage";
 import { RequireSuperAdmin } from "./pages/platform/adminAuth";
 import { PlatformLogin } from "./pages/platform/PlatformLogin";
 import { PlatformLayout } from "./pages/platform/PlatformLayout";
@@ -69,6 +72,7 @@ export function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/t/:token" element={<QrOrderPage />} />
       <Route path="/pos" element={<RequireAuth perm="pos"><FloorPage /></RequireAuth>} />
       <Route path="/pos/order/:id" element={<RequireAuth perm="pos"><OrderPage /></RequireAuth>} />
       <Route path="/pos/quick" element={<RequireAuth perm="pos"><QuickSalePage /></RequireAuth>} />
@@ -87,6 +91,8 @@ export function App() {
         <Route path="recipes" element={<RequireAuth perm="stock.manage"><RecipesPage /></RequireAuth>} />
         <Route path="reports" element={<RequireAuth perm="reports.view"><ReportsPage /></RequireAuth>} />
         <Route path="expenses" element={<RequireAuth perm="reports.view"><ExpensesPage /></RequireAuth>} />
+        <Route path="customers" element={<RequireAuth perm="pos"><CustomersPage /></RequireAuth>} />
+        <Route path="branches" element={<RequireAuth perm="settings.manage"><BranchesPage /></RequireAuth>} />
       </Route>
       <Route path="*" element={<Navigate to="/admin" replace />} />
     </Routes>

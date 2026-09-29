@@ -129,6 +129,18 @@ export const tenantSettings = sqliteTable("tenant_settings", {
   serviceChargeRate: integer("service_charge_rate").notNull().default(0),
   promptpayId: text("promptpay_id"),
   stockDeductOn: text("stock_deduct_on", { enum: ["send", "pay"] }).notNull().default("pay"),
+  // QR self-ordering at the table: off, straight to the kitchen, or staff confirms first
+  qrMode: text("qr_mode", { enum: ["off", "auto", "confirm"] }).notNull().default("auto"),
+  loyaltyEnabled: integer("loyalty_enabled", { mode: "boolean" }).notNull().default(false),
+  // earn 1 point per this many baht of the bill total
+  loyaltyEarnBaht: integer("loyalty_earn_baht").notNull().default(25),
+  // satang one point is worth when redeemed
+  loyaltyPointValue: integer("loyalty_point_value").notNull().default(100),
+  // LINE Messaging API (secrets are never sent back to the browser)
+  lineToken: text("line_token"),
+  lineSecret: text("line_secret"),
+  lineTargets: text("line_targets", { mode: "json" }).$type<string[]>().notNull().default([]),
+  lineEvents: text("line_events", { mode: "json" }).$type<string[]>().notNull().default(["shift_close", "low_stock", "void"]),
   updatedAt: integer("updated_at").notNull(),
 });
 
@@ -263,6 +275,8 @@ export const diningTables = sqliteTable(
     zoneId: text("zone_id"),
     name: text("name").notNull(),
     seats: integer("seats").notNull().default(4),
+    // secret part of the table's QR ordering link; regenerate to invalidate printed codes
+    qrToken: text("qr_token"),
     sort: integer("sort").notNull().default(0),
     active: integer("active", { mode: "boolean" }).notNull().default(true),
   },
@@ -328,6 +342,10 @@ export const orders = sqliteTable(
     total: integer("total").notNull().default(0),
     gpAmount: integer("gp_amount").notNull().default(0),
     stockDeducted: integer("stock_deducted", { mode: "boolean" }).notNull().default(false),
+    customerId: text("customer_id"),
+    loyaltyDiscount: integer("loyalty_discount").notNull().default(0),
+    pointsRedeemed: integer("points_redeemed").notNull().default(0),
+    pointsEarned: integer("points_earned").notNull().default(0),
     createdBy: text("created_by").notNull(),
     createdAt: createdAt(),
     paidAt: integer("paid_at"),
@@ -363,6 +381,7 @@ export const orderItems = sqliteTable(
     kitchenStatus: text("kitchen_status", { enum: KITCHEN_STATUSES }).notNull().default("new"),
     // ingredients for this line have been taken out of stock
     stockDeducted: integer("stock_deducted", { mode: "boolean" }).notNull().default(false),
+    source: text("source", { enum: ["staff", "qr"] }).notNull().default("staff"),
     sentAt: integer("sent_at"),
     updatedAt: integer("updated_at").notNull(),
   },
@@ -423,7 +442,7 @@ export const stockLevels = sqliteTable(
   (t) => [primaryKey({ columns: [t.branchId, t.ingredientId] }), index("stock_levels_tenant_idx").on(t.tenantId, t.branchId)],
 );
 
-export const MOVEMENT_TYPES = ["sale", "sale_return", "receive", "adjust", "waste", "count"] as const;
+export const MOVEMENT_TYPES = ["sale", "sale_return", "receive", "adjust", "waste", "count", "transfer"] as const;
 
 export const stockMovements = sqliteTable(
   "stock_movements",
@@ -530,4 +549,23 @@ export const expenses = sqliteTable(
     createdAt: createdAt(),
   },
   (t) => [index("expenses_tenant_date_idx").on(t.tenantId, t.branchId, t.date)],
+);
+
+// ───────────── Members / loyalty ─────────────
+
+export const customers = sqliteTable(
+  "customers",
+  {
+    id: id(),
+    tenantId: tenantId(),
+    phone: text("phone").notNull(),
+    name: text("name"),
+    points: integer("points").notNull().default(0),
+    visits: integer("visits").notNull().default(0),
+    totalSpent: integer("total_spent").notNull().default(0),
+    note: text("note"),
+    lastVisitAt: integer("last_visit_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("customers_tenant_phone_idx").on(t.tenantId, t.phone)],
 );
