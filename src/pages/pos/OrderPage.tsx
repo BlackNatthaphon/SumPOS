@@ -112,6 +112,7 @@ export function OrderPage() {
         {order.customer && (
           <button onClick={() => isOpen && setDialog("member")} className="mt-1 text-left text-sm">
             <Badge tone="brand">{t("สมาชิก")}</Badge> {order.customer.name ?? order.customer.phone} · {t("{0} แต้ม", order.customer.points)}
+            {!!order.pointsRedeemed && <span className="text-muted"> {t("(ใช้ {0} · หักตอนชำระเงิน)", order.pointsRedeemed)}</span>}
           </button>
         )}
       </div>

@@ -17,7 +17,38 @@ export interface PayInput {
   ref?: string;
 }
 
-type Payable = Pick<Order, "total" | "channelType" | "externalRef" | "gpAmount"> & { channel: { name: string } | null };
+type Payable = Pick<Order, "total" | "channelType" | "externalRef" | "gpAmount"> &
+  Partial<Pick<Order, "subtotal" | "discount" | "serviceCharge" | "vat" | "promotions" | "loyaltyDiscount" | "pointsRedeemed">> & { channel: { name: string } | null };
+
+/** How the bill got from the item total to what is paid, so the discounts are visible. */
+function Breakdown({ order, vatMode }: { order: Payable; vatMode: Settings["vatMode"] }) {
+  const rows: [string, number][] = [
+    ...(order.promotions ?? []).map((p): [string, number] => [p.name, -p.amount]),
+    [t("ส่วนลด"), -(order.discount ?? 0)],
+    [t("ใช้แต้ม {0} แต้ม", order.pointsRedeemed ?? 0), -(order.loyaltyDiscount ?? 0)],
+    ["Service charge", order.serviceCharge ?? 0],
+    ["VAT", vatMode === "excluded" ? (order.vat ?? 0) : 0],
+  ].filter(([, v]) => v !== 0) as [string, number][];
+  if (!rows.length || order.subtotal === undefined) return null;
+  return (
+    <div className="mb-4 space-y-1 rounded-lg bg-surface-2 p-3 text-sm">
+      <div className="flex justify-between text-muted">
+        <span>{t("รวม")}</span>
+        <span className="tabular-nums">{baht(order.subtotal)}</span>
+      </div>
+      {rows.map(([label, v]) => (
+        <div key={label} className={cx("flex justify-between", v < 0 ? "text-ok" : "text-muted")}>
+          <span>{label}</span>
+          <span className="tabular-nums">{v < 0 ? `-${baht(-v)}` : baht(v)}</span>
+        </div>
+      ))}
+      <div className="flex justify-between border-t border-line pt-1 font-semibold">
+        <span>{t("ยอดสุทธิ")}</span>
+        <span className="tabular-nums">{baht(order.total)}</span>
+      </div>
+    </div>
+  );
+}
 
 /** Collects payment details; `onPay` decides where the payment goes (server or local queue). */
 export function PayModal({
@@ -69,6 +100,7 @@ export function PayModal({
 
   return (
     <Modal open onClose={onClose} title={t("ชำระเงิน {0}", baht(order.total))}>
+      <Breakdown order={order} vatMode={settings.vatMode} />
       <div className="mb-4 grid grid-cols-2 gap-2">
         {methods.map((m) => (
           <button

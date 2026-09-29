@@ -375,7 +375,18 @@ export function QuickSalePage() {
       {picking && <ProductOptionsModal product={picking} groups={menu.modifierGroups} pending={false} onClose={() => setPicking(null)} onAdd={add} />}
       {paying && (
         <PayModal
-          order={{ total: totals.total, channelType: channel.type, externalRef: externalRef || null, gpAmount: totals.gpAmount, channel }}
+          order={{
+            total: totals.total,
+            channelType: channel.type,
+            externalRef: externalRef || null,
+            gpAmount: totals.gpAmount,
+            channel,
+            subtotal,
+            discount: staffDiscount,
+            promotions: promo.applied,
+            serviceCharge: totals.serviceCharge,
+            vat: totals.vat,
+          }}
           settings={settings}
           onClose={() => setPaying(false)}
           onPay={async (p) => setDone(await pay(p))}
