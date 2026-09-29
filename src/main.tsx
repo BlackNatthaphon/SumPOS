@@ -7,6 +7,7 @@ import { BrowserRouter } from "react-router";
 import { App } from "./App";
 import { APP_BASE, TENANT_SLUG } from "./lib/tenant";
 import { startOutboxSync } from "./lib/outbox";
+import { CACHE_KEY } from "./lib/cache";
 import "./index.css";
 
 const queryClient = new QueryClient({
@@ -35,7 +36,7 @@ function safeStorage() {
 
 const persister = createSyncStoragePersister({
   storage: safeStorage(),
-  key: `pos-cache-${TENANT_SLUG ?? "platform"}`,
+  key: CACHE_KEY,
   throttleTime: 2000,
 });
 

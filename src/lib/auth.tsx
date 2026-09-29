@@ -16,11 +16,13 @@ export function useTenant() {
   });
 }
 
-export function useMe() {
+/** `fresh`: always ask the server on mount (the login page must not trust a cached user). */
+export function useMe({ fresh = false } = {}) {
   return useQuery({
     queryKey: ["me"],
     queryFn: () => api.get<{ user: Me | null }>("/auth/me").then((r) => r.user),
     staleTime: 60_000,
+    ...(fresh ? { refetchOnMount: "always" as const } : {}),
   });
 }
 

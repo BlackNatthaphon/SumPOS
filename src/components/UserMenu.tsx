@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { useMe } from "../lib/auth";
 import { APP_BASE } from "../lib/tenant";
+import { clearCache } from "../lib/cache";
 import { LangSwitch } from "./LangSwitch";
 import { ROLE_LABELS, type Role } from "../../shared/permissions";
 import { Button, ErrorText, Modal } from "./ui";
@@ -15,8 +16,9 @@ export function UserMenu() {
 
   const logout = useMutation({
     mutationFn: () => api.post("/auth/logout"),
-    onSuccess: () => {
-      qc.clear();
+    // leave even if the request failed (e.g. offline or an expired session)
+    onSettled: () => {
+      clearCache(qc);
       // a platform admin viewing the shop goes back to the console
       location.assign(me?.impersonating ? "/platform/tenants" : `${APP_BASE}/login`);
     },
@@ -53,7 +55,8 @@ function SwitchUserModal({ open, onClose }: { open: boolean; onClose: () => void
   const doSwitch = useMutation({
     mutationFn: () => api.post("/auth/switch", { userId: selected, pin }),
     onSuccess: () => {
-      qc.clear();
+      // otherwise the reload restores the previous user from the persisted cache
+      clearCache(qc);
       location.reload();
     },
     onError: () => setPin(""),

@@ -11,7 +11,7 @@ import { LangSwitch } from "../components/LangSwitch";
 
 export function Login() {
   const { data: tenant } = useTenant();
-  const { data: me } = useMe();
+  const { data: me, isFetchedAfterMount } = useMe({ fresh: true });
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -28,7 +28,8 @@ export function Login() {
     },
   });
 
-  if (me) return <Navigate to={next} replace />;
+  // only a signed-in user confirmed by the server skips the login form
+  if (me && isFetchedAfterMount) return <Navigate to={next} replace />;
 
   const submit = (e: FormEvent) => {
     e.preventDefault();

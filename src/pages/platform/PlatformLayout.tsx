@@ -7,6 +7,7 @@ import { Badge, Button, cx } from "../../components/ui";
 import { useAdminMe } from "./adminAuth";
 import { LangSwitch } from "../../components/LangSwitch";
 import { t } from "../../lib/i18n";
+import { clearCache } from "../../lib/cache";
 
 export const useAdminStats = () => useQuery({ queryKey: ["admin", "stats"], queryFn: () => api.get<AdminStats>("/admin/stats") });
 
@@ -17,8 +18,8 @@ export function PlatformLayout() {
   const [open, setOpen] = useState(false);
   const logout = useMutation({
     mutationFn: () => api.post("/admin/auth/logout"),
-    onSuccess: () => {
-      qc.clear();
+    onSettled: () => {
+      clearCache(qc);
       location.assign("/platform/login");
     },
   });
