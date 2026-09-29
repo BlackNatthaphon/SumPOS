@@ -60,6 +60,7 @@ export interface Settings {
 export interface Category {
   id: string;
   name: string;
+  nameEn?: string | null;
   station: "kitchen" | "bar";
   sort: number;
   active: boolean;
@@ -68,6 +69,7 @@ export interface Category {
 export interface Variant {
   id: string;
   name: string;
+  nameEn?: string | null;
   priceDelta: number;
 }
 
@@ -75,6 +77,7 @@ export interface Modifier {
   id: string;
   groupId: string;
   name: string;
+  nameEn?: string | null;
   priceDelta: number;
   active: boolean;
 }
@@ -82,6 +85,7 @@ export interface Modifier {
 export interface ModifierGroup {
   id: string;
   name: string;
+  nameEn?: string | null;
   minSelect: number;
   maxSelect: number;
   sort: number;
@@ -92,6 +96,7 @@ export interface Product {
   id: string;
   categoryId: string | null;
   name: string;
+  nameEn?: string | null;
   sku: string | null;
   price: number;
   imageUrl: string | null;
@@ -155,7 +160,9 @@ export interface OrderItem {
   productId: string;
   name: string;
   variantName: string | null;
-  modifiers: { id: string; name: string; priceDelta: number }[];
+  nameEn?: string | null;
+  variantNameEn?: string | null;
+  modifiers: { id: string; name: string; nameEn?: string | null; priceDelta: number }[];
   unitPrice: number;
   qty: number;
   lineTotal: number;

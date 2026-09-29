@@ -116,6 +116,8 @@ export const salesRoutes = new Hono<AppEnv>()
           variantId: i.variantId,
           name: i.name,
           variantName: i.variantName,
+          nameEn: i.nameEn,
+          variantNameEn: i.variantNameEn,
           modifiers: i.modifiers,
           unitPrice: i.unitPrice,
           qty: i.qty,

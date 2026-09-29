@@ -15,7 +15,7 @@ import { PosHeader } from "./PosHeader";
 import { needsOptions, ProductOptionsModal, type ItemSelection } from "./ProductOptionsModal";
 import { PayModal } from "./PayModal";
 import { MemberModal } from "./MemberModal";
-import { t } from "../../lib/i18n";
+import { ln, lnVariant, t } from "../../lib/i18n";
 
 type Dialog = null | "pay" | "discount" | "void" | "move" | "receipt" | "member" | "coupon" | "split" | "merge" | "taxInvoice" | { voidItem: OrderItem };
 
@@ -78,7 +78,7 @@ export function OrderPage() {
   const products = useMemo(() => {
     const q = search.trim().toLowerCase();
     return (menu?.products ?? []).filter(
-      (p) => p.active && (q ? p.name.toLowerCase().includes(q) || p.sku?.toLowerCase() === q : category === "all" || p.categoryId === category),
+      (p) => p.active && (q ? p.name.toLowerCase().includes(q) || !!p.nameEn?.toLowerCase().includes(q) || p.sku?.toLowerCase() === q : category === "all" || p.categoryId === category),
     );
   }, [menu, category, search]);
 
@@ -123,10 +123,10 @@ export function OrderPage() {
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <div className="font-medium">
-                  {i.name}
-                  {i.variantName && <span className="text-muted"> ({i.variantName})</span>}
+                  {ln(i)}
+                  {lnVariant(i) && <span className="text-muted"> ({lnVariant(i)})</span>}
                 </div>
-                {i.modifiers.length > 0 && <div className="text-sm text-muted">+ {i.modifiers.map((m) => m.name).join(", ")}</div>}
+                {i.modifiers.length > 0 && <div className="text-sm text-muted">+ {i.modifiers.map((m) => ln(m)).join(", ")}</div>}
                 {i.note && <div className="text-sm text-warn">“{i.note}”</div>}
                 <div className="mt-1">
                   <Badge tone={i.kitchenStatus === "new" ? "warn" : i.kitchenStatus === "ready" ? "ok" : "neutral"}>{KITCHEN_LABEL[i.kitchenStatus]}</Badge>{" "}
@@ -247,7 +247,7 @@ export function OrderPage() {
             </CatTab>
             {menu.categories.filter((c) => c.active).map((c) => (
               <CatTab key={c.id} active={category === c.id} onClick={() => setCategory(c.id)}>
-                {c.name}
+                {ln(c)}
               </CatTab>
             ))}
           </div>
@@ -262,10 +262,10 @@ export function OrderPage() {
                 {p.imageUrl ? (
                   <img src={p.imageUrl} alt="" className="aspect-[4/3] w-full object-cover" />
                 ) : (
-                  <div className="flex aspect-[4/3] w-full items-center justify-center bg-surface-2 text-3xl text-muted">{p.name.charAt(0)}</div>
+                  <div className="flex aspect-[4/3] w-full items-center justify-center bg-surface-2 text-3xl text-muted">{ln(p).charAt(0)}</div>
                 )}
                 <div className="p-2">
-                  <div className="line-clamp-2 font-medium leading-tight">{p.name}</div>
+                  <div className="line-clamp-2 font-medium leading-tight">{ln(p)}</div>
                   <div className="text-sm text-muted tabular-nums">{baht(p.price)}</div>
                 </div>
               </button>
@@ -358,7 +358,7 @@ export function OrderPage() {
       )}
       {dialog && typeof dialog === "object" && (
         <ReasonModal
-          title={t("ยกเลิก “{0}”", dialog.voidItem.name)}
+          title={t("ยกเลิก “{0}”", ln(dialog.voidItem))}
           path={`/orders/${order.id}/items/${dialog.voidItem.id}/void`}
           onClose={() => setDialog(null)}
           onDone={() => {
@@ -528,8 +528,8 @@ function SplitModal({ order, onClose, onDone }: { order: Order; onClose: () => v
           <li key={i.id} className="flex items-center justify-between gap-3 py-2">
             <div className="min-w-0">
               <div className="font-medium">
-                {i.name}
-                {i.variantName && <span className="text-muted"> ({i.variantName})</span>}
+                {ln(i)}
+                {lnVariant(i) && <span className="text-muted"> ({lnVariant(i)})</span>}
               </div>
               <div className="text-sm text-muted">
                 {baht(i.unitPrice)} × {i.qty}

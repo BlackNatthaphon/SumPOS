@@ -32,7 +32,7 @@ export function printNode(node: ReactNode) {
   });
 }
 
-type TicketItem = Pick<OrderItem, "id" | "qty" | "name" | "variantName" | "modifiers" | "note" | "station">;
+type TicketItem = Pick<OrderItem, "id" | "qty" | "name" | "nameEn" | "variantName" | "variantNameEn" | "modifiers" | "note" | "station">;
 
 /** One ticket per station (kitchen / bar) for the items just sent. */
 export function printKitchenTickets(orderNo: string, where: string, items: TicketItem[]) {

@@ -72,8 +72,11 @@ export const userSchema = z.object({
   active: z.boolean().default(true),
 });
 
+const nameEn = z.string().trim().max(200).transform((v) => v || null).nullable().default(null);
+
 export const categorySchema = z.object({
   name: z.string().trim().min(1).max(100),
+  nameEn,
   station: z.enum(["kitchen", "bar"]),
   sort: z.number().int().default(0),
   active: z.boolean().default(true),
@@ -82,23 +85,25 @@ export const categorySchema = z.object({
 export const productSchema = z.object({
   categoryId: z.string().nullable(),
   name: z.string().trim().min(1).max(200),
+  nameEn,
   sku: z.string().max(50).nullable().default(null),
   price: money,
   sort: z.number().int().default(0),
   active: z.boolean().default(true),
   variants: z
-    .array(z.object({ id: z.string().optional(), name: z.string().trim().min(1).max(50), priceDelta: z.number().int() }))
+    .array(z.object({ id: z.string().optional(), name: z.string().trim().min(1).max(50), nameEn, priceDelta: z.number().int() }))
     .default([]),
   modifierGroupIds: z.array(z.string()).default([]),
 });
 
 export const modifierGroupSchema = z.object({
   name: z.string().trim().min(1).max(100),
+  nameEn,
   minSelect: z.number().int().min(0).max(20),
   maxSelect: z.number().int().min(1).max(20),
   sort: z.number().int().default(0),
   modifiers: z
-    .array(z.object({ id: z.string().optional(), name: z.string().trim().min(1).max(100), priceDelta: z.number().int() }))
+    .array(z.object({ id: z.string().optional(), name: z.string().trim().min(1).max(100), nameEn, priceDelta: z.number().int() }))
     .min(1),
 });
 
@@ -217,6 +222,7 @@ export const menuImportSchema = z.object({
       z.object({
         category: z.string().trim().max(100).nullable().default(null),
         name: z.string().trim().min(1).max(200),
+        nameEn: z.string().trim().max(200).nullable().default(null),
         price: money,
         sku: z.string().trim().max(50).nullable().default(null),
         station: z.enum(["kitchen", "bar"]).nullable().default(null),

@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { ModifierGroup, Product } from "../../lib/types";
 import { baht } from "../../lib/format";
 import { Button, cx, Input, Modal } from "../../components/ui";
-import { t } from "../../lib/i18n";
+import { ln, t } from "../../lib/i18n";
 
 export interface ItemSelection {
   productId: string;
@@ -54,7 +54,7 @@ export function ProductOptionsModal({
   const unmet = myGroups.find((g) => g.modifiers.filter((m) => mods.includes(m.id)).length < g.minSelect);
 
   return (
-    <Modal open onClose={onClose} title={product.name}>
+    <Modal open onClose={onClose} title={ln(product)}>
       <div className="space-y-5">
         {product.variants.length > 0 && (
           <section>
@@ -62,7 +62,7 @@ export function ProductOptionsModal({
             <div className="flex flex-wrap gap-2">
               {product.variants.map((v) => (
                 <Chip key={v.id} active={variantId === v.id} onClick={() => setVariantId(v.id)}>
-                  {v.name}
+                  {ln(v)}
                   {v.priceDelta !== 0 && <span className="opacity-70"> {v.priceDelta > 0 ? "+" : ""}{baht(v.priceDelta)}</span>}
                 </Chip>
               ))}
@@ -73,7 +73,7 @@ export function ProductOptionsModal({
         {myGroups.map((g) => (
           <section key={g.id}>
             <h3 className="mb-2 font-medium">
-              {g.name}{" "}
+              {ln(g)}{" "}
               <span className="text-sm font-normal text-muted">
                 {g.minSelect > 0 ? t("(ต้องเลือก {0})", g.minSelect) : t("(ไม่บังคับ)")}
                 {g.maxSelect > 1 && t(" สูงสุด {0}", g.maxSelect)}
@@ -82,7 +82,7 @@ export function ProductOptionsModal({
             <div className="flex flex-wrap gap-2">
               {g.modifiers.filter((m) => m.active).map((m) => (
                 <Chip key={m.id} active={mods.includes(m.id)} onClick={() => toggle(g, m.id)}>
-                  {m.name}
+                  {ln(m)}
                   {m.priceDelta !== 0 && <span className="opacity-70"> +{baht(m.priceDelta)}</span>}
                 </Chip>
               ))}
@@ -105,7 +105,7 @@ export function ProductOptionsModal({
             loading={pending}
             onClick={() => onAdd({ productId: product.id, variantId, modifierIds: mods, qty, note: note.trim() || null })}
           >
-            {unmet ? t("เลือก “{0}”", unmet.name) : t("เพิ่ม {0}", baht(unit * qty))}
+            {unmet ? t("เลือก “{0}”", ln(unmet)) : t("เพิ่ม {0}", baht(unit * qty))}
           </Button>
         </div>
       </div>

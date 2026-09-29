@@ -1,6 +1,6 @@
 import type { Order, Settings } from "../lib/types";
 import { fmtDateTime, formatMoney, PAY_LABEL } from "../lib/format";
-import { t } from "../lib/i18n";
+import { ln, lnVariant, t } from "../lib/i18n";
 import { useQrDataUrl } from "./LineJoinQr";
 import { APP_BASE } from "../lib/tenant";
 
@@ -42,8 +42,8 @@ function Items({ order }: { order: Order }) {
         .filter((i) => i.kitchenStatus !== "void")
         .map((i) => (
           <div key={i.id} className="mb-1">
-            <Row l={`${i.qty} x ${i.name}${i.variantName ? ` (${i.variantName})` : ""}`} r={formatMoney(i.lineTotal)} />
-            {i.modifiers.length > 0 && <div className="pl-4">+ {i.modifiers.map((m) => m.name).join(", ")}</div>}
+            <Row l={`${i.qty} x ${ln(i)}${lnVariant(i) ? ` (${lnVariant(i)})` : ""}`} r={formatMoney(i.lineTotal)} />
+            {i.modifiers.length > 0 && <div className="pl-4">+ {i.modifiers.map((m) => ln(m)).join(", ")}</div>}
           </div>
         ))}
     </>
@@ -180,7 +180,7 @@ export function KitchenTicket({
   orderNo: string;
   where: string;
   station: "kitchen" | "bar";
-  items: { id: string; qty: number; name: string; variantName: string | null; modifiers: { name: string }[]; note: string | null }[];
+  items: { id: string; qty: number; name: string; nameEn?: string | null; variantName: string | null; variantNameEn?: string | null; modifiers: { name: string; nameEn?: string | null }[]; note: string | null }[];
   at: number;
 }) {
   return (
@@ -195,10 +195,10 @@ export function KitchenTicket({
       {items.map((i) => (
         <div key={i.id} className="mb-2">
           <div className="text-[16px] font-bold">
-            {i.qty} x {i.name}
-            {i.variantName ? ` (${i.variantName})` : ""}
+            {i.qty} x {ln(i)}
+            {lnVariant(i) ? ` (${lnVariant(i)})` : ""}
           </div>
-          {i.modifiers.length > 0 && <div className="pl-4">+ {i.modifiers.map((m) => m.name).join(", ")}</div>}
+          {i.modifiers.length > 0 && <div className="pl-4">+ {i.modifiers.map((m) => ln(m)).join(", ")}</div>}
           {i.note && <div className="pl-4 font-bold">** {i.note}</div>}
         </div>
       ))}

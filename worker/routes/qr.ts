@@ -62,7 +62,7 @@ export const qrRoutes = new Hono<AppEnv>()
     const promos = (await loadPromotions(c.var.db, c.var.tenant!.id)).filter((p) => !p.code && promoLive(p, now)).map((p) => p.name);
     const items = order
       ? await c.var.db
-          .select({ name: schema.orderItems.name, variantName: schema.orderItems.variantName, modifiers: schema.orderItems.modifiers, qty: schema.orderItems.qty, lineTotal: schema.orderItems.lineTotal, kitchenStatus: schema.orderItems.kitchenStatus })
+          .select({ name: schema.orderItems.name, nameEn: schema.orderItems.nameEn, variantName: schema.orderItems.variantName, variantNameEn: schema.orderItems.variantNameEn, modifiers: schema.orderItems.modifiers, qty: schema.orderItems.qty, lineTotal: schema.orderItems.lineTotal, kitchenStatus: schema.orderItems.kitchenStatus })
           .from(schema.orderItems)
           .where(and(eq(schema.orderItems.orderId, order.id), ne(schema.orderItems.kitchenStatus, "void")))
           .orderBy(asc(schema.orderItems.updatedAt))

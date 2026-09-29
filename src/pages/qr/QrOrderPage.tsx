@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "react-router";
 import { lineTotal } from "../../../shared/pricing";
 import { api } from "../../lib/api";
-import { t } from "../../lib/i18n";
+import { ln, lnVariant, t } from "../../lib/i18n";
 import { baht, KITCHEN_LABEL } from "../../lib/format";
 import type { KitchenStatus, Menu, Product } from "../../lib/types";
 import { Badge, Button, cx, ErrorText, Modal } from "../../components/ui";
@@ -17,7 +17,7 @@ interface QrData {
   menu: Menu;
   /** names of automatic promotions running now */
   promotions?: string[];
-  order: { orderNo: string; total: number; items: { name: string; variantName: string | null; qty: number; lineTotal: number; kitchenStatus: KitchenStatus }[] } | null;
+  order: { orderNo: string; total: number; items: { name: string; nameEn?: string | null; variantName: string | null; variantNameEn?: string | null; qty: number; lineTotal: number; kitchenStatus: KitchenStatus }[] } | null;
 }
 
 type CartLine = ItemSelection & { key: string; label: string; detail: string; lineTotal: number };
@@ -60,7 +60,7 @@ export function QrOrderPage() {
     const price = lineTotal(p.price, v?.priceDelta ?? 0, mods.map((m) => m.priceDelta), sel.qty);
     setCart((c) => [
       ...c,
-      { ...sel, key: crypto.randomUUID(), label: p.name + (v ? ` (${v.name})` : ""), detail: [mods.map((m) => m.name).join(", "), sel.note].filter(Boolean).join(" · "), lineTotal: price.lineTotal },
+      { ...sel, key: crypto.randomUUID(), label: ln(p) + (v ? ` (${ln(v)})` : ""), detail: [mods.map((m) => ln(m)).join(", "), sel.note].filter(Boolean).join(" · "), lineTotal: price.lineTotal },
     ]);
     setPicking(null);
   };
@@ -93,8 +93,8 @@ export function QrOrderPage() {
             {data.order.items.map((i, n) => (
               <li key={n} className="flex items-center justify-between gap-2">
                 <span>
-                  {i.qty}× {i.name}
-                  {i.variantName && ` (${i.variantName})`}
+                  {i.qty}× {ln(i)}
+                  {lnVariant(i) && ` (${lnVariant(i)})`}
                 </span>
                 <Badge tone={i.kitchenStatus === "ready" || i.kitchenStatus === "served" ? "ok" : "neutral"}>
                   {i.kitchenStatus === "new" ? t("รอพนักงานยืนยัน") : KITCHEN_LABEL[i.kitchenStatus]}
@@ -109,7 +109,7 @@ export function QrOrderPage() {
       <div className="sticky top-[65px] z-10 flex gap-2 overflow-x-auto border-b border-line bg-bg px-4 py-2">
         {[{ id: "all", name: t("ทั้งหมด") }, ...menu.categories].map((c) => (
           <button key={c.id} onClick={() => setCategory(c.id)} className={cx("h-9 shrink-0 rounded-full px-4 text-sm", category === c.id ? "bg-brand text-brand-fg" : "border border-line bg-surface")}>
-            {c.name}
+            {ln(c)}
           </button>
         ))}
       </div>
@@ -124,10 +124,10 @@ export function QrOrderPage() {
               {p.imageUrl ? (
                 <img src={p.imageUrl} alt="" className="h-16 w-16 shrink-0 rounded-lg object-cover" />
               ) : (
-                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-2xl text-muted">{p.name.charAt(0)}</div>
+                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-2xl text-muted">{ln(p).charAt(0)}</div>
               )}
               <span className="min-w-0 flex-1">
-                <span className="block font-medium">{p.name}</span>
+                <span className="block font-medium">{ln(p)}</span>
                 <span className="text-sm text-muted">{baht(p.price)}</span>
               </span>
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-xl text-brand-fg" aria-hidden>

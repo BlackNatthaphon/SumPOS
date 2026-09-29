@@ -49,7 +49,7 @@ async function assertGroupsOwned(db: DB, ids: string[], tenantId: string) {
   if (rows.length !== new Set(ids).size) fail(422, "กลุ่มตัวเลือกไม่ถูกต้อง");
 }
 
-type Child = { id?: string; name: string; priceDelta: number };
+type Child = { id?: string; name: string; nameEn?: string | null; priceDelta: number };
 
 /**
  * Updates child rows in place, keeping ids that recipes and past orders refer to.
@@ -72,8 +72,8 @@ function syncChildren(
       : []),
     ...rows.map((r, i) =>
       r.id && kept.includes(r.id)
-        ? db.update(table).set({ name: r.name, priceDelta: r.priceDelta, sort: i }).where(eq(table.id, r.id))
-        : db.insert(table).values({ id: newId(), name: r.name, priceDelta: r.priceDelta, sort: i, ...values(r, i) } as never),
+        ? db.update(table).set({ name: r.name, nameEn: r.nameEn ?? null, priceDelta: r.priceDelta, sort: i }).where(eq(table.id, r.id))
+        : db.insert(table).values({ id: newId(), name: r.name, nameEn: r.nameEn ?? null, priceDelta: r.priceDelta, sort: i, ...values(r, i) } as never),
     ),
   ];
 }
@@ -196,13 +196,13 @@ export const menuRoutes = new Hono<AppEnv>()
         statements.push(
           db
             .update(schema.products)
-            .set({ name: r.name, price: r.price, ...(r.sku ? { sku: r.sku } : {}), ...(categoryId ? { categoryId } : {}) })
+            .set({ name: r.name, price: r.price, ...(r.nameEn ? { nameEn: r.nameEn } : {}), ...(r.sku ? { sku: r.sku } : {}), ...(categoryId ? { categoryId } : {}) })
             .where(eq(schema.products.id, existing.id)),
         );
         updated++;
       } else {
         const id = newId();
-        statements.push(db.insert(schema.products).values({ id, tenantId, categoryId, name: r.name, sku: r.sku, price: r.price, sort: productSort++, createdAt: now }));
+        statements.push(db.insert(schema.products).values({ id, tenantId, categoryId, name: r.name, nameEn: r.nameEn || null, sku: r.sku, price: r.price, sort: productSort++, createdAt: now }));
         // a name repeated later in the same file updates this new row instead of duplicating it
         byName.set(key(r.name), { id });
         if (r.sku) bySku.set(key(r.sku), { id });
@@ -222,7 +222,7 @@ export const menuRoutes = new Hono<AppEnv>()
     const id = newId();
     await c.var.db.batch([
       c.var.db.insert(schema.modifierGroups).values({ id, tenantId, ...input }),
-      c.var.db.insert(schema.modifiers).values(modifiers.map((m, i) => ({ id: newId(), tenantId, groupId: id, name: m.name, priceDelta: m.priceDelta, sort: i }))),
+      c.var.db.insert(schema.modifiers).values(modifiers.map((m, i) => ({ id: newId(), tenantId, groupId: id, name: m.name, nameEn: m.nameEn, priceDelta: m.priceDelta, sort: i }))),
     ]);
     return c.json({ id }, 201);
   })

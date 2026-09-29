@@ -20,7 +20,7 @@ import { toSatang } from "../../../shared/money";
 import { PosHeader } from "./PosHeader";
 import { PayModal, type PayInput } from "./PayModal";
 import { needsOptions, ProductOptionsModal, type ItemSelection } from "./ProductOptionsModal";
-import { t } from "../../lib/i18n";
+import { ln, lnVariant, t } from "../../lib/i18n";
 
 type CartItem = SaleItem & { key: string };
 
@@ -48,7 +48,9 @@ function buildItem(menu: Menu, sel: ItemSelection): CartItem {
     variantId: v?.id ?? null,
     name: p.name,
     variantName: v?.name ?? null,
-    modifiers: mods.map((m) => ({ id: m.id, name: m.name, priceDelta: m.priceDelta })),
+    nameEn: p.nameEn ?? null,
+    variantNameEn: v?.nameEn ?? null,
+    modifiers: mods.map((m) => ({ id: m.id, name: m.name, nameEn: m.nameEn ?? null, priceDelta: m.priceDelta })),
     unitPrice: price.unitPrice,
     qty: sel.qty,
     lineTotal: price.lineTotal,
@@ -102,7 +104,7 @@ export function QuickSalePage() {
   const channel = activeChannels.find((c) => c.id === channelId) ?? activeChannels.find((c) => c.type === "takeaway") ?? activeChannels[0];
   const products = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return (menu?.products ?? []).filter((p) => p.active && (q ? p.name.toLowerCase().includes(q) : category === "all" || p.categoryId === category));
+    return (menu?.products ?? []).filter((p) => p.active && (q ? p.name.toLowerCase().includes(q) || !!p.nameEn?.toLowerCase().includes(q) : category === "all" || p.categoryId === category));
   }, [menu, category, search]);
 
   if (!menu || !settings || !channel) {
@@ -212,10 +214,10 @@ export function QuickSalePage() {
           <li key={i.key} className="flex items-start justify-between gap-2 p-3">
             <div className="min-w-0">
               <div className="font-medium">
-                {i.name}
-                {i.variantName && <span className="text-muted"> ({i.variantName})</span>}
+                {ln(i)}
+                {lnVariant(i) && <span className="text-muted"> ({lnVariant(i)})</span>}
               </div>
-              {i.modifiers.length > 0 && <div className="text-sm text-muted">+ {i.modifiers.map((m) => m.name).join(", ")}</div>}
+              {i.modifiers.length > 0 && <div className="text-sm text-muted">+ {i.modifiers.map((m) => ln(m)).join(", ")}</div>}
               {i.note && <div className="text-sm text-warn">“{i.note}”</div>}
             </div>
             <div className="shrink-0 text-right">
@@ -341,14 +343,14 @@ export function QuickSalePage() {
           <div className="flex gap-2 overflow-x-auto border-b border-line p-3">
             {[{ id: "all", name: t("ทั้งหมด") }, ...menu.categories.filter((c) => c.active)].map((c) => (
               <button key={c.id} onClick={() => setCategory(c.id)} className={cx("h-10 shrink-0 rounded-full px-4", category === c.id ? "bg-brand text-brand-fg" : "border border-line bg-surface")}>
-                {c.name}
+                {ln(c)}
               </button>
             ))}
           </div>
           <div className="grid min-h-0 flex-1 auto-rows-min grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-3 overflow-auto p-3 pb-24 lg:pb-3">
             {products.map((p) => (
               <button key={p.id} onClick={() => pick(p)} className="rounded-xl border border-line bg-surface p-3 text-left transition hover:border-brand">
-                <div className="line-clamp-2 font-medium leading-tight">{p.name}</div>
+                <div className="line-clamp-2 font-medium leading-tight">{ln(p)}</div>
                 <div className="text-sm text-muted tabular-nums">{baht(p.price)}</div>
               </button>
             ))}

@@ -157,13 +157,15 @@ export async function priceItem(db: DB, tenantId: string, input: AddItemInput) {
     if (n < g.minSelect || n > g.maxSelect) return fail(422, `"${g.name}" เลือกได้ ${g.minSelect}-${g.maxSelect} รายการ`);
   }
 
-  const snapshot = chosen.map((m) => ({ id: m!.id, name: m!.name, priceDelta: m!.priceDelta }));
+  const snapshot = chosen.map((m) => ({ id: m!.id, name: m!.name, nameEn: m!.nameEn, priceDelta: m!.priceDelta }));
   const price = lineTotal(product.price, variant?.priceDelta ?? 0, snapshot.map((m) => m.priceDelta), input.qty);
   return {
     productId: product.id,
     variantId: variant?.id ?? null,
     name: product.name,
     variantName: variant?.name ?? null,
+    nameEn: product.nameEn,
+    variantNameEn: variant?.nameEn ?? null,
     modifiers: snapshot,
     unitPrice: price.unitPrice,
     qty: input.qty,

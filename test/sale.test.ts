@@ -12,7 +12,7 @@ const base: Sale = {
   createdAt: 1,
   paidAt: 2,
   items: [
-    { productId: "p", variantId: null, name: "ชาไทย", variantName: null, modifiers: [], unitPrice: 4500, qty: 2, lineTotal: 9000, note: null, station: "bar" },
+    { productId: "p", variantId: null, name: "ชาไทย", variantName: null, nameEn: "Thai tea", variantNameEn: null, modifiers: [], unitPrice: 4500, qty: 2, lineTotal: 9000, note: null, station: "bar" },
   ],
   subtotal: 9000,
   discount: 0,

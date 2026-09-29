@@ -187,6 +187,8 @@ export const categories = sqliteTable(
     id: id(),
     tenantId: tenantId(),
     name: text("name").notNull(),
+    // shown when the screen is in English (falls back to name)
+    nameEn: text("name_en"),
     station: text("station", { enum: ["kitchen", "bar"] }).notNull().default("kitchen"),
     sort: integer("sort").notNull().default(0),
     active: integer("active", { mode: "boolean" }).notNull().default(true),
@@ -201,6 +203,8 @@ export const products = sqliteTable(
     tenantId: tenantId(),
     categoryId: text("category_id"),
     name: text("name").notNull(),
+    // shown when the screen is in English (falls back to name)
+    nameEn: text("name_en"),
     sku: text("sku"),
     price: integer("price").notNull(),
     imageKey: text("image_key"),
@@ -218,6 +222,8 @@ export const productVariants = sqliteTable(
     tenantId: tenantId(),
     productId: text("product_id").notNull(),
     name: text("name").notNull(),
+    // shown when the screen is in English (falls back to name)
+    nameEn: text("name_en"),
     priceDelta: integer("price_delta").notNull().default(0),
     sort: integer("sort").notNull().default(0),
   },
@@ -230,6 +236,8 @@ export const modifierGroups = sqliteTable(
     id: id(),
     tenantId: tenantId(),
     name: text("name").notNull(),
+    // shown when the screen is in English (falls back to name)
+    nameEn: text("name_en"),
     minSelect: integer("min_select").notNull().default(0),
     maxSelect: integer("max_select").notNull().default(1),
     sort: integer("sort").notNull().default(0),
@@ -244,6 +252,8 @@ export const modifiers = sqliteTable(
     tenantId: tenantId(),
     groupId: text("group_id").notNull(),
     name: text("name").notNull(),
+    // shown when the screen is in English (falls back to name)
+    nameEn: text("name_en"),
     priceDelta: integer("price_delta").notNull().default(0),
     sort: integer("sort").notNull().default(0),
     active: integer("active", { mode: "boolean" }).notNull().default(true),
@@ -376,7 +386,7 @@ export const orders = sqliteTable(
 
 export const KITCHEN_STATUSES = ["new", "sent", "preparing", "ready", "served", "void"] as const;
 
-export type ModifierSnapshot = { id: string; name: string; priceDelta: number };
+export type ModifierSnapshot = { id: string; name: string; nameEn?: string | null; priceDelta: number };
 
 export const orderItems = sqliteTable(
   "order_items",
@@ -388,6 +398,9 @@ export const orderItems = sqliteTable(
     variantId: text("variant_id"),
     name: text("name").notNull(),
     variantName: text("variant_name"),
+    // English snapshot of the names, for receipts/KDS/QR shown in English
+    nameEn: text("name_en"),
+    variantNameEn: text("variant_name_en"),
     modifiers: text("modifiers", { mode: "json" }).$type<ModifierSnapshot[]>().notNull(),
     unitPrice: integer("unit_price").notNull(),
     qty: integer("qty").notNull(),

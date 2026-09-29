@@ -6,7 +6,7 @@ import { CHANNEL_LABEL, KITCHEN_LABEL, minutesAgo } from "../../lib/format";
 import type { KdsItem } from "../../lib/types";
 import { Button, cx, Empty } from "../../components/ui";
 import { PosHeader } from "../pos/PosHeader";
-import { t } from "../../lib/i18n";
+import { ln, lnVariant, t } from "../../lib/i18n";
 import { printKitchenTickets, usePref } from "../../lib/print";
 
 type Station = "all" | "kitchen" | "bar";
@@ -146,10 +146,10 @@ export function KdsPage() {
                           <span className="text-xl font-bold tabular-nums">{i.qty}×</span>
                           <span className="min-w-0 flex-1">
                             <span className={cx("block font-medium", i.kitchenStatus === "ready" && "line-through opacity-60")}>
-                              {i.name}
-                              {i.variantName && ` (${i.variantName})`}
+                              {ln(i)}
+                              {lnVariant(i) && ` (${lnVariant(i)})`}
                             </span>
-                            {i.modifiers.length > 0 && <span className="block text-sm text-muted">{i.modifiers.map((m) => m.name).join(", ")}</span>}
+                            {i.modifiers.length > 0 && <span className="block text-sm text-muted">{i.modifiers.map((m) => ln(m)).join(", ")}</span>}
                             {i.note && <span className="block text-sm font-semibold text-warn">⚠ {i.note}</span>}
                           </span>
                           <span

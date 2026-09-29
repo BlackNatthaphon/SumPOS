@@ -1111,6 +1111,8 @@ export const EN: Record<string, string> = {
   "ได้รับ +{0} แต้ม · คงเหลือ {1} แต้ม": "+{0} points · balance {1} points",
 
   "(ใช้ {0} · หักตอนชำระเงิน)": "(using {0} · deducted at payment)",
+  "ชื่อภาษาอังกฤษ": "English name",
+  "แสดงเมื่อเปลี่ยนเป็น EN — เว้นว่างได้": "Shown when the screen is in English — optional",
 
   // ── receipt points claim
   "บิล {0} · {1}": "Bill {0} · {1}",

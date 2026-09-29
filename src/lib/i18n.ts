@@ -34,6 +34,12 @@ document.documentElement.lang = LANG;
 
 export const t = (key: string, ...args: unknown[]) => translate(LANG, key, args);
 
+/** A menu name in the screen's language: the English name when set and the screen is English. */
+export const ln = (o: { name: string; nameEn?: string | null }) => (LANG === "en" && o.nameEn ? o.nameEn : o.name);
+
+/** The variant name of an order line in the screen's language. */
+export const lnVariant = (o: { variantName: string | null; variantNameEn?: string | null }) => (LANG === "en" && o.variantNameEn ? o.variantNameEn : o.variantName);
+
 /** Personal language switch. */
 export function setLang(lang: Lang) {
   write(USER_KEY, lang);
