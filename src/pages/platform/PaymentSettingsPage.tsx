@@ -5,6 +5,7 @@ import { api } from "../../lib/api";
 import type { PlatformPayment } from "../../lib/types";
 import { Button, Card, ErrorText, Field, Input, PageHeader } from "../../components/ui";
 import { t } from "../../lib/i18n";
+import { LineWebhookStatus, type WebhookStatus } from "../../components/LineWebhookStatus";
 
 const EMPTY: PlatformPayment = { promptpayId: null, bankName: null, accountName: null, accountNo: null, contact: null, note: null };
 
@@ -79,7 +80,9 @@ export function PlatformLineSettings() {
   const qc = useQueryClient();
   const { data } = useQuery({
     queryKey: ["admin", "line"],
-    queryFn: () => api.get<{ hasToken: boolean; hasSecret: boolean; targets: string[]; webhookUrl: string }>("/admin/settings/line"),
+    queryFn: () => api.get<{ hasToken: boolean; hasSecret: boolean; targets: string[]; webhookUrl: string; webhookStatus: WebhookStatus }>("/admin/settings/line"),
+    // picks up recipients as soon as someone messages the bot
+    refetchInterval: 10_000,
   });
   const [token, setToken] = useState("");
   const [secret, setSecret] = useState("");
@@ -109,7 +112,7 @@ export function PlatformLineSettings() {
           <Input type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} />
         </Field>
       </div>
-      <p className="text-sm">{t("ผู้รับตอนนี้: {0}", data.targets.length ? t("{0} ราย", data.targets.length) : t("ยังไม่มี"))}</p>
+      <LineWebhookStatus status={data.webhookStatus} recipients={data.targets.length} />
       <div className="flex flex-wrap items-center justify-end gap-2">
         <ErrorText error={save.error ?? test.error} />
         {test.data && <span className="text-sm text-ok">{t("ส่งแล้ว {0} ราย", test.data.sent)}</span>}

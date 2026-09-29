@@ -49,6 +49,7 @@ export interface Settings {
   hasLineToken: boolean;
   hasLineSecret: boolean;
   lineWebhookUrl: string;
+  lineWebhookStatus?: import("../components/LineWebhookStatus").WebhookStatus;
   lineTargets: string[];
   lineEvents: string[];
 }

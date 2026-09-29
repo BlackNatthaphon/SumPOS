@@ -44,19 +44,39 @@ export async function verifyLineSignature(secret: string, rawBody: string, signa
   return timingSafeEqual(mac, expected);
 }
 
-type WebhookEvent = { type: string; source?: { type: string; userId?: string; groupId?: string; roomId?: string } };
+export type WebhookEvent = { type: string; replyToken?: string; source?: { type: string; userId?: string; groupId?: string; roomId?: string } };
 
-/** Applies follow/join (add) and unfollow/leave (remove) events to a recipient list. */
+const sourceId = (e: WebhookEvent) => {
+  const s = e.source;
+  return s?.type === "group" ? s.groupId : s?.type === "room" ? s.roomId : s?.userId;
+};
+
+/**
+ * Applies follow/join (add) and unfollow/leave (remove) events to a recipient list.
+ * A message also adds its sender: someone who befriended the bot before the webhook was
+ * set up never produces another follow event, so "send the bot anything" connects them.
+ */
 export function applyWebhookEvents(targets: string[], events: WebhookEvent[]) {
   const set = new Set(targets);
   for (const e of events) {
-    const s = e.source;
-    const id = s?.type === "group" ? s.groupId : s?.type === "room" ? s.roomId : s?.userId;
+    const id = sourceId(e);
     if (!id) continue;
-    if (e.type === "follow" || e.type === "join") set.add(id);
+    if (e.type === "follow" || e.type === "join" || e.type === "message") set.add(id);
     if (e.type === "unfollow" || e.type === "leave") set.delete(id);
   }
   return [...set].slice(0, 10);
+}
+
+/** Events whose sender just became a recipient, to thank them with a reply. */
+export const newlyAdded = (before: string[], after: string[], events: WebhookEvent[]) =>
+  events.filter((e) => e.replyToken && e.type !== "unfollow" && e.type !== "leave" && !before.includes(sourceId(e) ?? "") && after.includes(sourceId(e) ?? ""));
+
+export async function replyLine(token: string, replyToken: string, text: string) {
+  await fetch("https://api.line.me/v2/bot/message/reply", {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    body: JSON.stringify({ replyToken, messages: [{ type: "text", text }] }),
+  }).catch(() => {});
 }
 
 /**

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, like, max, or, sql, sum } from "drizzle-orm";
 import { BACKUP_PREFIX, backupDatabase } from "../cron";
 import { purgeTenant } from "../lib/tenant-data";
+import { webhookStatusKey, type WebhookStatus } from "./line";
 import * as schema from "../../db/schema";
 import { extendSchema, lineSettingsSchema, loginSchema, planSchema, platformPaymentSchema, reviewSchema, tenantStatusSchema } from "../../shared/schemas";
 import { getPlatformLine, pushLine, savePlatformLine } from "../lib/line";
@@ -432,6 +433,7 @@ const protectedRoutes = new Hono<AppEnv>()
       hasSecret: !!line.secret,
       targets: line.targets,
       webhookUrl: `${new URL(c.req.url).origin}/api/platform/line/webhook`,
+      webhookStatus: await c.env.KV.get<WebhookStatus>(webhookStatusKey("platform"), "json"),
     });
   })
   .put("/settings/line", async (c) => {
@@ -447,7 +449,7 @@ const protectedRoutes = new Hono<AppEnv>()
   .post("/settings/line/test", async (c) => {
     const line = await getPlatformLine(c.var.db);
     if (!line.token) return fail(422, "ยังไม่ได้ใส่ Channel access token");
-    if (!line.targets.length) return fail(422, "ยังไม่มีผู้รับ — เพิ่มบอทเป็นเพื่อนหรือเชิญเข้ากลุ่มก่อน");
+    if (!line.targets.length) return fail(422, "ยังไม่มีผู้รับ — ส่งข้อความอะไรก็ได้หาบอทใน LINE 1 ครั้ง หรือเชิญบอทเข้ากลุ่ม");
     const res = await pushLine(line.token, line.targets, "[POS Cloud] ทดสอบการแจ้งเตือน ✅");
     if (!res.ok) return fail(422, `LINE ตอบกลับ: ${res.error}`);
     return c.json({ ok: true, sent: res.sent });

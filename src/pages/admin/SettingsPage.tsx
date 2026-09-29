@@ -6,6 +6,7 @@ import { useSettings } from "../../lib/queries";
 import { applyTheme } from "../../lib/theme";
 import { APP_BASE, TENANT_SLUG } from "../../lib/tenant";
 import { fmtDateTime } from "../../lib/format";
+import { LineWebhookStatus } from "../../components/LineWebhookStatus";
 import type { Settings } from "../../lib/types";
 import { Button, Card, cx, ErrorText, Field, Input, PageHeader, Select } from "../../components/ui";
 import { t } from "../../lib/i18n";
@@ -327,8 +328,16 @@ const LINE_EVENT_LABEL: Record<string, string> = {
 };
 
 /** LINE Messaging API: secrets are write-only; recipients arrive through the webhook. */
-function LineSettings({ settings }: { settings: Settings }) {
+function LineSettings({ settings: initial }: { settings: Settings }) {
   const qc = useQueryClient();
+  // live copy: recipients arrive through the webhook while this page is open
+  const { data: live } = useSettings();
+  const settings = live ?? initial;
+  useEffect(() => {
+    if (!settings.hasLineToken || settings.lineTargets.length) return;
+    const it = setInterval(() => qc.invalidateQueries({ queryKey: ["settings"] }), 10_000);
+    return () => clearInterval(it);
+  }, [qc, settings.hasLineToken, settings.lineTargets.length]);
   const [token, setToken] = useState("");
   const [secret, setSecret] = useState("");
   const [events, setEvents] = useState<string[]>(settings.lineEvents);
@@ -352,6 +361,7 @@ function LineSettings({ settings }: { settings: Settings }) {
             {t("ตั้ง Webhook URL เป็น")} <code className="break-all rounded bg-surface-2 px-1 text-fg">{settings.lineWebhookUrl}</code> {t("และเปิด Use webhook")}
           </li>
           <li>{t("เพิ่มบอทเป็นเพื่อน หรือเชิญเข้ากลุ่มไลน์ของร้าน — ระบบจะบันทึกผู้รับให้อัตโนมัติ")}</li>
+          <li>{t("ถ้าเพิ่มเพื่อนไว้ก่อนตั้ง Webhook ให้พิมพ์ข้อความอะไรก็ได้ส่งหาบอท 1 ครั้ง")}</li>
         </ol>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Channel secret" hint={settings.hasLineSecret ? t("ตั้งไว้แล้ว — ใส่ใหม่เพื่อเปลี่ยน") : undefined}>
@@ -377,7 +387,7 @@ function LineSettings({ settings }: { settings: Settings }) {
             ))}
           </div>
         </fieldset>
-        <p className="text-sm">{t("ผู้รับตอนนี้: {0}", settings.lineTargets.length ? t("{0} ราย", settings.lineTargets.length) : t("ยังไม่มี"))}</p>
+        <LineWebhookStatus status={settings.lineWebhookStatus} recipients={settings.lineTargets.length} />
         <div className="flex flex-wrap items-center justify-end gap-2">
           <ErrorText error={save.error ?? test.error ?? clear.error} />
           {test.data && <span className="text-sm text-ok">{t("ส่งแล้ว {0} ราย", test.data.sent)}</span>}

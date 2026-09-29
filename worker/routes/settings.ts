@@ -11,6 +11,7 @@ import { body, fail } from "../lib/http";
 import { auditLog } from "../lib/audit";
 import { randomToken } from "../lib/crypto";
 import { googleEnabled } from "./google";
+import { webhookStatusKey, type WebhookStatus } from "./line";
 
 const LOGO_TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
 const MAX_LOGO_BYTES = 2 * 1024 * 1024;
@@ -47,6 +48,7 @@ export const settingsRoutes = new Hono<AppEnv>()
   .use(requireTenant, requireUser)
   .get("/", async (c) => {
     const { lineToken, lineSecret, ...s } = await getSettings(c.var.db, c.var.tenant!.id);
+    const hook = await c.env.KV.get<WebhookStatus>(webhookStatusKey(c.var.tenant!.id), "json");
     return c.json({
       settings: {
         ...s,
@@ -55,6 +57,7 @@ export const settingsRoutes = new Hono<AppEnv>()
         hasLineToken: !!lineToken,
         hasLineSecret: !!lineSecret,
         lineWebhookUrl: `${new URL(c.req.url).origin}/api/t/${c.var.tenant!.slug}/line/webhook`,
+        lineWebhookStatus: hook,
       },
     });
   })
@@ -102,7 +105,7 @@ export const settingsRoutes = new Hono<AppEnv>()
   .post("/line/test", requirePerm("settings.manage"), async (c) => {
     const s = await getSettings(c.var.db, c.var.tenant!.id);
     if (!s.lineToken) return fail(422, "ยังไม่ได้ใส่ Channel access token");
-    if (!s.lineTargets.length) return fail(422, "ยังไม่มีผู้รับ — เพิ่มบอทเป็นเพื่อนหรือเชิญเข้ากลุ่มก่อน");
+    if (!s.lineTargets.length) return fail(422, "ยังไม่มีผู้รับ — ส่งข้อความอะไรก็ได้หาบอทใน LINE 1 ครั้ง หรือเชิญบอทเข้ากลุ่ม");
     const result = await pushLine(s.lineToken, s.lineTargets, translate(s.language, "ทดสอบการแจ้งเตือนจาก {0} ✅", [s.shopName]));
     if (!result.ok) return fail(422, `LINE ตอบกลับ: ${result.error}`);
     return c.json({ ok: true, sent: result.sent });

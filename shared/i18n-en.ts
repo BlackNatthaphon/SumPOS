@@ -1066,6 +1066,17 @@ export const EN: Record<string, string> = {
   "ไม่มีบิลอื่นที่เปิดอยู่": "No other open bills",
   "← กลับ": "← Back",
 
+  // ── LINE webhook diagnostics
+  "LINE ยังไม่เคยเรียก Webhook — ตรวจว่าใส่ Webhook URL, กด Verify และเปิด Use webhook แล้ว": "LINE hasn't called the webhook yet — check the Webhook URL, press Verify and turn on Use webhook",
+  "LINE เรียกมาแต่ยังไม่ได้ใส่ Channel secret": "LINE called, but no Channel secret is set",
+  "LINE เรียกมาแต่ลายเซ็นไม่ถูก — Channel secret ไม่ตรงกับ channel นี้ ใส่ใหม่แล้วบันทึก": "LINE called but the signature is wrong — the Channel secret doesn't match this channel; enter it again and save",
+  "Webhook ใช้งานได้ (ล่าสุด {0})": "Webhook working (last call {0})",
+  "[POS Cloud] เชื่อมต่อการแจ้งเตือนแล้ว ✅": "[POS Cloud] Notifications connected ✅",
+  "ถ้าเพิ่มเพื่อนไว้ก่อนตั้ง Webhook ให้พิมพ์ข้อความอะไรก็ได้ส่งหาบอท 1 ครั้ง": "If you added the bot before setting the webhook, send it any message once",
+  "ยังไม่มีผู้รับ — ส่งข้อความอะไรก็ได้หาบอทใน LINE 1 ครั้ง หรือเชิญบอทเข้ากลุ่ม": "No recipients yet — send the bot any message in LINE once, or invite it to a group",
+  "ส่งข้อความอะไรก็ได้หาบอทใน LINE 1 ครั้ง (หรือเชิญบอทเข้ากลุ่ม) บอทจะตอบว่าเชื่อมต่อแล้ว": "send the bot any message in LINE once (or invite it to a group); it will reply that you're connected",
+  "เชื่อมต่อการแจ้งเตือนของ {0} แล้ว ✅": "Notifications for {0} are connected ✅",
+
   // ── Google sign-in
   "บัญชี Google นี้ยังไม่ได้เป็นพนักงานของร้านนี้ — ให้เจ้าของร้านเพิ่มอีเมลนี้ที่หน้า “พนักงาน”": "This Google account isn't staff at this shop — ask the owner to add this email on the “Staff” page",
   "ยกเลิกการเข้าสู่ระบบด้วย Google": "Google sign-in was cancelled",
