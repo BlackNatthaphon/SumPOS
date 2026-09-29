@@ -179,13 +179,16 @@ export const receiptSchema = z.object({
   note: z.string().max(500).nullable().default(null),
   items: z
     .array(
-      z.object({
-        ingredientId: z.string(),
-        // purchase units
-        qty: z.number().finite().positive().max(1e6),
-        // satang per purchase unit
-        unitPrice: money,
-      }),
+      z
+        .object({
+          ingredientId: z.string(),
+          // purchase units
+          qty: z.number().finite().positive().max(1e6),
+          // either the line total as printed on the supplier's bill, or satang per purchase unit
+          lineTotal: money.optional(),
+          unitPrice: money.optional(),
+        })
+        .refine((i) => i.lineTotal !== undefined || i.unitPrice !== undefined, "ต้องระบุราคา"),
     )
     .min(1)
     .max(200),
