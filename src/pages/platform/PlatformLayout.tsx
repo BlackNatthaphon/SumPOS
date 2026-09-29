@@ -50,7 +50,7 @@ export function PlatformLayout() {
 
   return (
     <div className="flex min-h-full">
-      <aside className="hidden w-60 shrink-0 border-r border-line bg-surface p-4 lg:block">
+      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 overflow-y-auto overscroll-contain border-r border-line bg-surface p-4 lg:block">
         <div className="mb-6">
           <div className="font-bold">POS Cloud</div>
           <div className="text-xs text-muted">{t("ผู้ดูแลแพลตฟอร์ม")}</div>
@@ -59,7 +59,7 @@ export function PlatformLayout() {
       </aside>
       {open && (
         <div className="fixed inset-0 z-40 bg-black/40 lg:hidden" onClick={() => setOpen(false)}>
-          <aside className="h-full w-64 bg-surface p-4" onClick={(e) => e.stopPropagation()}>
+          <aside className="h-full w-64 overflow-y-auto overscroll-contain bg-surface p-4 pb-8" onClick={(e) => e.stopPropagation()}>
             {nav}
           </aside>
         </div>
