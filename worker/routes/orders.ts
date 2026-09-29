@@ -1,8 +1,12 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { and, desc, eq, gte, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, ne } from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
 import * as schema from "../../db/schema";
-import { addItemSchema, createOrderSchema, customerSchema, payOrderSchema } from "../../shared/schemas";
+import { addItemSchema, createOrderSchema, customerSchema, payOrderSchema, taxInvoiceSchema } from "../../shared/schemas";
+import { couponExists, normalizeCode } from "../../shared/promotions";
+import { countPromoUse, loadPromotions } from "../services/promotions";
+import { runBatch } from "../lib/batch";
 import { can } from "../../shared/permissions";
 import { bkkDateKey, bkkStartOfDay } from "../../shared/time";
 import type { AppEnv } from "../env";
@@ -195,6 +199,134 @@ export const orderRoutes = new Hono<AppEnv>()
     return c.json({ ok: true });
   })
 
+  // ── coupon (null removes it)
+  .post("/:id/coupon", async (c) => {
+    const { tenantId } = ctx(c);
+    const { code } = await body(c, z.object({ code: z.string().trim().max(30).nullable() }));
+    const db = c.var.db;
+    const order = await loadOrder(db, tenantId, c.req.param("id"));
+    assertOpen(order);
+    const couponCode = code ? normalizeCode(code) : null;
+    if (couponCode && !couponExists(await loadPromotions(db, tenantId), couponCode, Date.now())) return fail(422, "ไม่พบคูปองนี้ หรือหมดเวลาใช้แล้ว");
+    await db.update(schema.orders).set({ couponCode }).where(eq(schema.orders.id, order.id));
+    const totals = await recalcOrder(db, { ...order, couponCode });
+    if (couponCode && !totals.promotions.length) {
+      // valid code, but the bill does not qualify (minimum spend, items…)
+      await db.update(schema.orders).set({ couponCode: null }).where(eq(schema.orders.id, order.id));
+      await recalcOrder(db, { ...order, couponCode: null });
+      return fail(422, "บิลนี้ยังไม่เข้าเงื่อนไขของคูปอง");
+    }
+    return c.json({ ok: true });
+  })
+
+  // ── split: move some items (or part of a line's qty) to a new bill on the same table
+  .post("/:id/split", async (c) => {
+    const { tenantId, branchId, user } = ctx(c);
+    const input = await body(c, z.object({ items: z.array(z.object({ itemId: z.string(), qty: z.number().int().min(1).max(999) })).min(1).max(200) }));
+    const db = c.var.db;
+    const order = await loadOrder(db, tenantId, c.req.param("id"));
+    assertOpen(order);
+    const rows = await db
+      .select()
+      .from(schema.orderItems)
+      .where(and(eq(schema.orderItems.orderId, order.id), ne(schema.orderItems.kitchenStatus, "void")));
+    const picked = input.items.map((p) => {
+      const row = rows.find((r) => r.id === p.itemId);
+      if (!row || p.qty > row.qty) return fail(422, "รายการที่เลือกไม่ถูกต้อง");
+      return { row, qty: p.qty };
+    });
+    const movedUnits = picked.reduce((s, p) => s + p.qty, 0);
+    if (movedUnits >= rows.reduce((s, r) => s + r.qty, 0)) return fail(422, "ต้องเหลือรายการไว้ในบิลเดิมอย่างน้อย 1 รายการ");
+
+    const now = Date.now();
+    const seq = await nextCounter(c.env.DB, tenantId, `order:${branchId}:${bkkDateKey(now)}`);
+    const newOrderId = newId();
+    const statements: BatchItem<"sqlite">[] = [
+      db.insert(schema.orders).values({
+        id: newOrderId,
+        tenantId,
+        branchId,
+        orderNo: String(seq).padStart(3, "0"),
+        channelId: order.channelId,
+        channelType: order.channelType,
+        tableId: order.tableId,
+        customerName: order.customerName,
+        externalRef: order.externalRef,
+        note: `แยกจากบิล #${order.orderNo}`,
+        createdBy: user.id,
+        createdAt: now,
+      }),
+    ];
+    for (const { row, qty } of picked) {
+      if (qty === row.qty) {
+        statements.push(db.update(schema.orderItems).set({ orderId: newOrderId, updatedAt: now }).where(eq(schema.orderItems.id, row.id)));
+      } else {
+        // part of a line: shrink it and copy the rest over (keeping its kitchen/stock state)
+        statements.push(
+          db.update(schema.orderItems).set({ qty: row.qty - qty, lineTotal: row.unitPrice * (row.qty - qty), updatedAt: now }).where(eq(schema.orderItems.id, row.id)),
+          db.insert(schema.orderItems).values({ ...row, id: newId(), orderId: newOrderId, qty, lineTotal: row.unitPrice * qty, updatedAt: now }),
+        );
+      }
+    }
+    statements.push(auditLog(db, user, "order.split", { type: "order", id: order.id }, { newOrderId, units: movedUnits }));
+    await runBatch(db, statements);
+    await recalcOrder(db, order);
+    await recalcOrder(db, (await loadOrder(db, tenantId, newOrderId)));
+    notifyKitchen(c, branchId, { type: "orders", orderId: order.id });
+    return c.json({ id: newOrderId }, 201);
+  })
+
+  // ── merge another open bill (e.g. two tables joined) into this one
+  .post("/:id/merge", async (c) => {
+    const { tenantId, branchId, user } = ctx(c);
+    const { orderId: fromId } = await body(c, z.object({ orderId: z.string() }));
+    const db = c.var.db;
+    const order = await loadOrder(db, tenantId, c.req.param("id"));
+    assertOpen(order);
+    const from = await loadOrder(db, tenantId, fromId);
+    assertOpen(from);
+    if (from.id === order.id) return fail(422, "เลือกบิลอื่น");
+    if (from.branchId !== order.branchId) return fail(422, "รวมบิลได้เฉพาะสาขาเดียวกัน");
+    const now = Date.now();
+    await db.batch([
+      db.update(schema.orderItems).set({ orderId: order.id, updatedAt: now }).where(eq(schema.orderItems.orderId, from.id)),
+      // keep the member if only the other bill had one
+      ...(!order.customerId && from.customerId ? [db.update(schema.orders).set({ customerId: from.customerId }).where(eq(schema.orders.id, order.id))] : []),
+      db.delete(schema.orders).where(and(eq(schema.orders.id, from.id), eq(schema.orders.status, "open"))),
+      auditLog(db, user, "order.merge", { type: "order", id: order.id }, { from: from.id, fromNo: from.orderNo, fromTotal: from.total }),
+    ]);
+    await recalcOrder(db, { ...order, customerId: order.customerId ?? from.customerId });
+    notifyKitchen(c, branchId, { type: "orders", orderId: order.id });
+    return c.json({ ok: true });
+  })
+
+  // ── full tax invoice for a paid bill
+  .post("/:id/tax-invoice", async (c) => {
+    const { tenantId, user } = ctx(c);
+    const input = await body(c, taxInvoiceSchema);
+    const db = c.var.db;
+    const order = await loadOrder(db, tenantId, c.req.param("id"));
+    if (order.status !== "paid") return fail(409, "ออกใบกำกับภาษีได้เฉพาะบิลที่ชำระแล้ว");
+    const settings = await getSettings(db, tenantId);
+    if (settings.vatMode === "none" || !settings.taxId) return fail(422, "ร้านยังไม่ได้ตั้งค่า VAT และเลขประจำตัวผู้เสียภาษี");
+    const existing = await db.query.taxInvoices.findFirst({ where: eq(schema.taxInvoices.orderId, order.id) });
+    if (existing) {
+      // reprint with corrected buyer details keeps the same number
+      await db.update(schema.taxInvoices).set(input).where(eq(schema.taxInvoices.id, existing.id));
+      await auditLog(db, user, "tax_invoice.update", { type: "order", id: order.id }, { invoiceNo: existing.invoiceNo });
+      return c.json({ invoiceNo: existing.invoiceNo });
+    }
+    const now = Date.now();
+    const month = bkkDateKey(now).slice(2, 6);
+    const seq = await nextCounter(c.env.DB, tenantId, `taxinv:${order.branchId}:${month}`);
+    const invoiceNo = `INV${month}-${String(seq).padStart(5, "0")}`;
+    await db.batch([
+      db.insert(schema.taxInvoices).values({ id: newId(), tenantId, branchId: order.branchId, orderId: order.id, invoiceNo, ...input, createdBy: user.id, createdAt: now }),
+      auditLog(db, user, "tax_invoice.create", { type: "order", id: order.id }, { invoiceNo, buyerTaxId: input.buyerTaxId }),
+    ]);
+    return c.json({ invoiceNo }, 201);
+  })
+
   // ── members
   .post("/:id/customer", async (c) => {
     const { tenantId } = ctx(c);
@@ -289,6 +421,8 @@ export const orderRoutes = new Hono<AppEnv>()
         .set({ status: "paid", paidAt: now, receiptNo, shiftId: shift.id })
         .where(and(eq(schema.orders.id, order.id), eq(schema.orders.status, "open"))),
     ]);
+    const promoUse = countPromoUse(db, totals.promotions);
+    if (promoUse) await promoUse;
     // both settings end up here: "pay" deducts everything, "send" catches items sent just now
     alertLowStock(c, await deductOrderStock(db, order, user.id));
     const pointsEarned = await settleLoyalty(db, { ...order, ...totals }, now);
@@ -320,7 +454,11 @@ export const orderRoutes = new Hono<AppEnv>()
       auditLog(db, c.var.user, "order.void", { type: "order", id: order.id }, { reason, previousStatus: order.status, total: order.total }),
     ]);
     await returnOrderStock(db, order, user.id);
-    if (order.status === "paid") await reverseLoyalty(db, order);
+    if (order.status === "paid") {
+      await reverseLoyalty(db, order);
+      const promoUse = countPromoUse(db, order.promotions, -1);
+      if (promoUse) await promoUse;
+    }
     notifyKitchen(c, branchId, { type: "orders", orderId: order.id });
     notifyShop(c, "void", "ยกเลิกบิล #{0} ยอด {1} โดย {2}\nเหตุผล: {3}", [order.orderNo, `฿${formatMoney(order.total)}`, user.name, reason]);
     return c.json({ ok: true });

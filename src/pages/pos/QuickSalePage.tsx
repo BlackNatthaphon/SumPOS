@@ -1,6 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { printKitchenTickets, usePref } from "../../lib/print";
 import { Link } from "react-router";
 import { computeTotals, lineTotal } from "../../../shared/pricing";
+import { applyPromotions } from "../../../shared/promotions";
 import type { Sale, SaleItem } from "../../../shared/sale";
 import { bkkDateKey } from "../../../shared/time";
 import { useCan } from "../../lib/auth";
@@ -73,10 +75,27 @@ export function QuickSalePage() {
   const [customerName, setCustomerName] = useState("");
   const [externalRef, setExternalRef] = useState("");
   const [discount, setDiscount] = useState(0);
+  const [couponCode, setCouponCode] = useState("");
+  const [memberPhone, setMemberPhone] = useState("");
   const [picking, setPicking] = useState<Product | null>(null);
   const [paying, setPaying] = useState(false);
   const [done, setDone] = useState<Sale | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
+  const [printKitchen] = usePref("printKitchen");
+  const [autoPrintReceipt] = usePref("autoPrintReceipt");
+
+  // this device's print settings: kitchen tickets, then the receipt
+  const doneId = done?.id;
+  useEffect(() => {
+    if (!done) return;
+    if (printKitchen) {
+      const where = done.tableId ? t("โต๊ะ {0}", floor?.tables.find((x) => x.id === done.tableId)?.name ?? "") : (done.customerName ?? t("ขายด่วน"));
+      printKitchenTickets(done.orderNo, where, done.items.map((i, n) => ({ ...i, id: String(n) })));
+    }
+    if (autoPrintReceipt) setTimeout(() => window.print(), 400);
+    // only once per finished sale
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doneId]);
 
   const activeChannels = channels?.filter((c) => c.active) ?? [];
   const channel = activeChannels.find((c) => c.id === channelId) ?? activeChannels.find((c) => c.type === "takeaway") ?? activeChannels[0];
@@ -89,9 +108,17 @@ export function QuickSalePage() {
     return <div className="p-10 text-center text-muted">{online ? t("กำลังโหลด…") : t("ยังไม่มีข้อมูลเมนูในเครื่อง — ต้องเปิดหน้านี้ตอนออนไลน์อย่างน้อยหนึ่งครั้ง")}</div>;
   }
 
+  // same promotion engine as the server, on the menu's cached promotions (works offline)
+  const promo = applyPromotions(
+    menu.promotions ?? [],
+    cart.map((i) => ({ productId: i.productId, categoryId: menu.products.find((p) => p.id === i.productId)?.categoryId ?? null, unitPrice: i.unitPrice, qty: i.qty })),
+    { now: Date.now(), couponCode },
+  );
+  const subtotal = cart.reduce((s, i) => s + i.lineTotal, 0);
+  const staffDiscount = Math.min(discount, subtotal - promo.total);
   const totals = computeTotals({
     lineTotals: cart.map((i) => i.lineTotal),
-    discount,
+    discount: promo.total + staffDiscount,
     channelType: channel.type,
     vatMode: settings.vatMode,
     vatRate: settings.vatRate,
@@ -124,6 +151,11 @@ export function QuickSalePage() {
       paidAt: now,
       items: cart.map(({ key: _key, ...i }) => i),
       ...totals,
+      discount: staffDiscount,
+      promoDiscount: promo.total,
+      promotions: promo.applied,
+      couponCode: promo.applied.length && couponCode.trim() ? couponCode.trim().toUpperCase() : null,
+      customerPhone: memberPhone.replace(/\D/g, "") || null,
       payment: { method: p.method, received, change: received !== null ? received - totals.total : null, ref: p.ref ?? null },
       live: online,
     };
@@ -135,6 +167,8 @@ export function QuickSalePage() {
   const reset = () => {
     setCart([]);
     setDiscount(0);
+    setCouponCode("");
+    setMemberPhone("");
     setCustomerName("");
     setExternalRef("");
     setTableId("");
@@ -199,6 +233,19 @@ export function QuickSalePage() {
       </ul>
 
       <div className="space-y-1 border-t border-line p-3 text-sm">
+        <div className="grid grid-cols-2 gap-2 pb-1">
+          <Input className="h-8 uppercase" placeholder={t("โค้ดคูปอง")} value={couponCode} onChange={(e) => setCouponCode(e.target.value.toUpperCase())} maxLength={30} />
+          {settings.loyaltyEnabled && (
+            <Input className="h-8" inputMode="tel" placeholder={t("เบอร์สมาชิก (สะสมแต้ม)")} value={memberPhone} onChange={(e) => setMemberPhone(e.target.value)} maxLength={15} />
+          )}
+        </div>
+        {couponCode.trim() && !promo.applied.length && <p className="text-xs text-warn">{t("คูปองนี้ใช้กับบิลนี้ไม่ได้")}</p>}
+        {promo.applied.map((p) => (
+          <div key={p.id} className="flex justify-between text-ok">
+            <span>🎁 {p.name}</span>
+            <span className="tabular-nums">-{baht(p.amount)}</span>
+          </div>
+        ))}
         {can("order.discount") && (
           <div className="flex items-center justify-between gap-2 text-muted">
             <span>{t("ส่วนลด (บาท)")}</span>
@@ -259,6 +306,8 @@ export function QuickSalePage() {
     externalRef: s.externalRef,
     subtotal: s.subtotal,
     discount: s.discount,
+    promoDiscount: s.promoDiscount,
+    promotions: s.promotions,
     serviceCharge: s.serviceCharge,
     vat: s.vat,
     total: s.total,

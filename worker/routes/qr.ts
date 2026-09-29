@@ -16,6 +16,8 @@ import { loadMenu } from "./menu";
 import { fileUrl, getSettings } from "./settings";
 import { alertLowStock, notifyKitchen, priceItem, recalcOrder } from "../services/orders";
 import { deductOrderStock } from "../services/stock";
+import { loadPromotions } from "../services/promotions";
+import { promoLive } from "../../shared/promotions";
 
 const orderSchema = z.object({
   items: z
@@ -46,7 +48,7 @@ async function tableFor(c: Context<AppEnv>) {
 }
 
 const openOrderFor = (c: { var: AppEnv["Variables"] }, tableId: string) =>
-  c.var.db.query.orders.findFirst({ where: and(eq(schema.orders.tableId, tableId), eq(schema.orders.status, "open")) });
+  c.var.db.query.orders.findFirst({ where: and(eq(schema.orders.tableId, tableId), eq(schema.orders.status, "open")), orderBy: asc(schema.orders.createdAt) });
 
 export const qrRoutes = new Hono<AppEnv>()
   .use(requireTenant)
@@ -56,6 +58,8 @@ export const qrRoutes = new Hono<AppEnv>()
     const { table, settings } = await tableFor(c);
     const menu = await loadMenu(c.var.db, c.var.tenant!.id);
     const order = await openOrderFor(c, table.id);
+    const now = Date.now();
+    const promos = (await loadPromotions(c.var.db, c.var.tenant!.id)).filter((p) => !p.code && promoLive(p, now)).map((p) => p.name);
     const items = order
       ? await c.var.db
           .select({ name: schema.orderItems.name, variantName: schema.orderItems.variantName, modifiers: schema.orderItems.modifiers, qty: schema.orderItems.qty, lineTotal: schema.orderItems.lineTotal, kitchenStatus: schema.orderItems.kitchenStatus })
@@ -73,6 +77,7 @@ export const qrRoutes = new Hono<AppEnv>()
         products: menu.products.filter((p) => p.active).map(({ sku: _sku, ...p }) => p),
         modifierGroups: menu.modifierGroups,
       },
+      promotions: promos,
       order: order ? { orderNo: order.orderNo, total: order.total, items } : null,
     });
   })

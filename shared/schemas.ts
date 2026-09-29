@@ -52,7 +52,7 @@ export const settingsSchema = z.object({
 });
 export type SettingsInput = z.infer<typeof settingsSchema>;
 
-export const LINE_EVENTS = ["shift_close", "low_stock", "void", "qr_order"] as const;
+export const LINE_EVENTS = ["shift_close", "low_stock", "void", "qr_order", "daily_summary"] as const;
 
 export const lineSettingsSchema = z.object({
   // omitted = keep the stored secret; null = remove it
@@ -208,14 +208,76 @@ export const countSchema = z.object({
   items: z.array(z.object({ ingredientId: z.string(), counted: qty })).min(1).max(1000),
 });
 
+// ───────────── Import (CSV / Excel) ─────────────
+
+export const menuImportSchema = z.object({
+  rows: z
+    .array(
+      z.object({
+        category: z.string().trim().max(100).nullable().default(null),
+        name: z.string().trim().min(1).max(200),
+        price: money,
+        sku: z.string().trim().max(50).nullable().default(null),
+        station: z.enum(["kitchen", "bar"]).nullable().default(null),
+      }),
+    )
+    .min(1)
+    .max(2000),
+});
+
+export const ingredientImportSchema = z.object({
+  rows: z.array(ingredientSchema.omit({ active: true })).min(1).max(2000),
+});
+
 // ───────────── Branches ─────────────
 
 export const branchSchema = z.object({
   name: z.string().trim().min(1).max(100),
   address: z.string().max(500).nullable().default(null),
   phone: z.string().max(50).nullable().default(null),
+  taxBranchCode: z.string().regex(/^\d{5}$/, "รหัสสาขา 5 หลัก").nullable().default(null),
   active: z.boolean().default(true),
 });
+
+// ───────────── Tax invoice / promotions ─────────────
+
+export const taxIdSchema = z
+  .string()
+  .transform((s) => s.replace(/\D/g, ""))
+  .pipe(z.string().regex(/^\d{13}$/, "เลขประจำตัวผู้เสียภาษี 13 หลัก"));
+
+export const taxInvoiceSchema = z.object({
+  buyerName: z.string().trim().min(1).max(200),
+  buyerTaxId: taxIdSchema,
+  buyerBranch: z.string().regex(/^\d{5}$/, "รหัสสาขา 5 หลัก").default("00000"),
+  buyerAddress: z.string().trim().min(1).max(500),
+});
+
+const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+
+export const promotionSchema = z
+  .object({
+    name: z.string().trim().min(1).max(100),
+    type: z.enum(["bill_percent", "bill_amount", "item_percent", "buy_x_get_y"]),
+    value: z.number().int().min(0).max(100_000_000),
+    buyQty: z.number().int().min(1).max(50).default(1),
+    getQty: z.number().int().min(1).max(50).default(1),
+    productIds: z.array(z.string()).max(500).default([]),
+    categoryIds: z.array(z.string()).max(100).default([]),
+    minSubtotal: money.default(0),
+    code: z.string().trim().toUpperCase().regex(/^[A-Z0-9_-]{3,30}$/, "โค้ด A-Z 0-9 3-30 ตัว").nullable().default(null),
+    days: z.array(z.number().int().min(0).max(6)).max(7).default([]),
+    startTime: hhmm.nullable().default(null),
+    endTime: hhmm.nullable().default(null),
+    startsAt: z.number().int().nullable().default(null),
+    endsAt: z.number().int().nullable().default(null),
+    maxUses: z.number().int().min(1).max(1_000_000).nullable().default(null),
+    sort: z.number().int().default(0),
+    active: z.boolean().default(true),
+  })
+  .refine((p) => p.type === "bill_amount" || p.type === "buy_x_get_y" || (p.value > 0 && p.value <= 10000), "เปอร์เซ็นต์ต้องอยู่ระหว่าง 0-100")
+  .refine((p) => p.type !== "bill_amount" || p.value > 0, "ต้องมากกว่า 0")
+  .refine((p) => !p.startTime === !p.endTime, "ต้องใส่ทั้งเวลาเริ่มและเวลาสิ้นสุด");
 
 export const transferSchema = z.object({
   toBranchId: z.string(),

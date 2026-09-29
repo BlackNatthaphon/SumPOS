@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { eq } from "drizzle-orm";
+import { and, count, eq, gt } from "drizzle-orm";
 import * as schema from "../../db/schema";
 import { lineSettingsSchema, settingsSchema } from "../../shared/schemas";
 import { translate } from "../../shared/i18n";
@@ -53,6 +53,30 @@ export const settingsRoutes = new Hono<AppEnv>()
         hasLineToken: !!lineToken,
         hasLineSecret: !!lineSecret,
         lineWebhookUrl: `${new URL(c.req.url).origin}/api/t/${c.var.tenant!.slug}/line/webhook`,
+      },
+    });
+  })
+
+  /** Getting-started checklist shown on the dashboard until everything is done. */
+  .get("/onboarding", async (c) => {
+    const db = c.var.db;
+    const tenant = c.var.tenant!;
+    const s = await getSettings(db, tenant.id);
+    // the sample menu carries the signup timestamp; anything newer is the owner's own
+    const [ownMenu, staff, sale] = await db.batch([
+      db.select({ id: schema.products.id }).from(schema.products).where(and(eq(schema.products.tenantId, tenant.id), gt(schema.products.createdAt, tenant.createdAt))).limit(1),
+      db.select({ n: count() }).from(schema.users).where(eq(schema.users.tenantId, tenant.id)),
+      db.select({ id: schema.orders.id }).from(schema.orders).where(and(eq(schema.orders.tenantId, tenant.id), eq(schema.orders.status, "paid"))).limit(1),
+    ]);
+    return c.json({
+      steps: {
+        info: !!(s.address && s.phone),
+        logo: !!s.logoKey,
+        promptpay: !!s.promptpayId,
+        menu: ownMenu.length > 0,
+        staff: staff[0].n > 1,
+        line: !!s.lineToken && s.lineTargets.length > 0,
+        sale: sale.length > 0,
       },
     });
   })

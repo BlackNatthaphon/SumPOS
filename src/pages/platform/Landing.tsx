@@ -1,14 +1,21 @@
 import { useState, type FormEvent } from "react";
 import { useMutation } from "@tanstack/react-query";
+import { Link } from "react-router";
 import { api } from "../../lib/api";
 import { Button, Card, ErrorText, Field, Input } from "../../components/ui";
 import { LANG, t } from "../../lib/i18n";
 import { LangSwitch } from "../../components/LangSwitch";
 
 const FEATURES = [
-  [t("รับออเดอร์ไว"), t("เลือกโต๊ะ กลับบ้าน หรือ Delivery ส่งเข้าครัวในคลิกเดียว")],
-  [t("จอครัวเรียลไทม์"), t("ครัวและบาร์เห็นออเดอร์ทันที อัปเดตสถานะได้")],
+  [t("รับออเดอร์ไว"), t("เลือกโต๊ะ กลับบ้าน หรือ Delivery ส่งเข้าครัวในคลิกเดียว แยกบิล รวมโต๊ะได้")],
+  [t("จอครัว / พิมพ์ใบสั่ง"), t("ครัวและบาร์เห็นออเดอร์ทันที หรือพิมพ์ใบสั่งออกเครื่องพิมพ์")],
   ["PromptPay QR", t("สร้าง QR ตามยอดอัตโนมัติ ไม่มีค่าธรรมเนียม")],
+  [t("QR สั่งอาหารที่โต๊ะ"), t("ลูกค้าสแกนสั่งเอง ลดงานพนักงาน")],
+  [t("โปรโมชัน & สะสมแต้ม"), t("Happy hour ซื้อ 1 แถม 1 คูปอง และสมาชิกด้วยเบอร์โทร")],
+  [t("สรุปยอดทาง LINE ทุกเช้า"), t("ยอดขาย เมนูขายดี ปิดกะ ของใกล้หมด ส่งเข้า LINE")],
+  [t("สต็อก & ต้นทุนจริง"), t("ตัดวัตถุดิบตามสูตร รู้กำไรขั้นต้นทุกวัน")],
+  [t("เน็ตหลุดก็ขายต่อได้"), t("บันทึกบิลในเครื่อง แล้วซิงก์เองเมื่อเน็ตกลับมา")],
+  [t("ใบกำกับภาษีเต็มรูป"), t("ออกให้ลูกค้าบริษัทได้ทันทีจากบิลที่ชำระแล้ว")],
   [t("ร้านของคุณ แบรนด์ของคุณ"), t("เปลี่ยนโลโก้ สีธีม ชื่อร้าน ได้เอง")],
 ];
 
@@ -37,7 +44,7 @@ export function Landing() {
         <section>
           <h1 className="text-4xl font-bold leading-tight lg:text-5xl">{t("ระบบ POS สำหรับร้านอาหารและคาเฟ่")}</h1>
           <p className="mt-4 text-lg text-muted">{t("รับออเดอร์ ส่งครัว ตัดสต็อก ดูรายงาน ครบในที่เดียว ใช้ได้ทุกอุปกรณ์ผ่านเว็บ")}</p>
-          <ul className="mt-8 grid gap-4 sm:grid-cols-2">
+          <ul className="mt-8 grid gap-3 sm:grid-cols-2">
             {FEATURES.map(([it, d]) => (
               <li key={it} className="rounded-xl border border-line bg-surface p-4">
                 <div className="font-semibold">{it}</div>
@@ -75,9 +82,20 @@ export function Landing() {
             <Button type="submit" size="lg" className="w-full" loading={signup.isPending}>
               {t("สร้างร้าน")}
             </Button>
+            <p className="text-center text-xs text-muted">
+              {t("การสร้างร้านถือว่ายอมรับ")}{" "}
+              <Link to="/privacy" className="underline">
+                {t("นโยบายความเป็นส่วนตัว")}
+              </Link>
+            </p>
           </form>
         </Card>
       </main>
+      <footer className="border-t border-line py-6 text-center text-sm text-muted">
+        <Link to="/privacy" className="underline">
+          {t("นโยบายความเป็นส่วนตัว")}
+        </Link>
+      </footer>
     </div>
   );
 }

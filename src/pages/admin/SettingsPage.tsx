@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isValidPromptPayId } from "../../../shared/promptpay";
 import { api } from "../../lib/api";
 import { useSettings } from "../../lib/queries";
 import { applyTheme } from "../../lib/theme";
-import { APP_BASE } from "../../lib/tenant";
+import { APP_BASE, TENANT_SLUG } from "../../lib/tenant";
+import { fmtDateTime } from "../../lib/format";
 import type { Settings } from "../../lib/types";
 import { Button, Card, cx, ErrorText, Field, Input, PageHeader, Select } from "../../components/ui";
 import { t } from "../../lib/i18n";
@@ -251,7 +252,69 @@ function SettingsForm({ initial }: { initial: Settings }) {
       </div>
     </form>
     <LineSettings settings={initial} />
+    <PrivacySettings />
     </>
+  );
+}
+
+/** PDPA: download everything the shop has in the system, or ask for it to be deleted. */
+function PrivacySettings() {
+  const qc = useQueryClient();
+  const { data } = useQuery({ queryKey: ["privacy"], queryFn: () => api.get<{ deleteRequestedAt: number | null }>("/privacy") });
+  const [confirmSlug, setConfirmSlug] = useState("");
+  const exportData = useMutation({
+    mutationFn: async () => {
+      const json = await api.get<unknown>("/privacy/export");
+      const url = URL.createObjectURL(new Blob([JSON.stringify(json, null, 2)], { type: "application/json" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${TENANT_SLUG}-data-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    },
+  });
+  const request = useMutation({
+    mutationFn: () => api.post("/privacy/delete-request", { confirm: confirmSlug }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["privacy"] }),
+  });
+  const cancel = useMutation({ mutationFn: () => api.del("/privacy/delete-request"), onSuccess: () => qc.invalidateQueries({ queryKey: ["privacy"] }) });
+
+  return (
+    <div className="mt-5">
+      <Section title={t("ข้อมูลร้าน (PDPA)")} desc={t("ดาวน์โหลดข้อมูลทั้งหมดของร้าน หรือขอลบร้านและข้อมูลทั้งหมด")}>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button type="button" variant="secondary" loading={exportData.isPending} onClick={() => exportData.mutate()}>
+            {t("ดาวน์โหลดข้อมูลทั้งหมด (JSON)")}
+          </Button>
+          <a href={`${location.origin}/privacy`} target="_blank" rel="noreferrer" className="text-sm underline">
+            {t("นโยบายความเป็นส่วนตัว")}
+          </a>
+        </div>
+        {data?.deleteRequestedAt ? (
+          <div className="rounded-lg border border-danger/40 bg-danger/10 p-3 text-sm">
+            <p>{t("ส่งคำขอลบร้านแล้วเมื่อ {0} — ผู้ให้บริการจะลบข้อมูลทั้งหมดและแจ้งกลับ", fmtDateTime(data.deleteRequestedAt))}</p>
+            <Button type="button" size="sm" variant="secondary" className="mt-2" loading={cancel.isPending} onClick={() => cancel.mutate()}>
+              {t("ยกเลิกคำขอ")}
+            </Button>
+          </div>
+        ) : (
+          <details className="text-sm">
+            <summary className="cursor-pointer text-danger">{t("ขอลบร้านและข้อมูลทั้งหมด")}</summary>
+            <div className="mt-3 space-y-2">
+              <p className="text-muted">{t("ข้อมูลการขาย สต็อก สมาชิก พนักงาน และไฟล์ทั้งหมดจะถูกลบถาวร กู้คืนไม่ได้ — แนะนำให้ดาวน์โหลดข้อมูลเก็บไว้ก่อน")}</p>
+              <Field label={t("พิมพ์ “{0}” เพื่อยืนยัน", TENANT_SLUG)}>
+                <Input value={confirmSlug} onChange={(e) => setConfirmSlug(e.target.value)} autoComplete="off" />
+              </Field>
+              <ErrorText error={request.error} />
+              <Button type="button" variant="danger" disabled={confirmSlug.trim() !== TENANT_SLUG} loading={request.isPending} onClick={() => request.mutate()}>
+                {t("ส่งคำขอลบร้าน")}
+              </Button>
+            </div>
+          </details>
+        )}
+        <ErrorText error={exportData.error ?? cancel.error} />
+      </Section>
+    </div>
   );
 }
 
@@ -260,6 +323,7 @@ const LINE_EVENT_LABEL: Record<string, string> = {
   low_stock: t("วัตถุดิบใกล้หมด"),
   void: t("ยกเลิกบิล"),
   qr_order: t("ออเดอร์ใหม่จาก QR"),
+  daily_summary: t("สรุปยอดเมื่อวานทุกเช้า 6 โมง"),
 };
 
 /** LINE Messaging API: secrets are write-only; recipients arrive through the webhook. */

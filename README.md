@@ -91,3 +91,26 @@ pnpm deploy
 - [x] Phase 5a — ขายด่วน + ออฟไลน์ (PWA service worker, cache ข้อมูลในเครื่อง, คิวบิลใน IndexedDB, ซิงก์อัตโนมัติแบบส่งซ้ำได้)
 - [x] 2 ภาษา (ไทย/อังกฤษ) — `node scripts/i18n-wrap.mjs` ครอบข้อความไทยใหม่, `node --experimental-strip-types scripts/i18n-collect.mjs` หาคำที่ยังไม่แปล (test จะ fail ถ้าขาด)
 - [x] Phase 5b — หลายสาขา + โอนสต็อก, สมาชิก/สะสมแต้ม, QR สั่งอาหารที่โต๊ะ, แจ้งเตือน LINE (Messaging API) ทั้งร้านและ Super-admin
+- [x] Phase 6 — โปรโมชัน (ลด %/บาท, ลดเฉพาะเมนู, ซื้อ X แถม Y, Happy hour, คูปอง), แยกบิล/รวมบิล, ใบกำกับภาษีเต็มรูป,
+      พิมพ์ใบสั่งครัว/ใบเสร็จอัตโนมัติ, นำเข้าเมนู/วัตถุดิบจาก Excel, Onboarding checklist, PDPA (export/ลบร้าน/ลบสมาชิก),
+      รายงานรวมทุกสาขา, Cron: สำรองข้อมูลทุกวัน + สรุปยอดทาง LINE + เตือนแพ็กเกจใกล้หมด, Dashboard MRR ของ Super-admin
+
+## งานตามเวลา (Cron)
+
+| เวลาไทย | งาน |
+|---|---|
+| 06:00 | สำรองฐานข้อมูลทั้งหมดไป R2 (`backups/YYYY-MM-DD.jsonl.gz`, เก็บ 30 วัน) + ส่งสรุปยอดเมื่อวานทาง LINE ให้ร้านที่เปิดไว้ |
+| 09:00 | เตือนร้านที่แพ็กเกจจะหมดใน 7/3/1 วัน และวันที่หมด (LINE ของร้าน + LINE ของ Super-admin) |
+
+กู้คืนข้อมูล: ดาวน์โหลดไฟล์จากหน้า `/platform/backups` แล้ว
+
+```bash
+node scripts/restore-backup.mjs 2026-09-29.jsonl.gz > restore.sql                    # ทั้งฐานข้อมูล
+node scripts/restore-backup.mjs 2026-09-29.jsonl.gz --tenant <tenantId> > shop.sql    # เฉพาะร้านเดียว
+pnpm exec wrangler d1 execute pos-db --remote --file restore.sql
+```
+
+## พิมพ์ใบเสร็จ / ใบสั่งครัว
+
+ตั้งค่าต่อเครื่องที่ปุ่ม 🖨 บนหน้าขาย (และช่อง “พิมพ์ใบสั่งอัตโนมัติ” บนจอครัว) — ใช้เครื่องพิมพ์ 80mm ที่ติดตั้งในเครื่องนั้น
+เปิด Chrome ด้วย `--kiosk-printing` เพื่อพิมพ์ทันทีโดยไม่ต้องกดยืนยัน

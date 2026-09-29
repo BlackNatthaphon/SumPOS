@@ -15,6 +15,8 @@ interface QrData {
   table: { name: string };
   mode: "auto" | "confirm";
   menu: Menu;
+  /** names of automatic promotions running now */
+  promotions?: string[];
   order: { orderNo: string; total: number; items: { name: string; variantName: string | null; qty: number; lineTotal: number; kitchenStatus: KitchenStatus }[] } | null;
 }
 
@@ -77,6 +79,10 @@ export function QrOrderPage() {
         </div>
         <LangSwitch />
       </header>
+
+      {!!data.promotions?.length && (
+        <div className="border-b border-line bg-ok/10 px-4 py-2 text-sm">🎁 {t("โปรโมชันตอนนี้: {0}", data.promotions.join(" · "))}</div>
+      )}
 
       {data.order && data.order.items.length > 0 && (
         <details className="border-b border-line bg-surface px-4 py-3">

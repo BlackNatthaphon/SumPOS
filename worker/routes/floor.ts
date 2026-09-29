@@ -32,8 +32,12 @@ export const floorRoutes = new Hono<AppEnv>()
     return c.json({
       zones,
       tables: tables.map((t) => {
-        const o = open.find((x) => x.tableId === t.id);
-        return { ...t, openOrder: o ? { ...o, pendingQr: Number(pending.find((p) => p.orderId === o.id)?.n ?? 0) } : null };
+        // a split bill leaves several open bills on one table
+        const bills = open
+          .filter((x) => x.tableId === t.id)
+          .sort((a, b) => a.createdAt - b.createdAt)
+          .map((o) => ({ ...o, pendingQr: Number(pending.find((p) => p.orderId === o.id)?.n ?? 0) }));
+        return { ...t, openOrder: bills[0] ?? null, openOrders: bills };
       }),
     });
   })

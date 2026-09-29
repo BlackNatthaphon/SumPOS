@@ -1,22 +1,23 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router";
 import { toSatang } from "../../../shared/money";
 import { api } from "../../lib/api";
 import { useCan } from "../../lib/auth";
 import { useRealtime } from "../../lib/realtime";
-import { useFloor, useMenu, useOrder, useSettings } from "../../lib/queries";
+import { useFloor, useMenu, useOrder, useSettings, useTodayOrders } from "../../lib/queries";
 import { baht, CHANNEL_LABEL, KITCHEN_LABEL } from "../../lib/format";
-import type { Order, OrderItem, Product } from "../../lib/types";
+import type { Order, OrderItem, Product, Settings } from "../../lib/types";
 import { Badge, Button, cx, ErrorText, Field, Input, Modal } from "../../components/ui";
-import { Receipt } from "../../components/Receipt";
+import { Receipt, TaxInvoiceDoc } from "../../components/Receipt";
+import { printKitchenTickets, usePref } from "../../lib/print";
 import { PosHeader } from "./PosHeader";
 import { needsOptions, ProductOptionsModal, type ItemSelection } from "./ProductOptionsModal";
 import { PayModal } from "./PayModal";
 import { MemberModal } from "./MemberModal";
 import { t } from "../../lib/i18n";
 
-type Dialog = null | "pay" | "discount" | "void" | "move" | "receipt" | "member" | { voidItem: OrderItem };
+type Dialog = null | "pay" | "discount" | "void" | "move" | "receipt" | "member" | "coupon" | "split" | "merge" | "taxInvoice" | { voidItem: OrderItem };
 
 export function OrderPage() {
   const { id } = useParams();
@@ -50,7 +51,29 @@ export function OrderPage() {
     mutationFn: ({ itemId, qty }: { itemId: string; qty: number }) => api.patch(`/orders/${id}/items/${itemId}`, { qty }),
     onSuccess: refresh,
   });
-  const send = useMutation({ mutationFn: () => api.post(`/orders/${id}/send`), onSuccess: refresh });
+  const [printKitchen] = usePref("printKitchen");
+  const [autoPrintReceipt] = usePref("autoPrintReceipt");
+  const send = useMutation({
+    mutationFn: async () => {
+      // the items being sent, captured before the server marks them as sent
+      const fresh = order?.items.filter((i) => i.kitchenStatus === "new") ?? [];
+      await api.post(`/orders/${id}/send`);
+      return fresh;
+    },
+    onSuccess: (fresh) => {
+      refresh();
+      if (printKitchen && order && fresh.length) printKitchenTickets(order.orderNo, whereLabel(order), fresh);
+    },
+  });
+
+  // print the receipt as soon as the payment is done, if this device is set to
+  const printed = useRef(false);
+  useEffect(() => {
+    if (dialog === "receipt" && order?.status === "paid" && autoPrintReceipt && !printed.current) {
+      printed.current = true;
+      setTimeout(() => window.print(), 300);
+    }
+  }, [dialog, order?.status, autoPrintReceipt]);
 
   const products = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -133,6 +156,12 @@ export function OrderPage() {
 
       <div className="space-y-1 border-t border-line p-3 text-sm">
         <Row l={t("รวม")} r={baht(order.subtotal)} />
+        {order.promotions?.map((p) => (
+          <div key={p.id} className="flex justify-between text-ok">
+            <span>🎁 {p.name}</span>
+            <span className="tabular-nums">-{baht(p.amount)}</span>
+          </div>
+        ))}
         {order.discount > 0 && <Row l={t("ส่วนลด")} r={`-${baht(order.discount)}`} />}
         {!!order.loyaltyDiscount && <Row l={t("ใช้แต้ม {0} แต้ม", order.pointsRedeemed)} r={`-${baht(order.loyaltyDiscount)}`} />}
         {order.serviceCharge > 0 && <Row l="Service charge" r={baht(order.serviceCharge)} />}
@@ -155,6 +184,9 @@ export function OrderPage() {
             <Button variant="ghost" size="sm" onClick={() => setDialog("member")}>
               {t("สมาชิก")}
             </Button>
+            <Button variant="ghost" size="sm" onClick={() => setDialog("coupon")}>
+              {order.couponCode ? t("คูปอง {0}", order.couponCode) : t("คูปอง")}
+            </Button>
             {can("order.discount") && (
               <Button variant="ghost" size="sm" onClick={() => setDialog("discount")}>
                 {t("ส่วนลด")}
@@ -165,6 +197,14 @@ export function OrderPage() {
                 {t("ย้ายโต๊ะ")}
               </Button>
             )}
+            {activeItems.reduce((s, i) => s + i.qty, 0) > 1 && (
+              <Button variant="ghost" size="sm" onClick={() => setDialog("split")}>
+                {t("แยกบิล")}
+              </Button>
+            )}
+            <Button variant="ghost" size="sm" onClick={() => setDialog("merge")}>
+              {t("รวมบิล")}
+            </Button>
             <Button variant="ghost" size="sm" className="text-danger" onClick={() => setDialog("void")}>
               {t("ยกเลิกบิล")}
             </Button>
@@ -179,6 +219,11 @@ export function OrderPage() {
             </Button>
           )}
           <Button onClick={() => navigate("/pos")}>{t("กลับหน้าโต๊ะ")}</Button>
+          {order.status === "paid" && settings.vatMode !== "none" && (
+            <Button variant="ghost" className="col-span-2" onClick={() => setDialog("taxInvoice")}>
+              {order.taxInvoice ? t("ใบกำกับภาษีเต็มรูป {0}", order.taxInvoice.invoiceNo) : t("ขอใบกำกับภาษีเต็มรูป")}
+            </Button>
+          )}
         </div>
       )}
     </div>
@@ -274,9 +319,28 @@ export function OrderPage() {
               {t("พิมพ์")}
             </Button>
             <Button onClick={() => navigate("/pos")}>{t("เสร็จสิ้น")}</Button>
+            {settings.vatMode !== "none" && (
+              <Button variant="ghost" className="col-span-2" onClick={() => setDialog("taxInvoice")}>
+                {t("ขอใบกำกับภาษีเต็มรูป")}
+              </Button>
+            )}
           </div>
         </Modal>
       )}
+      {dialog === "taxInvoice" && order.status === "paid" && <TaxInvoiceModal order={order} settings={settings} onClose={() => setDialog(null)} onDone={refresh} />}
+      {dialog === "coupon" && <CouponModal order={order} onClose={() => setDialog(null)} onDone={refresh} />}
+      {dialog === "split" && (
+        <SplitModal
+          order={order}
+          onClose={() => setDialog(null)}
+          onDone={(newId) => {
+            refresh();
+            setDialog(null);
+            navigate(`/pos/order/${newId}`);
+          }}
+        />
+      )}
+      {dialog === "merge" && <MergeModal order={order} onClose={() => setDialog(null)} onDone={refresh} />}
       {dialog === "discount" && <DiscountModal order={order} onClose={() => setDialog(null)} onDone={refresh} />}
       {dialog === "member" && <MemberModal order={order} settings={settings} onClose={() => setDialog(null)} onDone={refresh} />}
       {dialog === "move" && <MoveTableModal order={order} onClose={() => setDialog(null)} onDone={refresh} />}
@@ -392,6 +456,229 @@ function MoveTableModal({ order, onClose, onDone }: { order: Order; onClose: () 
       </div>
       {free.length === 0 && <p className="text-muted">{t("ไม่มีโต๊ะว่าง")}</p>}
       <ErrorText error={m.error} />
+    </Modal>
+  );
+}
+
+/** Where the order goes, as printed on a kitchen ticket. */
+function whereLabel(order: Order) {
+  if (order.tableName) return t("โต๊ะ {0}", order.tableName);
+  return [order.channel?.name ?? CHANNEL_LABEL[order.channelType], order.customerName, order.externalRef].filter(Boolean).join(" · ");
+}
+
+function CouponModal({ order, onClose, onDone }: { order: Order; onClose: () => void; onDone: () => void }) {
+  const [code, setCode] = useState(order.couponCode ?? "");
+  const m = useMutation({
+    mutationFn: (value: string | null) => api.post(`/orders/${order.id}/coupon`, { code: value }),
+    onSuccess: () => {
+      onDone();
+      onClose();
+    },
+  });
+  return (
+    <Modal open onClose={onClose} title={t("ใช้คูปอง")}>
+      <form
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          m.mutate(code.trim() || null);
+        }}
+      >
+        <Field label={t("โค้ดคูปอง")}>
+          <Input autoFocus value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={30} placeholder="WELCOME10" className="uppercase" />
+        </Field>
+        <ErrorText error={m.error} />
+        <div className="grid grid-cols-2 gap-2">
+          {order.couponCode ? (
+            <Button type="button" variant="ghost" className="text-danger" loading={m.isPending} onClick={() => m.mutate(null)}>
+              {t("เอาคูปองออก")}
+            </Button>
+          ) : (
+            <span />
+          )}
+          <Button type="submit" loading={m.isPending} disabled={!code.trim()}>
+            {t("ใช้คูปอง")}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/** Moves chosen items (or part of a line) to a new bill, e.g. friends paying separately. */
+function SplitModal({ order, onClose, onDone }: { order: Order; onClose: () => void; onDone: (newId: string) => void }) {
+  const items = order.items.filter((i) => i.kitchenStatus !== "void");
+  const [pick, setPick] = useState<Record<string, number>>({});
+  const moved = items.reduce((s, i) => s + (pick[i.id] ?? 0) * i.unitPrice, 0);
+  const m = useMutation({
+    mutationFn: () =>
+      api.post<{ id: string }>(`/orders/${order.id}/split`, {
+        items: Object.entries(pick)
+          .filter(([, qty]) => qty > 0)
+          .map(([itemId, qty]) => ({ itemId, qty })),
+      }),
+    onSuccess: (r) => onDone(r.id),
+  });
+  const setQty = (id: string, qty: number, max: number) => setPick((p) => ({ ...p, [id]: Math.max(0, Math.min(max, qty)) }));
+  return (
+    <Modal open onClose={onClose} title={t("แยกบิล — เลือกรายการที่จะย้ายไปบิลใหม่")}>
+      <ul className="max-h-[50vh] divide-y divide-line overflow-auto">
+        {items.map((i) => (
+          <li key={i.id} className="flex items-center justify-between gap-3 py-2">
+            <div className="min-w-0">
+              <div className="font-medium">
+                {i.name}
+                {i.variantName && <span className="text-muted"> ({i.variantName})</span>}
+              </div>
+              <div className="text-sm text-muted">
+                {baht(i.unitPrice)} × {i.qty}
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
+              <QtyBtn label={t("ลด")} onClick={() => setQty(i.id, (pick[i.id] ?? 0) - 1, i.qty)}>
+                −
+              </QtyBtn>
+              <span className="w-10 text-center tabular-nums">
+                {pick[i.id] ?? 0}/{i.qty}
+              </span>
+              <QtyBtn label={t("เพิ่ม")} onClick={() => setQty(i.id, (pick[i.id] ?? 0) + 1, i.qty)}>
+                +
+              </QtyBtn>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-3 text-sm text-muted">{t("ย้ายไปบิลใหม่ประมาณ {0} (ก่อนส่วนลด/ภาษี)", baht(moved))}</p>
+      <ErrorText error={m.error} />
+      <Button className="mt-3 w-full" size="lg" loading={m.isPending} disabled={!moved} onClick={() => m.mutate()}>
+        {t("สร้างบิลใหม่")}
+      </Button>
+    </Modal>
+  );
+}
+
+/** Pulls another open bill (e.g. the table that was joined) into this one. */
+function MergeModal({ order, onClose, onDone }: { order: Order; onClose: () => void; onDone: () => void }) {
+  const { data: open } = useTodayOrders("open");
+  const { data: floor } = useFloor();
+  const others = (open ?? []).filter((o) => o.id !== order.id && o.status === "open");
+  const m = useMutation({
+    mutationFn: (fromId: string) => api.post(`/orders/${order.id}/merge`, { orderId: fromId }),
+    onSuccess: () => {
+      onDone();
+      onClose();
+    },
+  });
+  const tableName = (id: string | null) => floor?.tables.find((x) => x.id === id)?.name;
+  return (
+    <Modal open onClose={onClose} title={t("รวมบิลอื่นเข้ามาในบิลนี้")}>
+      <ul className="space-y-2">
+        {others.map((o) => (
+          <li key={o.id}>
+            <button
+              disabled={m.isPending}
+              onClick={() => confirm(t("ย้ายทุกรายการของบิล #{0} มารวมที่บิลนี้?", o.orderNo)) && m.mutate(o.id)}
+              className="flex w-full items-center justify-between rounded-lg border border-line p-3 text-left hover:border-brand"
+            >
+              <span>
+                <span className="font-semibold">#{o.orderNo}</span> {tableName(o.tableId) ? t("โต๊ะ {0}", tableName(o.tableId)) : CHANNEL_LABEL[o.channelType]}
+                {o.customerName && ` · ${o.customerName}`}
+              </span>
+              <span className="tabular-nums">{baht(o.total)}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {others.length === 0 && <p className="text-muted">{t("ไม่มีบิลอื่นที่เปิดอยู่")}</p>}
+      <ErrorText error={m.error} />
+    </Modal>
+  );
+}
+
+/** Collects the buyer's details, then shows the full tax invoice ready to print. */
+function TaxInvoiceModal({ order, settings, onClose, onDone }: { order: Order; settings: Settings; onClose: () => void; onDone: () => void }) {
+  const inv = order.taxInvoice;
+  const [editing, setEditing] = useState(!inv);
+  const [f, setF] = useState({
+    buyerName: inv?.buyerName ?? "",
+    buyerTaxId: inv?.buyerTaxId ?? "",
+    headOffice: !inv || inv.buyerBranch === "00000",
+    buyerBranch: inv && inv.buyerBranch !== "00000" ? inv.buyerBranch : "",
+    buyerAddress: inv?.buyerAddress ?? "",
+  });
+  const m = useMutation({
+    mutationFn: () =>
+      api.post(`/orders/${order.id}/tax-invoice`, {
+        buyerName: f.buyerName,
+        buyerTaxId: f.buyerTaxId,
+        buyerBranch: f.headOffice ? "00000" : f.buyerBranch.padStart(5, "0"),
+        buyerAddress: f.buyerAddress,
+      }),
+    onSuccess: () => {
+      onDone();
+      setEditing(false);
+    },
+  });
+  const taxIdOk = f.buyerTaxId.replace(/\D/g, "").length === 13;
+
+  if (!editing && inv) {
+    return (
+      <Modal open onClose={onClose} title={t("ใบกำกับภาษีเต็มรูป {0}", inv.invoiceNo)}>
+        <div className="max-h-[55vh] overflow-auto rounded-lg border border-line">
+          <TaxInvoiceDoc order={order} settings={settings} />
+        </div>
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          <Button variant="secondary" onClick={() => setEditing(true)}>
+            {t("แก้ข้อมูลผู้ซื้อ")}
+          </Button>
+          <Button onClick={() => window.print()}>{t("พิมพ์")}</Button>
+        </div>
+      </Modal>
+    );
+  }
+  return (
+    <Modal open onClose={onClose} title={t("ใบกำกับภาษีเต็มรูป — ข้อมูลผู้ซื้อ")}>
+      <form
+        className="space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          m.mutate();
+        }}
+      >
+        <Field label={t("ชื่อบริษัท / ชื่อผู้ซื้อ")}>
+          <Input required autoFocus value={f.buyerName} onChange={(e) => setF({ ...f, buyerName: e.target.value })} maxLength={200} />
+        </Field>
+        <Field label={t("เลขประจำตัวผู้เสียภาษี (13 หลัก)")} hint={f.buyerTaxId && !taxIdOk ? <span className="text-danger">{t("ต้องมี 13 หลัก")}</span> : undefined}>
+          <Input required inputMode="numeric" value={f.buyerTaxId} onChange={(e) => setF({ ...f, buyerTaxId: e.target.value })} maxLength={17} />
+        </Field>
+        <div className="flex flex-wrap items-center gap-4">
+          <label className="flex items-center gap-2">
+            <input type="radio" className="accent-brand" checked={f.headOffice} onChange={() => setF({ ...f, headOffice: true })} />
+            {t("สำนักงานใหญ่")}
+          </label>
+          <label className="flex items-center gap-2">
+            <input type="radio" className="accent-brand" checked={!f.headOffice} onChange={() => setF({ ...f, headOffice: false })} />
+            {t("สาขาที่")}
+          </label>
+          {!f.headOffice && (
+            <Input className="w-28" inputMode="numeric" required placeholder="00001" value={f.buyerBranch} onChange={(e) => setF({ ...f, buyerBranch: e.target.value.replace(/\D/g, "").slice(0, 5) })} />
+          )}
+        </div>
+        <Field label={t("ที่อยู่")}>
+          <textarea
+            required
+            rows={3}
+            maxLength={500}
+            value={f.buyerAddress}
+            onChange={(e) => setF({ ...f, buyerAddress: e.target.value })}
+            className="w-full rounded-lg border border-line bg-surface px-3 py-2"
+          />
+        </Field>
+        <ErrorText error={m.error} />
+        <Button type="submit" className="w-full" loading={m.isPending} disabled={!taxIdOk}>
+          {inv ? t("บันทึก") : t("ออกใบกำกับภาษี")}
+        </Button>
+      </form>
     </Modal>
   );
 }

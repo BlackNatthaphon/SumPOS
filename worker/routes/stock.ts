@@ -1,7 +1,8 @@
 import { Hono } from "hono";
 import { and, asc, count, desc, eq, inArray, sql, sum } from "drizzle-orm";
 import * as schema from "../../db/schema";
-import { adjustmentSchema, countSchema, ingredientSchema, receiptSchema, recipeSchema, supplierSchema, transferSchema } from "../../shared/schemas";
+import type { BatchItem } from "drizzle-orm/batch";
+import { adjustmentSchema, countSchema, ingredientImportSchema, ingredientSchema, receiptSchema, recipeSchema, supplierSchema, transferSchema } from "../../shared/schemas";
 import { roundQty, weightedAvgCost } from "../../shared/stock";
 import type { AppEnv, DB } from "../env";
 import { requirePerm, requireTenant, requireUser } from "../middleware";
@@ -47,6 +48,32 @@ export const stockRoutes = new Hono<AppEnv>()
     const id = newId();
     await c.var.db.insert(schema.ingredients).values({ id, tenantId: c.var.tenant!.id, ...input, createdAt: Date.now() });
     return c.json({ id }, 201);
+  })
+  /** Bulk import from a spreadsheet: matched by name, existing ones are updated. */
+  .post("/ingredients/import", async (c) => {
+    const { rows } = await body(c, ingredientImportSchema);
+    const tenantId = c.var.tenant!.id;
+    const db = c.var.db;
+    const existing = await db.select({ id: schema.ingredients.id, name: schema.ingredients.name }).from(schema.ingredients).where(eq(schema.ingredients.tenantId, tenantId));
+    const byName = new Map(existing.map((x) => [x.name.trim().toLowerCase(), x.id]));
+    const now = Date.now();
+    let created = 0;
+    let updated = 0;
+    const statements: BatchItem<"sqlite">[] = rows.map((r) => {
+      const k = r.name.trim().toLowerCase();
+      const id = byName.get(k);
+      if (id) {
+        updated++;
+        return db.update(schema.ingredients).set(r).where(eq(schema.ingredients.id, id));
+      }
+      created++;
+      const newRowId = newId();
+      byName.set(k, newRowId);
+      return db.insert(schema.ingredients).values({ id: newRowId, tenantId, ...r, createdAt: now });
+    });
+    for (let i = 0; i < statements.length; i += 90) await runBatch(db, statements.slice(i, i + 90));
+    await auditLog(db, c.var.user, "stock.ingredients.import", undefined, { created, updated });
+    return c.json({ created, updated });
   })
   .put("/ingredients/:id", async (c) => {
     const input = await body(c, ingredientSchema);

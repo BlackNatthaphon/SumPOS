@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ImportModal, parseNumber } from "../../components/ImportModal";
 import { api } from "../../lib/api";
 import { baht, fmtDateTime } from "../../lib/format";
 import type { GoodsReceipt, Ingredient, MovementType, StockMovement, Supplier } from "../../lib/types";
@@ -10,7 +11,7 @@ import { fmtCost, fmtQty, isLow, MOVEMENT_LABEL, useIngredients, useSuppliers } 
 import { t } from "../../lib/i18n";
 
 type Tab = "ingredients" | "receipts" | "movements" | "suppliers";
-type Dialog = null | "receive" | "adjust" | "count" | "transfer" | { ingredient: Ingredient | null } | { supplier: Supplier | null };
+type Dialog = null | "receive" | "adjust" | "count" | "transfer" | "import" | { ingredient: Ingredient | null } | { supplier: Supplier | null };
 
 export function StockPage() {
   const { data: ingredients } = useIngredients();
@@ -20,6 +21,7 @@ export function StockPage() {
   const [dialog, setDialog] = useState<Dialog>(null);
   const list = ingredients ?? [];
   const close = () => setDialog(null);
+  const qc = useQueryClient();
 
   return (
     <>
@@ -38,12 +40,38 @@ export function StockPage() {
             <Button variant="secondary" onClick={() => setDialog("adjust")} disabled={!list.length}>
               {t("ปรับ / ของเสีย")}
             </Button>
+            <Button variant="secondary" onClick={() => setDialog("import")}>
+              {t("นำเข้าจาก Excel")}
+            </Button>
             <Button onClick={() => setDialog("receive")} disabled={!list.length}>
               {t("รับของ")}
             </Button>
           </>
         }
       />
+      {dialog === "import" && (
+        <ImportModal
+          title={t("นำเข้าวัตถุดิบจาก Excel / CSV")}
+          templateName="ingredients-template.csv"
+          endpoint="/stock/ingredients/import"
+          columns={[
+            { key: "name", label: t("ชื่อวัตถุดิบ"), required: true, example: t("เนื้อหมูสับ") },
+            { key: "unit", label: t("หน่วยที่ใช้ในสูตร"), required: true, example: "g" },
+            { key: "purchaseUnit", label: t("หน่วยที่ซื้อ"), example: "kg" },
+            { key: "purchaseFactor", label: t("1 หน่วยซื้อ = กี่หน่วยใช้"), example: "1000" },
+            { key: "minLevel", label: t("แจ้งเตือนเมื่อเหลือต่ำกว่า"), example: "500" },
+          ]}
+          toRow={(r) => {
+            const factor = r.purchaseFactor ? parseNumber(r.purchaseFactor) : 1;
+            const min = r.minLevel ? parseNumber(r.minLevel) : 0;
+            if (factor === null || factor <= 0) return t("จำนวนต่อหน่วยซื้อไม่ถูกต้อง");
+            if (min === null || min < 0) return t("จุดแจ้งเตือนไม่ถูกต้อง");
+            return { name: r.name, unit: r.unit, purchaseUnit: r.purchaseUnit || null, purchaseFactor: factor, minLevel: min };
+          }}
+          onClose={close}
+          onDone={() => qc.invalidateQueries({ queryKey: ["stock"] })}
+        />
+      )}
       <div className="mb-4 flex gap-2 overflow-x-auto">
         {(
           [

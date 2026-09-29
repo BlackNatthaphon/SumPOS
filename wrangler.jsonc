@@ -24,5 +24,8 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["KitchenHub"] }],
   // ร้านแต่ละร้านอยู่ที่ https://pos.blacktech.digital/s/{slug}
   "routes": [{ "pattern": "pos.blacktech.digital", "custom_domain": true }],
+  "vars": { "APP_ORIGIN": "https://pos.blacktech.digital" },
+  // 06:00 เวลาไทย: สำรองฐานข้อมูลไป R2 + สรุปยอดเมื่อวานทาง LINE · 09:00: เตือนแพ็กเกจใกล้หมด
+  "triggers": { "crons": ["0 23 * * *", "0 2 * * *"] },
   "observability": { "enabled": true }
 }

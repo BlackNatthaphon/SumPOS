@@ -8,6 +8,8 @@ import { kitchenStub, type KitchenEvent } from "../kitchen-hub";
 import { getSettings } from "../routes/settings";
 import { notifyShop } from "../lib/line";
 import { roundQty } from "../../shared/stock";
+import { applyPromotions } from "../../shared/promotions";
+import { loadPromotions } from "./promotions";
 
 export type Order = typeof schema.orders.$inferSelect;
 
@@ -21,7 +23,7 @@ export async function loadOrder(db: DB, tenantId: string, orderId: string) {
 
 export async function loadOrderDetail(db: DB, tenantId: string, orderId: string) {
   const order = await loadOrder(db, tenantId, orderId);
-  const [items, payments, table, channel, customer] = await db.batch([
+  const [items, payments, table, channel, customer, branch, taxInvoice] = await db.batch([
     db.select().from(schema.orderItems).where(eq(schema.orderItems.orderId, orderId)).orderBy(schema.orderItems.updatedAt),
     db.select().from(schema.payments).where(eq(schema.payments.orderId, orderId)),
     db.select({ name: schema.diningTables.name }).from(schema.diningTables).where(eq(schema.diningTables.id, order.tableId ?? "")),
@@ -30,8 +32,22 @@ export async function loadOrderDetail(db: DB, tenantId: string, orderId: string)
       .select({ id: schema.customers.id, name: schema.customers.name, phone: schema.customers.phone, points: schema.customers.points })
       .from(schema.customers)
       .where(eq(schema.customers.id, order.customerId ?? "")),
+    db
+      .select({ name: schema.branches.name, address: schema.branches.address, phone: schema.branches.phone, taxBranchCode: schema.branches.taxBranchCode })
+      .from(schema.branches)
+      .where(eq(schema.branches.id, order.branchId)),
+    db.select().from(schema.taxInvoices).where(eq(schema.taxInvoices.orderId, orderId)),
   ]);
-  return { ...order, tableName: table[0]?.name ?? null, channel: channel[0] ?? null, customer: customer[0] ?? null, items, payments };
+  return {
+    ...order,
+    tableName: table[0]?.name ?? null,
+    channel: channel[0] ?? null,
+    customer: customer[0] ?? null,
+    branch: branch[0] ?? null,
+    taxInvoice: taxInvoice[0] ?? null,
+    items,
+    payments,
+  };
 }
 
 export function assertOpen(order: Order) {
@@ -40,32 +56,42 @@ export function assertOpen(order: Order) {
 
 /** Recomputes and stores the order totals from its non-void items. */
 export async function recalcOrder(db: DB, order: Order) {
-  const [settings, channel, items] = await Promise.all([
+  const [settings, channel, items, promos] = await Promise.all([
     getSettings(db, order.tenantId),
     db.query.channels.findFirst({ where: eq(schema.channels.id, order.channelId) }),
     db
-      .select({ lineTotal: schema.orderItems.lineTotal })
+      .select({
+        lineTotal: schema.orderItems.lineTotal,
+        productId: schema.orderItems.productId,
+        unitPrice: schema.orderItems.unitPrice,
+        qty: schema.orderItems.qty,
+        categoryId: schema.products.categoryId,
+      })
       .from(schema.orderItems)
+      .leftJoin(schema.products, eq(schema.products.id, schema.orderItems.productId))
       .where(and(eq(schema.orderItems.orderId, order.id), ne(schema.orderItems.kitchenStatus, "void"))),
+    loadPromotions(db, order.tenantId),
   ]);
   const subtotal = items.reduce((s, i) => s + i.lineTotal, 0);
-  // staff discount first, then points; if items were removed after redeeming, give back
-  // the points that no longer fit so the customer is never charged points for nothing
-  const discount = Math.min(order.discount, subtotal);
+  // promotions first, then the staff discount, then points; if items were removed after
+  // redeeming, give back the points that no longer fit so nobody pays points for nothing
+  const promo = applyPromotions(promos, items, { now: Date.now(), couponCode: order.couponCode });
+  const discount = Math.min(order.discount, subtotal - promo.total);
   let pointsRedeemed = order.pointsRedeemed;
   const pointValue = settings.loyaltyPointValue;
-  if (pointsRedeemed * pointValue > subtotal - discount) pointsRedeemed = Math.floor((subtotal - discount) / pointValue);
+  const left = subtotal - promo.total - discount;
+  if (pointsRedeemed * pointValue > left) pointsRedeemed = Math.floor(left / pointValue);
   const loyaltyDiscount = pointsRedeemed * pointValue;
   const totals = computeTotals({
     lineTotals: items.map((i) => i.lineTotal),
-    discount: discount + loyaltyDiscount,
+    discount: promo.total + discount + loyaltyDiscount,
     channelType: order.channelType,
     vatMode: settings.vatMode,
     vatRate: settings.vatRate,
     serviceChargeRate: settings.serviceChargeRate,
     gpRate: channel?.gpRate ?? 0,
   });
-  const stored = { ...totals, discount, loyaltyDiscount, pointsRedeemed };
+  const stored = { ...totals, discount, promoDiscount: promo.total, promotions: promo.applied, loyaltyDiscount, pointsRedeemed };
   await db.update(schema.orders).set(stored).where(eq(schema.orders.id, order.id));
   return stored;
 }

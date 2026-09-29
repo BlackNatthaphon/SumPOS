@@ -1,21 +1,26 @@
 import { Hono } from "hono";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import * as schema from "../../db/schema";
-import { categorySchema, modifierGroupSchema, productSchema } from "../../shared/schemas";
+import type { BatchItem } from "drizzle-orm/batch";
+import { categorySchema, menuImportSchema, modifierGroupSchema, productSchema } from "../../shared/schemas";
 import type { AppEnv, DB } from "../env";
 import { requirePerm, requireTenant, requireUser } from "../middleware";
 import { body, fail, newId } from "../lib/http";
 import { fileUrl } from "./settings";
 import { assertPlanLimit } from "../lib/plans";
+import { runBatch } from "../lib/batch";
+import { auditLog } from "../lib/audit";
 
 export async function loadMenu(db: DB, tenantId: string) {
-  const [categories, products, variants, groups, mods, links] = await db.batch([
+  const [categories, products, variants, groups, mods, links, promotions] = await db.batch([
     db.select().from(schema.categories).where(eq(schema.categories.tenantId, tenantId)).orderBy(asc(schema.categories.sort)),
     db.select().from(schema.products).where(eq(schema.products.tenantId, tenantId)).orderBy(asc(schema.products.sort)),
     db.select().from(schema.productVariants).where(eq(schema.productVariants.tenantId, tenantId)).orderBy(asc(schema.productVariants.sort)),
     db.select().from(schema.modifierGroups).where(eq(schema.modifierGroups.tenantId, tenantId)).orderBy(asc(schema.modifierGroups.sort)),
     db.select().from(schema.modifiers).where(eq(schema.modifiers.tenantId, tenantId)).orderBy(asc(schema.modifiers.sort)),
     db.select().from(schema.productModifierGroups).where(eq(schema.productModifierGroups.tenantId, tenantId)),
+    // cached on the device so quick sale applies the same promotions offline
+    db.select().from(schema.promotions).where(and(eq(schema.promotions.tenantId, tenantId), eq(schema.promotions.active, true))),
   ]);
   return {
     categories,
@@ -26,6 +31,7 @@ export async function loadMenu(db: DB, tenantId: string) {
       modifierGroupIds: links.filter((l) => l.productId === p.id).map((l) => l.groupId),
     })),
     modifierGroups: groups.map((g) => ({ ...g, modifiers: mods.filter((m) => m.groupId === g.id) })),
+    promotions,
   };
 }
 
@@ -154,6 +160,59 @@ export const menuRoutes = new Hono<AppEnv>()
       c.var.db.delete(schema.products).where(eq(schema.products.id, id)),
     ]);
     return c.json({ ok: true });
+  })
+
+  /**
+   * Bulk import from a spreadsheet. Categories are matched by name (created when new);
+   * products by SKU, then by name — existing ones get the new price, others are added.
+   */
+  .post("/import", requirePerm("menu.manage"), async (c) => {
+    const { rows } = await body(c, menuImportSchema);
+    const tenantId = c.var.tenant!.id;
+    const db = c.var.db;
+    const menu = await loadMenu(db, tenantId);
+    const key = (s: string) => s.trim().toLowerCase();
+
+    const categories = new Map(menu.categories.map((x) => [key(x.name), x.id]));
+    const statements: BatchItem<"sqlite">[] = [];
+    let sort = menu.categories.length;
+    for (const r of rows) {
+      if (!r.category || categories.has(key(r.category))) continue;
+      const id = newId();
+      categories.set(key(r.category), id);
+      statements.push(db.insert(schema.categories).values({ id, tenantId, name: r.category.trim(), station: r.station ?? "kitchen", sort: sort++ }));
+    }
+
+    const bySku = new Map(menu.products.filter((p) => p.sku).map((p) => [key(p.sku!), { id: p.id }]));
+    const byName = new Map(menu.products.map((p) => [key(p.name), { id: p.id }]));
+    let created = 0;
+    let updated = 0;
+    const now = Date.now();
+    let productSort = menu.products.length;
+    for (const r of rows) {
+      const categoryId = r.category ? categories.get(key(r.category))! : null;
+      const existing = (r.sku && bySku.get(key(r.sku))) || byName.get(key(r.name));
+      if (existing) {
+        statements.push(
+          db
+            .update(schema.products)
+            .set({ name: r.name, price: r.price, ...(r.sku ? { sku: r.sku } : {}), ...(categoryId ? { categoryId } : {}) })
+            .where(eq(schema.products.id, existing.id)),
+        );
+        updated++;
+      } else {
+        const id = newId();
+        statements.push(db.insert(schema.products).values({ id, tenantId, categoryId, name: r.name, sku: r.sku, price: r.price, sort: productSort++, createdAt: now }));
+        // a name repeated later in the same file updates this new row instead of duplicating it
+        byName.set(key(r.name), { id });
+        if (r.sku) bySku.set(key(r.sku), { id });
+        created++;
+      }
+    }
+    if (created) await assertPlanLimit(db, c.var.tenant!, "products", created);
+    for (let i = 0; i < statements.length; i += 90) await runBatch(db, statements.slice(i, i + 90));
+    await auditLog(db, c.var.user, "menu.import", undefined, { created, updated });
+    return c.json({ created, updated });
   })
 
   // ── modifier groups

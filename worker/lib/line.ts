@@ -66,13 +66,24 @@ export function applyWebhookEvents(targets: string[], events: WebhookEvent[]) {
 export function notifyShop(c: Context<AppEnv>, event: LineEvent, text: string, args: unknown[] = []) {
   const tenant = c.var.tenant;
   if (!tenant) return;
-  const job = (async () => {
-    const s = await c.var.db.query.tenantSettings.findFirst({ where: eq(schema.tenantSettings.tenantId, tenant.id) });
-    if (!s?.lineToken || !s.lineTargets.length || !s.lineEvents.includes(event)) return;
-    const res = await pushLine(s.lineToken, s.lineTargets, `[${s.shopName}] ${translate(s.language, text, args)}`);
-    if (res.error) console.warn("LINE push failed", tenant.slug, res.error);
-  })().catch((e) => console.warn("LINE notify error", e));
-  c.executionCtx.waitUntil(job);
+  c.executionCtx.waitUntil(sendShopLine(c.var.db, tenant.id, event, text, args).catch((e) => console.warn("LINE notify error", e)));
+}
+
+/** Sends to a shop's LINE if it is connected and has `event` turned on. Returns whether it sent. */
+export async function sendShopLine(db: DB, tenantId: string, event: LineEvent, text: string, args: unknown[] = []) {
+  const s = await db.query.tenantSettings.findFirst({ where: eq(schema.tenantSettings.tenantId, tenantId) });
+  if (!s?.lineToken || !s.lineTargets.length || !s.lineEvents.includes(event)) return false;
+  const res = await pushLine(s.lineToken, s.lineTargets, `[${s.shopName}] ${translate(s.language, text, args)}`);
+  if (res.error) console.warn("LINE push failed", tenantId, res.error);
+  return res.sent > 0;
+}
+
+/** Platform-owner LINE message outside a request (cron). */
+export async function sendPlatformLine(db: DB, text: string, args: unknown[] = []) {
+  const line = await getPlatformLine(db);
+  if (!line.token || !line.targets.length) return;
+  const res = await pushLine(line.token, line.targets, `[POS Cloud] ${translate("th", text, args)}`);
+  if (res.error) console.warn("LINE platform push failed", res.error);
 }
 
 export type PlatformLine = { token: string | null; secret: string | null; targets: string[] };

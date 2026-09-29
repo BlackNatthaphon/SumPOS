@@ -1,7 +1,11 @@
 import { Hono } from "hono";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import * as schema from "../../db/schema";
 import { saleProblem, saleSchema } from "../../shared/sale";
+import { phoneSchema } from "../../shared/schemas";
+import { findOrCreateCustomer } from "./customers";
+import { settleLoyalty } from "../services/loyalty";
+import { countPromoUse } from "../services/promotions";
 import { bkkDateKey, DAY_MS } from "../../shared/time";
 import type { AppEnv } from "../env";
 import { requirePerm, requireTenant, requireUser } from "../middleware";
@@ -62,6 +66,9 @@ export const salesRoutes = new Hono<AppEnv>()
     const receiptNo = `R${month}-${String(seq).padStart(5, "0")}`;
     // live sales go to the kitchen; ones synced later were already made while offline
     const kitchenStatus: "sent" | "served" = sale.live ? "sent" : "served";
+    // member points are earned on sync (a bad phone number never blocks the sale)
+    const phone = sale.customerPhone ? phoneSchema.safeParse(sale.customerPhone) : null;
+    const customer = phone?.success ? await findOrCreateCustomer(db, tenantId, phone.data, null) : null;
 
     await db.batch([
       db.insert(schema.orders).values({
@@ -80,6 +87,10 @@ export const salesRoutes = new Hono<AppEnv>()
         note: sale.live ? null : "ขายระหว่างออฟไลน์",
         subtotal: sale.subtotal,
         discount: sale.discount,
+        promoDiscount: sale.promoDiscount,
+        promotions: sale.promotions,
+        couponCode: sale.couponCode,
+        customerId: customer?.id ?? null,
         serviceCharge: sale.serviceCharge,
         vat: sale.vat,
         total: sale.total,
@@ -122,9 +133,18 @@ export const salesRoutes = new Hono<AppEnv>()
       }),
     ]);
     alertLowStock(c, await deductOrderStock(db, { id: sale.id, tenantId, branchId }, user.id));
+    // promotions from the device's cached list: count only ones that still exist
+    const known = sale.promotions.length
+      ? await db.select({ id: schema.promotions.id }).from(schema.promotions).where(and(eq(schema.promotions.tenantId, tenantId), inArray(schema.promotions.id, sale.promotions.map((p) => p.id))))
+      : [];
+    const promoUse = countPromoUse(db, sale.promotions.filter((p) => known.some((k) => k.id === p.id)));
+    if (promoUse) await promoUse;
+    const pointsEarned = customer
+      ? await settleLoyalty(db, { id: sale.id, tenantId, customerId: customer.id, total: sale.total, pointsRedeemed: 0, pointsEarned: 0 }, sale.paidAt)
+      : 0;
     if (!sale.live) {
       await auditLog(db, user, "order.offline_sync", { type: "order", id: sale.id }, { total: sale.total, paidAt: sale.paidAt, delayMs: now - sale.paidAt });
     }
     notifyKitchen(c, branchId, { type: "orders", orderId: sale.id });
-    return c.json({ id: sale.id, receiptNo }, 201);
+    return c.json({ id: sale.id, receiptNo, pointsEarned }, 201);
   });

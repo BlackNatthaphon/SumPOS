@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { and, asc, desc, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
+import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import * as schema from "../../db/schema";
 import { expenseSchema, rangeSchema } from "../../shared/schemas";
 import { profitAndLoss } from "../../shared/reports";
@@ -22,6 +23,12 @@ function range(c: Context<AppEnv>) {
   return r;
 }
 
+/** ?branch=all → every branch (owner comparing branches); otherwise the session's branch. */
+function branchFilter(c: Context<AppEnv>, branchId: string) {
+  const all = c.req.query("branch") === "all";
+  return (col: SQLiteColumn) => (all ? undefined : eq(col, branchId));
+}
+
 /** SQL for the Bangkok calendar day / hour of an epoch-ms column. */
 const bkkDay = (col: unknown) => sql<string>`strftime('%Y-%m-%d', (${col} + ${BKK_OFFSET}) / 1000, 'unixepoch')`;
 const bkkHour = (col: unknown) => sql<string>`strftime('%H', (${col} + ${BKK_OFFSET}) / 1000, 'unixepoch')`;
@@ -32,12 +39,13 @@ export const reportRoutes = new Hono<AppEnv>()
 
   .get("/summary", async (c) => {
     const { tenantId, branchId } = ctx(c);
+    const inBranch = branchFilter(c, branchId);
     const { start, end } = range(c);
     const db = c.var.db;
     const o = schema.orders;
-    const paidInRange = and(eq(o.tenantId, tenantId), eq(o.branchId, branchId), eq(o.status, "paid"), gte(o.paidAt, start), lt(o.paidAt, end));
+    const paidInRange = and(eq(o.tenantId, tenantId), inBranch(o.branchId), eq(o.status, "paid"), gte(o.paidAt, start), lt(o.paidAt, end));
     const sm = schema.stockMovements;
-    const movesInRange = and(eq(sm.tenantId, tenantId), eq(sm.branchId, branchId), gte(sm.createdAt, start), lt(sm.createdAt, end));
+    const movesInRange = and(eq(sm.tenantId, tenantId), inBranch(sm.branchId), gte(sm.createdAt, start), lt(sm.createdAt, end));
     const costOut = sql<number>`coalesce(sum(-${sm.qty} * ${sm.unitCost}), 0)`;
 
     const [totals, voids, byMethod, byChannel, daily, dailyCogs, hourly, byProduct, byCategory, byStaff, cogs, shrinkage, expenseRows, purchases] = await db.batch([
@@ -47,6 +55,8 @@ export const reportRoutes = new Hono<AppEnv>()
           sales: sql<number>`coalesce(sum(${o.total}), 0)`,
           subtotal: sql<number>`coalesce(sum(${o.subtotal}), 0)`,
           discount: sql<number>`coalesce(sum(${o.discount}), 0)`,
+          promoDiscount: sql<number>`coalesce(sum(${o.promoDiscount}), 0)`,
+          loyaltyDiscount: sql<number>`coalesce(sum(${o.loyaltyDiscount}), 0)`,
           serviceCharge: sql<number>`coalesce(sum(${o.serviceCharge}), 0)`,
           vat: sql<number>`coalesce(sum(${o.vat}), 0)`,
           gp: sql<number>`coalesce(sum(${o.gpAmount}), 0)`,
@@ -56,7 +66,7 @@ export const reportRoutes = new Hono<AppEnv>()
       db
         .select({ count: sql<number>`count(*)`, amount: sql<number>`coalesce(sum(${o.total}), 0)` })
         .from(o)
-        .where(and(eq(o.tenantId, tenantId), eq(o.branchId, branchId), eq(o.status, "void"), gte(o.createdAt, start), lt(o.createdAt, end))),
+        .where(and(eq(o.tenantId, tenantId), inBranch(o.branchId), eq(o.status, "void"), gte(o.createdAt, start), lt(o.createdAt, end))),
       db
         .select({ method: schema.payments.method, count: sql<number>`count(*)`, amount: sql<number>`sum(${schema.payments.amount})` })
         .from(schema.payments)
@@ -118,14 +128,22 @@ export const reportRoutes = new Hono<AppEnv>()
       db
         .select({ category: schema.expenses.category, amount: sql<number>`sum(${schema.expenses.amount})`, count: sql<number>`count(*)` })
         .from(schema.expenses)
-        .where(and(eq(schema.expenses.tenantId, tenantId), eq(schema.expenses.branchId, branchId), gte(schema.expenses.date, start), lt(schema.expenses.date, end)))
+        .where(and(eq(schema.expenses.tenantId, tenantId), inBranch(schema.expenses.branchId), gte(schema.expenses.date, start), lt(schema.expenses.date, end)))
         .groupBy(schema.expenses.category)
         .orderBy(desc(sql`sum(${schema.expenses.amount})`)),
       db
         .select({ amount: sql<number>`coalesce(sum(${schema.goodsReceipts.total}), 0)`, count: sql<number>`count(*)` })
         .from(schema.goodsReceipts)
-        .where(and(eq(schema.goodsReceipts.tenantId, tenantId), eq(schema.goodsReceipts.branchId, branchId), gte(schema.goodsReceipts.createdAt, start), lt(schema.goodsReceipts.createdAt, end))),
+        .where(and(eq(schema.goodsReceipts.tenantId, tenantId), inBranch(schema.goodsReceipts.branchId), gte(schema.goodsReceipts.createdAt, start), lt(schema.goodsReceipts.createdAt, end))),
     ]);
+
+    const byBranch = await db
+      .select({ name: schema.branches.name, count: sql<number>`count(*)`, amount: sql<number>`sum(${o.total})` })
+      .from(o)
+      .leftJoin(schema.branches, eq(schema.branches.id, o.branchId))
+      .where(paidInRange)
+      .groupBy(o.branchId)
+      .orderBy(desc(sql`sum(${o.total})`));
 
     const t = totals[0];
     const expensesTotal = expenseRows.reduce((s, e) => s + num(e.amount), 0);
@@ -144,12 +162,15 @@ export const reportRoutes = new Hono<AppEnv>()
         orders: num(t.orders),
         subtotal: num(t.subtotal),
         discount: num(t.discount),
+        promoDiscount: num(t.promoDiscount),
+        loyaltyDiscount: num(t.loyaltyDiscount),
         serviceCharge: num(t.serviceCharge),
         voidCount: num(voids[0].count),
         voidAmount: num(voids[0].amount),
       },
       pnl,
       byMethod: byMethod.map((m) => ({ method: m.method, count: num(m.count), amount: num(m.amount) })),
+      byBranch: byBranch.map((b) => ({ name: b.name ?? "-", count: num(b.count), amount: num(b.amount) })),
       byChannel: byChannel.map((ch) => ({ name: ch.name ?? ch.type, count: num(ch.count), amount: num(ch.amount), gp: num(ch.gp) })),
       daily: daily.map((d) => ({
         day: d.day,
@@ -172,6 +193,7 @@ export const reportRoutes = new Hono<AppEnv>()
   /** Bill-level rows for export. */
   .get("/orders", async (c) => {
     const { tenantId, branchId } = ctx(c);
+    const inBranch = branchFilter(c, branchId);
     const { start, end } = range(c);
     const o = schema.orders;
     const rows = await c.var.db
@@ -185,6 +207,8 @@ export const reportRoutes = new Hono<AppEnv>()
         table: schema.diningTables.name,
         subtotal: o.subtotal,
         discount: o.discount,
+        promoDiscount: o.promoDiscount,
+        branch: schema.branches.name,
         serviceCharge: o.serviceCharge,
         vat: o.vat,
         total: o.total,
@@ -195,7 +219,8 @@ export const reportRoutes = new Hono<AppEnv>()
       .from(o)
       .leftJoin(schema.channels, eq(schema.channels.id, o.channelId))
       .leftJoin(schema.diningTables, eq(schema.diningTables.id, o.tableId))
-      .where(and(eq(o.tenantId, tenantId), eq(o.branchId, branchId), inArray(o.status, ["paid", "void"]), gte(o.createdAt, start), lt(o.createdAt, end)))
+      .leftJoin(schema.branches, eq(schema.branches.id, o.branchId))
+      .where(and(eq(o.tenantId, tenantId), inBranch(o.branchId), inArray(o.status, ["paid", "void"]), gte(o.createdAt, start), lt(o.createdAt, end)))
       .orderBy(asc(o.createdAt))
       .limit(20000);
     return c.json({ orders: rows });
@@ -205,12 +230,13 @@ export const expenseRoutes = new Hono<AppEnv>()
   .use(requireTenant, requireUser, requirePerm("reports.view"))
   .get("/", async (c) => {
     const { tenantId, branchId } = ctx(c);
+    const inBranch = branchFilter(c, branchId);
     const { start, end } = range(c);
     const rows = await c.var.db
       .select({ expense: schema.expenses, userName: schema.users.name })
       .from(schema.expenses)
       .leftJoin(schema.users, eq(schema.users.id, schema.expenses.createdBy))
-      .where(and(eq(schema.expenses.tenantId, tenantId), eq(schema.expenses.branchId, branchId), gte(schema.expenses.date, start), lt(schema.expenses.date, end)))
+      .where(and(eq(schema.expenses.tenantId, tenantId), inBranch(schema.expenses.branchId), gte(schema.expenses.date, start), lt(schema.expenses.date, end)))
       .orderBy(desc(schema.expenses.date), desc(schema.expenses.createdAt));
     return c.json({ expenses: rows.map((r) => ({ ...r.expense, userName: r.userName })) });
   })

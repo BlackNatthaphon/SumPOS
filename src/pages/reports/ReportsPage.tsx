@@ -10,10 +10,12 @@ import { Button, Card, cx, Empty, PageHeader } from "../../components/ui";
 import { ColumnChart } from "../../components/ColumnChart";
 import { DateRange, PRESETS, type Range } from "../../components/DateRange";
 import { t, LOCALE } from "../../lib/i18n";
+import { useBranches } from "../../components/BranchSwitch";
 
 interface Summary {
-  totals: { orders: number; subtotal: number; discount: number; serviceCharge: number; voidCount: number; voidAmount: number };
+  totals: { orders: number; subtotal: number; discount: number; promoDiscount: number; loyaltyDiscount: number; serviceCharge: number; voidCount: number; voidAmount: number };
   pnl: Pnl;
+  byBranch: { name: string; count: number; amount: number }[];
   byMethod: { method: keyof typeof PAY_LABEL; count: number; amount: number }[];
   byChannel: { name: string; count: number; amount: number; gp: number }[];
   daily: { day: string; count: number; amount: number; netSales: number; gp: number; cogs: number }[];
@@ -37,9 +39,12 @@ export function ReportsPage() {
   const [showTable, setShowTable] = useState(false);
   const [allProducts, setAllProducts] = useState(false);
   const { data: tenant } = useTenant();
-  const qs = new URLSearchParams({ from: range.from, to: range.to });
+  const { data: branchData } = useBranches();
+  const multiBranch = (branchData?.branches.length ?? 0) > 1;
+  const [allBranches, setAllBranches] = useState(false);
+  const qs = new URLSearchParams({ from: range.from, to: range.to, ...(allBranches && multiBranch ? { branch: "all" } : {}) });
   const { data: s, isFetching, error } = useQuery({
-    queryKey: ["reports", range],
+    queryKey: ["reports", range, allBranches && multiBranch],
     queryFn: () => api.get<Summary>(`/reports/summary?${qs}`),
     placeholderData: (p) => p,
   });
@@ -49,10 +54,10 @@ export function ReportsPage() {
     const { orders } = await api.get<{ orders: Record<string, string | number | null>[] }>(`/reports/orders?${qs}`);
     downloadCsv(
       `${fileBase}_bills.csv`,
-      [t("เลขที่ใบเสร็จ"), t("ออเดอร์"), t("สถานะ"), t("เวลาเปิด"), t("เวลาชำระ"), t("ช่องทาง"), t("โต๊ะ"), t("ยอดก่อนส่วนลด"), t("ส่วนลด"), "Service", "VAT", t("ยอดสุทธิ"), "GP", t("ชำระโดย"), t("เหตุผลยกเลิก")],
+      [t("สาขา"), t("เลขที่ใบเสร็จ"), t("ออเดอร์"), t("สถานะ"), t("เวลาเปิด"), t("เวลาชำระ"), t("ช่องทาง"), t("โต๊ะ"), t("ยอดก่อนส่วนลด"), t("โปรโมชัน"), t("ส่วนลด"), "Service", "VAT", t("ยอดสุทธิ"), "GP", t("ชำระโดย"), t("เหตุผลยกเลิก")],
       orders.map((o) => [
-        o.receiptNo, o.orderNo, o.status === "paid" ? t("ชำระแล้ว") : t("ยกเลิก"), fmtDateTime(Number(o.createdAt)), o.paidAt ? fmtDateTime(Number(o.paidAt)) : "",
-        o.channel, o.table, csvBaht(Number(o.subtotal)), csvBaht(Number(o.discount)), csvBaht(Number(o.serviceCharge)), csvBaht(Number(o.vat)),
+        o.branch, o.receiptNo, o.orderNo, o.status === "paid" ? t("ชำระแล้ว") : t("ยกเลิก"), fmtDateTime(Number(o.createdAt)), o.paidAt ? fmtDateTime(Number(o.paidAt)) : "",
+        o.channel, o.table, csvBaht(Number(o.subtotal)), csvBaht(Number(o.promoDiscount ?? 0)), csvBaht(Number(o.discount)), csvBaht(Number(o.serviceCharge)), csvBaht(Number(o.vat)),
         csvBaht(Number(o.total)), csvBaht(Number(o.gp)), o.method, o.voidReason,
       ]),
     );
@@ -65,7 +70,18 @@ export function ReportsPage() {
       <PageHeader title={t("รายงาน")} />
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <DateRange value={range} onChange={setRange} />
-        {isFetching && <span className="text-sm text-muted">{t("กำลังโหลด…")}</span>}
+        <div className="flex items-center gap-3">
+          {isFetching && <span className="text-sm text-muted">{t("กำลังโหลด…")}</span>}
+          {multiBranch && (
+            <div className="flex overflow-hidden rounded-full border border-line text-sm">
+              {[false, true].map((all) => (
+                <button key={String(all)} onClick={() => setAllBranches(all)} className={cx("h-9 px-3", allBranches === all ? "bg-fg text-bg" : "")}>
+                  {all ? t("ทุกสาขา") : t("สาขานี้")}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
       {error && <p className="text-danger">{error.message}</p>}
 
@@ -121,6 +137,19 @@ export function ReportsPage() {
           )}
 
           <div className="grid gap-5 md:grid-cols-2">
+            {allBranches && multiBranch && (
+              <Breakdown title={t("เปรียบเทียบสาขา")} rows={s.byBranch.map((b) => ({ label: b.name, value: b.amount, sub: t("{0} บิล", b.count) }))} />
+            )}
+            {(s.totals.promoDiscount > 0 || s.totals.discount > 0 || s.totals.loyaltyDiscount > 0) && (
+              <Breakdown
+                title={t("ส่วนลดที่ให้ไป")}
+                rows={[
+                  { label: t("โปรโมชัน / คูปอง"), value: s.totals.promoDiscount, sub: "" },
+                  { label: t("ส่วนลดโดยพนักงาน"), value: s.totals.discount, sub: "" },
+                  { label: t("แลกแต้มสมาชิก"), value: s.totals.loyaltyDiscount, sub: "" },
+                ].filter((r) => r.value > 0)}
+              />
+            )}
             <Breakdown
               title={t("ช่องทางขาย")}
               rows={s.byChannel.map((c) => ({ label: c.name, value: c.amount, sub: t("{0} บิล{1}", c.count, c.gp ? ` · GP ${baht(c.gp)}` : "") }))}

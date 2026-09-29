@@ -69,6 +69,22 @@ export const customerRoutes = new Hono<AppEnv>()
     return c.json({ ok: true });
   })
 
+  /** PDPA: a member asked to be forgotten. Past bills stay but no longer point to them. */
+  .delete("/:id", requirePerm("order.discount"), async (c) => {
+    const tenantId = c.var.tenant!.id;
+    const id = c.req.param("id");
+    const [, deleted] = await c.var.db.batch([
+      c.var.db.update(schema.orders).set({ customerId: null }).where(and(eq(schema.orders.tenantId, tenantId), eq(schema.orders.customerId, id))),
+      c.var.db
+        .delete(schema.customers)
+        .where(and(eq(schema.customers.id, id), eq(schema.customers.tenantId, tenantId)))
+        .returning({ id: schema.customers.id }),
+      auditLog(c.var.db, c.var.user, "customer.delete", { type: "customer", id }),
+    ]);
+    if (!deleted.length) return fail(404, "ไม่พบสมาชิก");
+    return c.json({ ok: true });
+  })
+
   /** Manual point correction (e.g. a promotion or a mistake). Managers only. */
   .post("/:id/points", requirePerm("order.discount"), async (c) => {
     const { delta, note } = await body(c, z.object({ delta: z.number().int().min(-1_000_000).max(1_000_000).refine((n) => n !== 0), note: z.string().max(200).nullable().default(null) }));

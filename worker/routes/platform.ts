@@ -76,7 +76,13 @@ export async function seedTenant(
       note: L("ทดลองใช้ฟรี"),
       createdAt: now,
     }),
-    db.insert(schema.tenantSettings).values({ ...t, shopName: input.shopName, language: input.language, updatedAt: now }),
+    db.insert(schema.tenantSettings).values({
+      ...t,
+      shopName: input.shopName,
+      language: input.language,
+      lineEvents: ["shift_close", "low_stock", "void", "daily_summary"],
+      updatedAt: now,
+    }),
     db.insert(schema.branches).values({ id: branchId, ...t, name: L("สาขาหลัก"), createdAt: now }),
     db.insert(schema.users).values({
       id: ownerId,

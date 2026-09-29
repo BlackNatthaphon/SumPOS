@@ -15,6 +15,7 @@ const NAV: { to: string; label: string; perm?: Permission; end?: boolean }[] = [
   { to: "/admin/expenses", label: t("ค่าใช้จ่าย"), perm: "reports.view" },
   { to: "/admin/shifts", label: t("กะ / ลิ้นชักเงินสด"), perm: "shift.manage" },
   { to: "/admin/menu", label: t("เมนูอาหาร"), perm: "menu.manage" },
+  { to: "/admin/promotions", label: t("โปรโมชัน / คูปอง"), perm: "menu.manage" },
   { to: "/admin/stock", label: t("สต็อกวัตถุดิบ"), perm: "stock.manage" },
   { to: "/admin/recipes", label: t("สูตรอาหาร"), perm: "stock.manage" },
   { to: "/admin/tables", label: t("โต๊ะ"), perm: "tables.manage" },

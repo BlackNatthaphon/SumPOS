@@ -6,7 +6,7 @@ import { useRealtime } from "../../lib/realtime";
 import { useOnline } from "../../lib/online";
 import { useChannels, useCurrentShift, useFloor, useTodayOrders } from "../../lib/queries";
 import { baht, CHANNEL_LABEL, minutesAgo } from "../../lib/format";
-import type { Channel } from "../../lib/types";
+import type { Channel, DiningTable } from "../../lib/types";
 import { Badge, Button, cx, ErrorText, Field, Input, Modal } from "../../components/ui";
 import { OpenShiftModal } from "../../components/ShiftModals";
 import { PosHeader } from "./PosHeader";
@@ -23,6 +23,7 @@ export function FloorPage() {
   const [zone, setZone] = useState<string | "all">("all");
   const [shiftModal, setShiftModal] = useState(false);
   const [newFor, setNewFor] = useState<Channel | null>(null);
+  const [bills, setBills] = useState<DiningTable | null>(null);
 
   const dineIn = channels?.find((c) => c.type === "dine_in" && c.active);
   const create = useMutation({
@@ -76,7 +77,9 @@ export function FloorPage() {
                 <button
                   key={it.id}
                   disabled={create.isPending}
-                  onClick={() => (o ? navigate(`/pos/order/${o.id}`) : dineIn && create.mutate({ channelId: dineIn.id, tableId: it.id }))}
+                  onClick={() =>
+                    (it.openOrders?.length ?? 0) > 1 ? setBills(it) : o ? navigate(`/pos/order/${o.id}`) : dineIn && create.mutate({ channelId: dineIn.id, tableId: it.id })
+                  }
                   className={cx(
                     "flex aspect-square flex-col items-center justify-center rounded-2xl border-2 p-2 transition",
                     o ? "border-brand bg-brand text-brand-fg" : "border-line bg-surface hover:border-brand",
@@ -85,7 +88,8 @@ export function FloorPage() {
                   <span className="text-2xl font-bold">{it.name}</span>
                   {o ? (
                     <>
-                      <span className="tabular-nums">{baht(o.total)}</span>
+                      <span className="tabular-nums">{baht((it.openOrders ?? [o]).reduce((s, b) => s + b.total, 0))}</span>
+                      {(it.openOrders?.length ?? 0) > 1 && <span className="text-xs font-semibold">{t("{0} บิล", it.openOrders.length)}</span>}
                       <span className="text-xs opacity-80">{minutesAgo(o.createdAt)}{" "}{t("นาที")}</span>
                       {o.pendingQr > 0 && <span className="mt-1 animate-pulse rounded-full bg-warn px-2 text-xs font-semibold text-black">{t("QR รอยืนยัน {0}", o.pendingQr)}</span>}
                     </>
@@ -139,6 +143,20 @@ export function FloorPage() {
       </div>
 
       <OpenShiftModal open={shiftModal} onClose={() => setShiftModal(false)} />
+      {bills && (
+        <Modal open onClose={() => setBills(null)} title={t("โต๊ะ {0} — เลือกบิล", bills.name)}>
+          <ul className="space-y-2">
+            {bills.openOrders.map((b) => (
+              <li key={b.id}>
+                <button onClick={() => navigate(`/pos/order/${b.id}`)} className="flex w-full items-center justify-between rounded-lg border border-line p-3 text-left hover:border-brand">
+                  <span className="font-semibold">#{b.orderNo}</span>
+                  <span className="tabular-nums">{baht(b.total)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Modal>
+      )}
       {newFor && (
         <DeliveryOrderModal
           channel={newFor}

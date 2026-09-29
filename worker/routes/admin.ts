@@ -1,5 +1,8 @@
 import { Hono } from "hono";
-import { and, asc, count, desc, eq, gte, inArray, isNull, like, max, or, sql, sum } from "drizzle-orm";
+import { z } from "zod";
+import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, like, max, or, sql, sum } from "drizzle-orm";
+import { BACKUP_PREFIX, backupDatabase } from "../cron";
+import { purgeTenant } from "../lib/tenant-data";
 import * as schema from "../../db/schema";
 import { extendSchema, lineSettingsSchema, loginSchema, planSchema, platformPaymentSchema, reviewSchema, tenantStatusSchema } from "../../shared/schemas";
 import { getPlatformLine, pushLine, savePlatformLine } from "../lib/line";
@@ -82,12 +85,70 @@ const protectedRoutes = new Hono<AppEnv>()
         .from(schema.subscriptions)
         .where(and(eq(schema.subscriptions.status, "approved"), gte(schema.subscriptions.reviewedAt, now - 30 * DAY_MS))),
     ]);
+    const monthOf = (col: unknown) => sql<string>`strftime('%Y-%m', (${col} + ${7 * 3600 * 1000}) / 1000, 'unixepoch')`;
+    const yearAgo = now - 366 * DAY_MS;
+    const [mrr, revenueByMonth, signupsByMonth, deleteRequests, backups] = await Promise.all([
+      // monthly recurring revenue: list price of every paid, unexpired shop
+      db
+        .select({ total: sum(schema.plans.priceMonthly), n: count() })
+        .from(schema.tenants)
+        .innerJoin(schema.plans, eq(schema.plans.id, schema.tenants.planId))
+        .where(and(eq(schema.tenants.status, "active"), gte(schema.tenants.paidUntil, now))),
+      db
+        .select({ month: monthOf(schema.subscriptions.reviewedAt), amount: sum(schema.subscriptions.amount) })
+        .from(schema.subscriptions)
+        .where(and(eq(schema.subscriptions.status, "approved"), gte(schema.subscriptions.reviewedAt, yearAgo)))
+        .groupBy(monthOf(schema.subscriptions.reviewedAt)),
+      db
+        .select({ month: monthOf(schema.tenants.createdAt), n: count() })
+        .from(schema.tenants)
+        .where(gte(schema.tenants.createdAt, yearAgo))
+        .groupBy(monthOf(schema.tenants.createdAt)),
+      db
+        .select({ id: schema.tenants.id, slug: schema.tenants.slug, name: schema.tenants.name, deleteRequestedAt: schema.tenants.deleteRequestedAt })
+        .from(schema.tenants)
+        .where(isNotNull(schema.tenants.deleteRequestedAt)),
+      c.env.FILES.list({ prefix: BACKUP_PREFIX }),
+    ]);
+    const lastBackup = backups.objects.sort((a, b) => b.key.localeCompare(a.key))[0];
     return c.json({
       byStatus,
       expiringSoon,
       expiredCount: expired[0].n,
       pendingCount: pending[0].n,
       revenue30d: Number(revenue[0].total ?? 0),
+      mrr: Number(mrr[0]?.total ?? 0),
+      payingCount: mrr[0]?.n ?? 0,
+      revenueByMonth: revenueByMonth.map((r) => ({ month: r.month, amount: Number(r.amount ?? 0) })),
+      signupsByMonth: signupsByMonth.map((r) => ({ month: r.month, n: r.n })),
+      deleteRequests,
+      lastBackup: lastBackup ? { key: lastBackup.key, size: lastBackup.size, uploaded: lastBackup.uploaded.getTime() } : null,
+    });
+  })
+
+  // ── database backups (made daily by the cron job)
+  .get("/backups", async (c) => {
+    const listed = await c.env.FILES.list({ prefix: BACKUP_PREFIX, include: ["customMetadata"] });
+    return c.json({
+      backups: listed.objects
+        .sort((a, b) => b.key.localeCompare(a.key))
+        .map((o) => ({ name: o.key.slice(BACKUP_PREFIX.length), size: o.size, uploaded: o.uploaded.getTime(), rows: Number(o.customMetadata?.rows ?? 0) })),
+    });
+  })
+  .post("/backups", async (c) => {
+    const res = await backupDatabase(c.env);
+    await auditLog(c.var.db, { id: c.var.user!.id, tenantId: null, impersonatorId: null }, "admin.backup", undefined, { key: res.key, bytes: res.bytes });
+    return c.json({ name: res.key.slice(BACKUP_PREFIX.length), bytes: res.bytes });
+  })
+  .get("/backups/:name{[0-9-]+\\.jsonl\\.gz}", async (c) => {
+    const obj = await c.env.FILES.get(BACKUP_PREFIX + c.req.param("name"));
+    if (!obj) return c.notFound();
+    return new Response(obj.body, {
+      headers: {
+        "content-type": "application/gzip",
+        "content-disposition": `attachment; filename="pos-backup-${c.req.param("name")}"`,
+        "cache-control": "no-store",
+      },
     });
   })
 
@@ -241,6 +302,23 @@ const protectedRoutes = new Hono<AppEnv>()
       adminAudit(db, c.var.user!.id, tenant.id, "admin.tenant.plan", { from: tenant.planId, to: planId }),
     ]);
     return c.json({ ok: true });
+  })
+
+  /** PDPA deletion: removes the shop, all of its data and files. Needs the slug typed in. */
+  .post("/tenants/:id/purge", async (c) => {
+    const db = c.var.db;
+    const { confirm } = await body(c, z.object({ confirm: z.string() }));
+    const tenant = await loadTenant(db, c.req.param("id"));
+    if (confirm.trim().toLowerCase() !== tenant.slug) return fail(422, "พิมพ์ชื่อร้าน (slug) ให้ตรงเพื่อยืนยัน");
+    const res = await purgeTenant(db, c.env, tenant.id);
+    // kept outside the shop (its own audit rows are gone with it)
+    await auditLog(db, { id: c.var.user!.id, tenantId: null, impersonatorId: null }, "admin.tenant.purge", { type: "tenant", id: tenant.id }, {
+      slug: tenant.slug,
+      name: tenant.name,
+      requestedAt: tenant.deleteRequestedAt,
+      files: res.files,
+    });
+    return c.json(res);
   })
 
   /** Opens the shop as its owner for support. Short-lived, and marked in the audit log. */

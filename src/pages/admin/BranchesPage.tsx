@@ -34,10 +34,23 @@ export function BranchesPage() {
 
 function BranchForm({ branch, onClose }: { branch: Branch | null; onClose: () => void }) {
   const qc = useQueryClient();
-  const [f, setF] = useState({ name: branch?.name ?? "", address: branch?.address ?? "", phone: branch?.phone ?? "", active: branch?.active ?? true });
+  const [f, setF] = useState({
+    name: branch?.name ?? "",
+    address: branch?.address ?? "",
+    phone: branch?.phone ?? "",
+    taxBranchCode: branch?.taxBranchCode ?? "",
+    active: branch?.active ?? true,
+  });
   const m = useMutation({
     mutationFn: () => {
-      const body = { name: f.name, address: f.address.trim() || null, phone: f.phone.trim() || null, active: f.active };
+      const code = f.taxBranchCode.trim();
+      const body = {
+        name: f.name,
+        address: f.address.trim() || null,
+        phone: f.phone.trim() || null,
+        taxBranchCode: code && code !== "00000" ? code.padStart(5, "0") : null,
+        active: f.active,
+      };
       return branch ? api.put(`/branches/${branch.id}`, body) : api.post("/branches", body);
     },
     onSuccess: () => {
@@ -62,6 +75,9 @@ function BranchForm({ branch, onClose }: { branch: Branch | null; onClose: () =>
         </Field>
         <Field label={t("เบอร์โทร")}>
           <Input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
+        </Field>
+        <Field label={t("รหัสสาขาตามกรมสรรพากร")} hint={t("เว้นว่าง = สำนักงานใหญ่ (00000) — ใช้บนใบกำกับภาษี")}>
+          <Input inputMode="numeric" maxLength={5} placeholder="00001" value={f.taxBranchCode} onChange={(e) => setF({ ...f, taxBranchCode: e.target.value.replace(/\D/g, "") })} />
         </Field>
         <label className="flex items-center gap-2">
           <input type="checkbox" className="h-4 w-4 accent-brand" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} />

@@ -9,6 +9,8 @@ export interface Env {
   KV: KVNamespace;
   KITCHEN: DurableObjectNamespace<KitchenHub>;
   ASSETS: Fetcher;
+  /** public site origin for links in LINE messages */
+  APP_ORIGIN?: string;
 }
 
 export type DB = DrizzleD1Database<typeof schema>;
@@ -20,6 +22,7 @@ export interface TenantCtx {
   status: "trial" | "active" | "suspended";
   planId: string | null;
   paidUntil: number;
+  createdAt: number;
 }
 
 export interface SessionUser {

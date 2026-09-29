@@ -10,7 +10,35 @@ import { Badge, Button, Card, ErrorText, Field, Input, Modal, Select } from "../
 import { fmtDate, TenantStatusBadge, useAdminPlans } from "./shared";
 import { t } from "../../lib/i18n";
 
-const SUB_STATUS = { pending: [t("รอตรวจ"), "warn"], approved: [t("อนุมัติ"), "ok"], rejected: [t("ปฏิเสธ"), "danger"] } as const;
+/** PDPA deletion the owner asked for: wipes the shop's data and files for good. */
+function PurgeBox({ id, slug, requestedAt }: { id: string; slug: string; requestedAt: number }) {
+  const [confirm, setConfirm] = useState("");
+  const qc = useQueryClient();
+  const m = useMutation({
+    mutationFn: () => api.post<{ files: number }>(`/admin/tenants/${id}/purge`, { confirm }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin"] });
+      location.assign("/platform/tenants");
+    },
+  });
+  return (
+    <Card className="mb-4 space-y-3 border-danger/50 bg-danger/5">
+      <div className="font-semibold text-danger">{t("เจ้าของร้านขอลบข้อมูล (PDPA) เมื่อ {0}", fmtDateTime(requestedAt))}</div>
+      <p className="text-sm text-muted">{t("ลบร้าน ข้อมูลทุกตาราง และไฟล์ (โลโก้ รูปเมนู สลิป) ถาวร — กู้คืนได้จากไฟล์สำรองภายใน 30 วันเท่านั้น")}</p>
+      <div className="flex flex-wrap items-end gap-2">
+        <Field label={t("พิมพ์ “{0}” เพื่อยืนยัน", slug)}>
+          <Input value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" />
+        </Field>
+        <Button variant="danger" disabled={confirm.trim() !== slug} loading={m.isPending} onClick={() => m.mutate()}>
+          {t("ลบร้านถาวร")}
+        </Button>
+      </div>
+      <ErrorText error={m.error} />
+    </Card>
+  );
+}
+
+const SUB_STATUS ={ pending: [t("รอตรวจ"), "warn"], approved: [t("อนุมัติ"), "ok"], rejected: [t("ปฏิเสธ"), "danger"] } as const;
 
 export function TenantDetailPage() {
   const { id } = useParams();
@@ -66,6 +94,7 @@ export function TenantDetailPage() {
         </div>
       </div>
       <ErrorText error={impersonate.error ?? setStatus.error ?? setPlan.error} />
+      {it.deleteRequestedAt && <PurgeBox slug={it.slug} id={it.id} requestedAt={it.deleteRequestedAt} />}
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="space-y-3">

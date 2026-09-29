@@ -91,6 +91,7 @@ function CustomerForm({ customer, onClose }: { customer: Customer; onClose: () =
     onSuccess: done,
   });
   const adjust = useMutation({ mutationFn: () => api.post(`/customers/${customer.id}/points`, { delta: Number(delta) }), onSuccess: done });
+  const remove = useMutation({ mutationFn: () => api.del(`/customers/${customer.id}`), onSuccess: done });
   return (
     <Modal open onClose={onClose} title={customer.name ?? customer.phone}>
       <form
@@ -122,6 +123,15 @@ function CustomerForm({ customer, onClose }: { customer: Customer; onClose: () =
           <ErrorText error={adjust.error} />
           <Button variant="secondary" className="w-full" disabled={!Number(delta)} loading={adjust.isPending} onClick={() => adjust.mutate()}>
             {t("ปรับแต้ม")}
+          </Button>
+          <ErrorText error={remove.error} />
+          <Button
+            variant="ghost"
+            className="w-full text-danger"
+            loading={remove.isPending}
+            onClick={() => confirm(t("ลบสมาชิกนี้และข้อมูลส่วนตัวถาวร? (บิลเก่ายังอยู่แต่ไม่ผูกกับสมาชิก)")) && remove.mutate()}
+          >
+            {t("ลบสมาชิก (ตามคำขอ PDPA)")}
           </Button>
         </div>
       )}

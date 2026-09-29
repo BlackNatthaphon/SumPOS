@@ -13,7 +13,7 @@ export async function tenantPlan(db: DB, tenant: Pick<TenantCtx, "planId">) {
 }
 
 /** Rejects creating another user/product/branch when the tenant's plan limit is reached. */
-export async function assertPlanLimit(db: DB, tenant: TenantCtx, kind: "users" | "products" | "branches") {
+export async function assertPlanLimit(db: DB, tenant: TenantCtx, kind: "users" | "products" | "branches", adding = 1) {
   const plan = await tenantPlan(db, tenant);
   if (!plan) return;
   const [row] =
@@ -23,7 +23,7 @@ export async function assertPlanLimit(db: DB, tenant: TenantCtx, kind: "users" |
         ? await db.select({ n: count() }).from(schema.products).where(eq(schema.products.tenantId, tenant.id))
         : await db.select({ n: count() }).from(schema.branches).where(and(eq(schema.branches.tenantId, tenant.id), eq(schema.branches.active, true)));
   const max = kind === "users" ? plan.maxUsers : kind === "products" ? plan.maxProducts : plan.maxBranches;
-  if (row.n >= max) {
+  if (row.n + adding > max) {
     fail(
       402,
       kind === "users"

@@ -100,6 +100,19 @@ export interface Menu {
   categories: Category[];
   products: Product[];
   modifierGroups: ModifierGroup[];
+  promotions: Promotion[];
+}
+
+export type { Promo as Promotion } from "../../shared/promotions";
+import type { AppliedPromo, Promo as Promotion } from "../../shared/promotions";
+
+export interface TaxInvoice {
+  invoiceNo: string;
+  buyerName: string;
+  buyerTaxId: string;
+  buyerBranch: string;
+  buyerAddress: string;
+  createdAt: number;
 }
 
 export interface Zone {
@@ -116,8 +129,12 @@ export interface DiningTable {
   sort: number;
   active: boolean;
   qrToken: string | null;
-  openOrder: { id: string; orderNo: string; total: number; createdAt: number; pendingQr: number } | null;
+  openOrder: OpenBill | null;
+  /** more than one after a split bill */
+  openOrders: OpenBill[];
 }
+
+export type OpenBill = { id: string; orderNo: string; total: number; createdAt: number; pendingQr: number };
 
 export interface Channel {
   id: string;
@@ -179,7 +196,12 @@ export interface Order extends OrderSummary {
   loyaltyDiscount?: number;
   pointsRedeemed?: number;
   pointsEarned?: number;
+  promoDiscount?: number;
+  promotions?: AppliedPromo[];
+  couponCode?: string | null;
   customer?: { id: string; name: string | null; phone: string; points: number } | null;
+  branch?: { name: string; address: string | null; phone: string | null; taxBranchCode: string | null } | null;
+  taxInvoice?: TaxInvoice | null;
   tableName: string | null;
   channel: Channel | null;
   items: OrderItem[];
@@ -303,6 +325,7 @@ export interface AdminTenantDetail {
   createdAt: number;
   logoUrl: string | null;
   phone: string | null;
+  deleteRequestedAt: number | null;
   users: { id: string; name: string; email: string; role: string; active: boolean }[];
   subscriptions: Subscription[];
   usage: { products: number; activeUsers: number; orders30d: number; sales30d: number; lastOrderAt: number | null };
@@ -314,6 +337,19 @@ export interface AdminStats {
   expiredCount: number;
   pendingCount: number;
   revenue30d: number;
+  mrr: number;
+  payingCount: number;
+  revenueByMonth: { month: string; amount: number }[];
+  signupsByMonth: { month: string; n: number }[];
+  deleteRequests: { id: string; slug: string; name: string; deleteRequestedAt: number }[];
+  lastBackup: { key: string; size: number; uploaded: number } | null;
+}
+
+export interface BackupFile {
+  name: string;
+  size: number;
+  uploaded: number;
+  rows: number;
 }
 
 // ───────────── Stock ─────────────
@@ -383,6 +419,7 @@ export interface Branch {
   name: string;
   address: string | null;
   phone: string | null;
+  taxBranchCode: string | null;
   active: boolean;
 }
 

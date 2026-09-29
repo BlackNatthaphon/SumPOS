@@ -1,6 +1,7 @@
 // Money is stored as integer satang (1 baht = 100). Rates are basis points (7% = 700).
 // Timestamps are epoch milliseconds. Every tenant-owned table carries tenant_id.
 import { sqliteTable, text, integer, real, index, uniqueIndex, primaryKey } from "drizzle-orm/sqlite-core";
+import type { AppliedPromo } from "../shared/promotions";
 
 const id = () => text("id").primaryKey();
 const tenantId = () => text("tenant_id").notNull();
@@ -27,6 +28,8 @@ export const tenants = sqliteTable("tenants", {
   planId: text("plan_id"),
   // denormalized from the latest subscription, checked on every request
   paidUntil: integer("paid_until").notNull(),
+  // PDPA: the owner asked for the shop and its data to be deleted
+  deleteRequestedAt: integer("delete_requested_at"),
   createdAt: createdAt(),
 });
 
@@ -68,6 +71,8 @@ export const branches = sqliteTable(
     name: text("name").notNull(),
     address: text("address"),
     phone: text("phone"),
+    // Revenue Department branch number for tax invoices; null = head office (00000)
+    taxBranchCode: text("tax_branch_code"),
     active: integer("active", { mode: "boolean" }).notNull().default(true),
     createdAt: createdAt(),
   },
@@ -342,6 +347,10 @@ export const orders = sqliteTable(
     total: integer("total").notNull().default(0),
     gpAmount: integer("gp_amount").notNull().default(0),
     stockDeducted: integer("stock_deducted", { mode: "boolean" }).notNull().default(false),
+    // automatic promotions and coupons, snapshotted at every recalculation
+    promoDiscount: integer("promo_discount").notNull().default(0),
+    promotions: text("promotions", { mode: "json" }).$type<AppliedPromo[]>().notNull().default([]),
+    couponCode: text("coupon_code"),
     customerId: text("customer_id"),
     loyaltyDiscount: integer("loyalty_discount").notNull().default(0),
     pointsRedeemed: integer("points_redeemed").notNull().default(0),
@@ -406,6 +415,63 @@ export const payments = sqliteTable(
     createdAt: createdAt(),
   },
   (t) => [index("payments_order_idx").on(t.orderId)],
+);
+
+// Full tax invoice (ใบกำกับภาษีเต็มรูป) issued for a paid bill on request.
+export const taxInvoices = sqliteTable(
+  "tax_invoices",
+  {
+    id: id(),
+    tenantId: tenantId(),
+    branchId: text("branch_id").notNull(),
+    orderId: text("order_id").notNull(),
+    invoiceNo: text("invoice_no").notNull(),
+    buyerName: text("buyer_name").notNull(),
+    buyerTaxId: text("buyer_tax_id").notNull(),
+    // "00000" = head office
+    buyerBranch: text("buyer_branch").notNull().default("00000"),
+    buyerAddress: text("buyer_address").notNull(),
+    createdBy: text("created_by").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("tax_invoices_order_idx").on(t.orderId), index("tax_invoices_tenant_idx").on(t.tenantId, t.createdAt)],
+);
+
+// ───────────── Promotions ─────────────
+
+export const PROMO_TYPES = ["bill_percent", "bill_amount", "item_percent", "buy_x_get_y"] as const;
+
+export const promotions = sqliteTable(
+  "promotions",
+  {
+    id: id(),
+    tenantId: tenantId(),
+    name: text("name").notNull(),
+    type: text("type", { enum: PROMO_TYPES }).notNull(),
+    // basis points for *_percent, satang for bill_amount
+    value: integer("value").notNull().default(0),
+    buyQty: integer("buy_qty").notNull().default(1),
+    getQty: integer("get_qty").notNull().default(1),
+    // item promotions: which menu items count (both empty = every item)
+    productIds: text("product_ids", { mode: "json" }).$type<string[]>().notNull().default([]),
+    categoryIds: text("category_ids", { mode: "json" }).$type<string[]>().notNull().default([]),
+    minSubtotal: integer("min_subtotal").notNull().default(0),
+    // set = a coupon the cashier has to type in; null = applies automatically
+    code: text("code"),
+    // 0 = Sunday … 6 = Saturday; empty = every day
+    days: text("days", { mode: "json" }).$type<number[]>().notNull().default([]),
+    // "HH:MM" Bangkok time (happy hour); may wrap past midnight
+    startTime: text("start_time"),
+    endTime: text("end_time"),
+    startsAt: integer("starts_at"),
+    endsAt: integer("ends_at"),
+    maxUses: integer("max_uses"),
+    usedCount: integer("used_count").notNull().default(0),
+    sort: integer("sort").notNull().default(0),
+    active: integer("active", { mode: "boolean" }).notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (t) => [index("promotions_tenant_idx").on(t.tenantId)],
 );
 
 // ───────────── Stock ─────────────

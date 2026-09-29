@@ -29,6 +29,7 @@ export function PlatformLayout() {
     { to: "/platform/renewals", label: t("รออนุมัติการชำระ"), badge: stats?.pendingCount },
     { to: "/platform/plans", label: t("แพ็กเกจ") },
     { to: "/platform/settings", label: t("บัญชีรับเงิน") },
+    { to: "/platform/backups", label: t("สำรองข้อมูล") },
   ];
 
   const nav = (

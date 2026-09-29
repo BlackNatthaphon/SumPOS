@@ -84,4 +84,22 @@ body {
     background: white;
     color: black;
   }
+  /* printNode(): print only the off-screen host, stacked (e.g. kitchen + bar tickets) */
+  body:has(> .print-host) .print-area {
+    display: none;
+  }
+  .print-host {
+    position: absolute;
+    inset: 0 auto auto 0;
+  }
+  body:has(> .print-host) .print-host .print-area {
+    display: block;
+    position: static;
+  }
+}
+
+@media screen {
+  .print-host {
+    display: none;
+  }
 }

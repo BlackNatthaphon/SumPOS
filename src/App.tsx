@@ -25,6 +25,9 @@ import { ExpensesPage } from "./pages/reports/ExpensesPage";
 import { CustomersPage } from "./pages/admin/CustomersPage";
 import { BranchesPage } from "./pages/admin/BranchesPage";
 import { QrOrderPage } from "./pages/qr/QrOrderPage";
+import { PromotionsPage } from "./pages/admin/PromotionsPage";
+import { PrivacyPage } from "./pages/platform/PrivacyPage";
+import { BackupsPage } from "./pages/platform/BackupsPage";
 import { RequireSuperAdmin } from "./pages/platform/adminAuth";
 import { PlatformLogin } from "./pages/platform/PlatformLogin";
 import { PlatformLayout } from "./pages/platform/PlatformLayout";
@@ -63,7 +66,9 @@ export function App() {
           <Route path="renewals" element={<RenewalsPage />} />
           <Route path="plans" element={<PlansPage />} />
           <Route path="settings" element={<PaymentSettingsPage />} />
+          <Route path="backups" element={<BackupsPage />} />
         </Route>
+        <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="*" element={<Landing />} />
       </Routes>
     );
@@ -73,6 +78,7 @@ export function App() {
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/t/:token" element={<QrOrderPage />} />
+      <Route path="/privacy" element={<PrivacyPage />} />
       <Route path="/pos" element={<RequireAuth perm="pos"><FloorPage /></RequireAuth>} />
       <Route path="/pos/order/:id" element={<RequireAuth perm="pos"><OrderPage /></RequireAuth>} />
       <Route path="/pos/quick" element={<RequireAuth perm="pos"><QuickSalePage /></RequireAuth>} />
@@ -93,6 +99,7 @@ export function App() {
         <Route path="expenses" element={<RequireAuth perm="reports.view"><ExpensesPage /></RequireAuth>} />
         <Route path="customers" element={<RequireAuth perm="pos"><CustomersPage /></RequireAuth>} />
         <Route path="branches" element={<RequireAuth perm="settings.manage"><BranchesPage /></RequireAuth>} />
+        <Route path="promotions" element={<RequireAuth perm="menu.manage"><PromotionsPage /></RequireAuth>} />
       </Route>
       <Route path="*" element={<Navigate to="/admin" replace />} />
     </Routes>

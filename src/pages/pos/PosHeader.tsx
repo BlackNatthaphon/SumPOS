@@ -9,6 +9,7 @@ import { UserMenu } from "../../components/UserMenu";
 import { BranchSwitch } from "../../components/BranchSwitch";
 import { Badge, Button, Empty, Modal } from "../../components/ui";
 import { t } from "../../lib/i18n";
+import { PREF_LABEL, usePref } from "../../lib/print";
 
 export function PosHeader({ connected, children }: { connected: boolean; children?: ReactNode }) {
   const { data: tenant } = useTenant();
@@ -27,8 +28,39 @@ export function PosHeader({ connected, children }: { connected: boolean; childre
       <SyncBadge />
       <BranchSwitch />
       <div className="flex min-w-0 flex-1 items-center gap-2">{children}</div>
+      <DeviceSettings />
       <UserMenu />
     </header>
+  );
+}
+
+/** Printing options that belong to this device (a counter tablet vs. the kitchen PC). */
+function DeviceSettings() {
+  const [open, setOpen] = useState(false);
+  const [kitchen, setKitchen] = usePref("printKitchen");
+  const [receipt, setReceipt] = usePref("autoPrintReceipt");
+  return (
+    <>
+      <button onClick={() => setOpen(true)} className="shrink-0 rounded-lg p-2 hover:bg-surface-2" aria-label={t("ตั้งค่าเครื่องนี้")} title={t("ตั้งค่าเครื่องนี้")}>
+        🖨
+      </button>
+      <Modal open={open} onClose={() => setOpen(false)} title={t("ตั้งค่าการพิมพ์ของเครื่องนี้")}>
+        <div className="space-y-3">
+          {([
+            [kitchen, setKitchen, PREF_LABEL.printKitchen],
+            [receipt, setReceipt, PREF_LABEL.autoPrintReceipt],
+          ] as const).map(([v, set, label]) => (
+            <label key={label} className="flex items-center gap-3">
+              <input type="checkbox" className="h-5 w-5 accent-brand" checked={v} onChange={(e) => set(e.target.checked)} />
+              {label}
+            </label>
+          ))}
+          <p className="text-sm text-muted">
+            {t("ใช้เครื่องพิมพ์ใบเสร็จ 80mm ที่ต่อกับเครื่องนี้ (USB/Bluetooth/LAN ที่ติดตั้งในระบบแล้ว) — เปิด Chrome ด้วย --kiosk-printing เพื่อพิมพ์ทันทีโดยไม่ต้องกดยืนยัน")}
+          </p>
+        </div>
+      </Modal>
+    </>
   );
 }
 

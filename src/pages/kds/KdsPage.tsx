@@ -7,6 +7,7 @@ import type { KdsItem } from "../../lib/types";
 import { Button, cx, Empty } from "../../components/ui";
 import { PosHeader } from "../pos/PosHeader";
 import { t } from "../../lib/i18n";
+import { printKitchenTickets, usePref } from "../../lib/print";
 
 type Station = "all" | "kitchen" | "bar";
 const NEXT: Record<string, "preparing" | "ready" | "served"> = { sent: "preparing", preparing: "ready", ready: "served" };
@@ -65,6 +66,26 @@ export function KdsPage() {
     prevCount.current = n;
   }, [items]);
 
+  // optional: print a paper ticket for every newly arrived item (kitchen PC with a printer)
+  const [autoPrint, setAutoPrint] = usePref("kdsAutoPrint");
+  const seen = useRef<Set<string> | null>(null);
+  // a different station's list is a fresh start, not a pile of new orders
+  useEffect(() => {
+    seen.current = null;
+  }, [station]);
+  useEffect(() => {
+    if (!items) return;
+    const fresh = seen.current ? items.filter((i) => i.kitchenStatus === "sent" && !seen.current!.has(i.id)) : [];
+    seen.current = new Set([...(seen.current ?? []), ...items.map((i) => i.id)]);
+    if (!autoPrint || !fresh.length) return;
+    const byOrder = new Map<string, KdsItem[]>();
+    for (const i of fresh) byOrder.set(i.orderId, [...(byOrder.get(i.orderId) ?? []), i]);
+    for (const list of byOrder.values()) {
+      const h = list[0];
+      printKitchenTickets(h.orderNo, h.tableName ? t("โต๊ะ {0}", h.tableName) : (h.customerName ?? h.channelName ?? CHANNEL_LABEL[h.channelType]), list);
+    }
+  }, [items, autoPrint]);
+
   const chooseStation = (s: Station) => {
     setStation(s);
     try {
@@ -85,6 +106,11 @@ export function KdsPage() {
             </button>
           ))}
         </div>
+        <label className="ml-2 flex items-center gap-1.5 text-sm" title={t("ใช้กับเครื่องพิมพ์ที่ต่อกับเครื่องนี้ — เปิด Chrome ด้วย --kiosk-printing เพื่อพิมพ์โดยไม่ต้องกดยืนยัน")}>
+          <input type="checkbox" className="h-4 w-4 accent-brand" checked={autoPrint} onChange={(e) => setAutoPrint(e.target.checked)} />
+          <span className="hidden sm:inline">{t("พิมพ์ใบสั่งอัตโนมัติ")}</span>
+          <span className="sm:hidden">🖨</span>
+        </label>
       </PosHeader>
 
       <main className="min-h-0 flex-1 overflow-auto p-4">

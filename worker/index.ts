@@ -22,6 +22,9 @@ import { branchRoutes } from "./routes/branches";
 import { customerRoutes } from "./routes/customers";
 import { qrRoutes } from "./routes/qr";
 import { platformLineWebhook, shopLineWebhook } from "./routes/line";
+import { promotionRoutes } from "./routes/promotions";
+import { privacyRoutes } from "./routes/privacy";
+import { runScheduled } from "./cron";
 
 export { KitchenHub } from "./kitchen-hub";
 
@@ -45,6 +48,8 @@ const tenantApi = new Hono<AppEnv>()
   .route("/branches", branchRoutes)
   .route("/customers", customerRoutes)
   .route("/qr", qrRoutes)
+  .route("/promotions", promotionRoutes)
+  .route("/privacy", privacyRoutes)
   .route("/line", shopLineWebhook);
 
 const app = new Hono<AppEnv>()
@@ -73,4 +78,7 @@ app.onError((err, c) => {
 
 export default {
   fetch: app.fetch,
+  scheduled(controller, env, ctx) {
+    ctx.waitUntil(runScheduled(env, controller.cron, controller.scheduledTime));
+  },
 } satisfies ExportedHandler<Env>;

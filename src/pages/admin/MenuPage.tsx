@@ -7,6 +7,7 @@ import { baht } from "../../lib/format";
 import type { Category, ModifierGroup, Product } from "../../lib/types";
 import { Badge, Button, cx, Empty, ErrorText, Field, Input, Modal, PageHeader, Select } from "../../components/ui";
 import { t } from "../../lib/i18n";
+import { ImportModal, parseBaht } from "../../components/ImportModal";
 
 type Tab = "products" | "categories" | "modifiers";
 const bahtStr = (satang: number) => String(satang / 100);
@@ -29,13 +30,54 @@ export function MenuPage() {
   const [editProduct, setEditProduct] = useState<Product | "new" | null>(null);
   const [editCategory, setEditCategory] = useState<Category | "new" | null>(null);
   const [editGroup, setEditGroup] = useState<ModifierGroup | "new" | null>(null);
+  const [importing, setImporting] = useState(false);
+  const qc = useQueryClient();
 
   const addLabel = { products: t("เพิ่มเมนู"), categories: t("เพิ่มหมวดหมู่"), modifiers: t("เพิ่มกลุ่มตัวเลือก") }[tab];
   const onAdd = () => (tab === "products" ? setEditProduct("new") : tab === "categories" ? setEditCategory("new") : setEditGroup("new"));
 
   return (
     <>
-      <PageHeader title={t("เมนูอาหาร")} actions={<Button onClick={onAdd}>{addLabel}</Button>} />
+      <PageHeader
+        title={t("เมนูอาหาร")}
+        actions={
+          <>
+            <Button variant="secondary" onClick={() => setImporting(true)}>
+              {t("นำเข้าจาก Excel")}
+            </Button>
+            <Button onClick={onAdd}>{addLabel}</Button>
+          </>
+        }
+      />
+      {importing && (
+        <ImportModal
+          title={t("นำเข้าเมนูจาก Excel / CSV")}
+          templateName="menu-template.csv"
+          endpoint="/menu/import"
+          columns={[
+            { key: "category", label: t("หมวดหมู่"), example: t("เครื่องดื่ม") },
+            { key: "name", label: t("ชื่อเมนู"), required: true, example: t("ชาไทยเย็น") },
+            { key: "price", label: t("ราคา"), required: true, example: "45" },
+            { key: "sku", label: "SKU", example: "D001" },
+            { key: "station", label: t("ส่งไป (ครัว/บาร์)"), example: t("บาร์") },
+          ]}
+          toRow={(r) => {
+            const price = parseBaht(r.price);
+            if (price === null) return t("ราคาไม่ถูกต้อง");
+            const st = r.station.trim().toLowerCase();
+            return {
+              category: r.category || null,
+              name: r.name,
+              price,
+              sku: r.sku || null,
+              // "bar" or the word for bar in the UI language goes to the bar, anything else to the kitchen
+              station: !st ? null : st === "bar" || st === t("บาร์").toLowerCase() ? "bar" : "kitchen",
+            };
+          }}
+          onClose={() => setImporting(false)}
+          onDone={() => qc.invalidateQueries({ queryKey: ["menu"] })}
+        />
+      )}
       <div className="mb-4 flex gap-2">
         {(
           [

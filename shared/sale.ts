@@ -31,6 +31,12 @@ export const saleSchema = z.object({
   items: z.array(saleItemSchema).min(1).max(200),
   subtotal: money,
   discount: money,
+  // automatic promotions / coupon, computed on the device with the same engine as the server
+  promoDiscount: money.default(0),
+  promotions: z.array(z.object({ id: z.string(), name: z.string().max(100), amount: money })).max(20).default([]),
+  couponCode: z.string().max(30).nullable().default(null),
+  // member phone: points are earned when the sale syncs (redeeming needs the network)
+  customerPhone: z.string().max(20).nullable().default(null),
   serviceCharge: money,
   vat: money,
   total: money,
@@ -55,8 +61,9 @@ export function saleProblem(s: Sale): string | null {
   }
   const sub = s.items.reduce((a, i) => a + i.lineTotal, 0);
   if (sub !== s.subtotal) return "ยอดรวมรายการไม่ตรง";
-  if (s.discount > s.subtotal) return "ส่วนลดเกินยอด";
-  const beforeVat = s.subtotal - s.discount + s.serviceCharge;
+  if (s.discount + s.promoDiscount > s.subtotal) return "ส่วนลดเกินยอด";
+  if (s.promotions.reduce((a, p) => a + p.amount, 0) !== s.promoDiscount) return "ยอดโปรโมชันไม่ตรง";
+  const beforeVat = s.subtotal - s.discount - s.promoDiscount + s.serviceCharge;
   // VAT is either inside the price (total = beforeVat) or added on top
   if (s.total !== beforeVat && s.total !== beforeVat + s.vat) return "ยอดสุทธิไม่ตรง";
   if (s.vat > s.total) return "VAT ไม่ถูกต้อง";

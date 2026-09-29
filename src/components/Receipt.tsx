@@ -2,42 +2,82 @@ import type { Order, Settings } from "../lib/types";
 import { fmtDateTime, formatMoney, PAY_LABEL } from "../lib/format";
 import { t } from "../lib/i18n";
 
+/** "สำนักงานใหญ่" or "สาขาที่ 00001", as printed on tax documents. */
+export const taxBranchLabel = (code: string | null | undefined) => (!code || code === "00000" ? t("สำนักงานใหญ่") : t("สาขาที่ {0}", code));
+
+const Row = ({ l, r, bold }: { l: string; r: string; bold?: boolean }) => (
+  <div className={`flex justify-between gap-2 ${bold ? "font-bold" : ""}`}>
+    <span>{l}</span>
+    <span className="shrink-0">{r}</span>
+  </div>
+);
+
+/** Shop header shared by the receipt, the tax invoice and the kitchen ticket. */
+function ShopHeader({ order, settings }: { order: Order; settings: Settings }) {
+  // a branch's own address/phone wins over the shop's
+  const address = order.branch?.address || settings.address;
+  const phone = order.branch?.phone || settings.phone;
+  return (
+    <>
+      {settings.logoUrl && <img src={settings.logoUrl} alt="" className="mx-auto mb-1 h-14 w-14 object-contain grayscale" />}
+      <div className="text-[14px] font-bold">{settings.shopName}</div>
+      {order.branch && <div>{order.branch.name}</div>}
+      {address && <div>{address}</div>}
+      {phone && <div>{t("โทร")} {phone}</div>}
+      {settings.taxId && (
+        <div>
+          {t("เลขประจำตัวผู้เสียภาษี")} {settings.taxId} ({taxBranchLabel(order.branch?.taxBranchCode)})
+        </div>
+      )}
+    </>
+  );
+}
+
+function Items({ order }: { order: Order }) {
+  return (
+    <>
+      {order.items
+        .filter((i) => i.kitchenStatus !== "void")
+        .map((i) => (
+          <div key={i.id} className="mb-1">
+            <Row l={`${i.qty} x ${i.name}${i.variantName ? ` (${i.variantName})` : ""}`} r={formatMoney(i.lineTotal)} />
+            {i.modifiers.length > 0 && <div className="pl-4">+ {i.modifiers.map((m) => m.name).join(", ")}</div>}
+          </div>
+        ))}
+    </>
+  );
+}
+
+function Discounts({ order }: { order: Order }) {
+  return (
+    <>
+      {order.promotions?.map((p) => <Row key={p.id} l={p.name} r={`-${formatMoney(p.amount)}`} />)}
+      {order.discount > 0 && <Row l={t("ส่วนลด")} r={`-${formatMoney(order.discount)}`} />}
+      {!!order.loyaltyDiscount && <Row l={t("ใช้แต้ม {0} แต้ม", order.pointsRedeemed)} r={`-${formatMoney(order.loyaltyDiscount)}`} />}
+    </>
+  );
+}
+
+const Rule = () => <div className="my-2 border-t border-dashed border-black" />;
+
 /** 80mm receipt. Wrapped in .print-area so window.print() prints only this. */
 export function Receipt({ order, settings }: { order: Order; settings: Settings }) {
-  const items = order.items.filter((i) => i.kitchenStatus !== "void");
   const payment = order.payments[0];
-  const Row = ({ l, r, bold }: { l: string; r: string; bold?: boolean }) => (
-    <div className={`flex justify-between ${bold ? "font-bold" : ""}`}>
-      <span>{l}</span>
-      <span>{r}</span>
-    </div>
-  );
-
   return (
     <div className="print-area mx-auto w-[80mm] bg-white p-3 font-mono text-[12px] leading-snug text-black">
       <div className="text-center">
-        {settings.logoUrl && <img src={settings.logoUrl} alt="" className="mx-auto mb-1 h-14 w-14 object-contain grayscale" />}
-        <div className="text-[14px] font-bold">{settings.shopName}</div>
-        {settings.address && <div>{settings.address}</div>}
-        {settings.phone && <div>{t("โทร")}{" "}{settings.phone}</div>}
-        {settings.taxId && <div>{t("เลขประจำตัวผู้เสียภาษี")}{" "}{settings.taxId}</div>}
+        <ShopHeader order={order} settings={settings} />
         {settings.receiptHeader && <div className="mt-1 whitespace-pre-line">{settings.receiptHeader}</div>}
         <div className="mt-1 font-bold">{settings.vatMode !== "none" ? t("ใบเสร็จรับเงิน/ใบกำกับภาษีอย่างย่อ") : t("ใบเสร็จรับเงิน")}</div>
       </div>
-      <div className="my-2 border-t border-dashed border-black" />
+      <Rule />
       <Row l={t("เลขที่ {0}", order.receiptNo ?? t("รอออกเลข (ใบรับเงินชั่วคราว)"))} r={`#${order.orderNo}`} />
       <Row l={fmtDateTime(order.paidAt ?? order.createdAt)} r={order.tableName ? t("โต๊ะ {0}", order.tableName) : (order.channel?.name ?? "")} />
-      <div className="my-2 border-t border-dashed border-black" />
-      {items.map((i) => (
-        <div key={i.id} className="mb-1">
-          <Row l={`${i.qty} x ${i.name}${i.variantName ? ` (${i.variantName})` : ""}`} r={formatMoney(i.lineTotal)} />
-          {i.modifiers.length > 0 && <div className="pl-4">+ {i.modifiers.map((m) => m.name).join(", ")}</div>}
-        </div>
-      ))}
-      <div className="my-2 border-t border-dashed border-black" />
+      <Rule />
+      <Items order={order} />
+      <Rule />
       <Row l={t("รวม")} r={formatMoney(order.subtotal)} />
-      {order.discount > 0 && <Row l={t("ส่วนลด")} r={`-${formatMoney(order.discount)}`} />}
-      {!!order.loyaltyDiscount && <Row l={t("ใช้แต้ม {0} แต้ม", order.pointsRedeemed)} r={`-${formatMoney(order.loyaltyDiscount)}`} />}
+      <Discounts order={order} />
       {order.serviceCharge > 0 && <Row l={`Service charge ${settings.serviceChargeRate / 100}%`} r={formatMoney(order.serviceCharge)} />}
       {settings.vatMode === "excluded" && <Row l={`VAT ${settings.vatRate / 100}%`} r={formatMoney(order.vat)} />}
       <Row l={t("ยอดสุทธิ")} r={formatMoney(order.total)} bold />
@@ -50,13 +90,90 @@ export function Receipt({ order, settings }: { order: Order; settings: Settings 
       )}
       {order.customer && (
         <>
-          <div className="my-2 border-t border-dashed border-black" />
+          <Rule />
           <Row l={t("สมาชิก {0}", order.customer.name ?? `***${order.customer.phone.slice(-4)}`)} r={t("+{0} แต้ม", order.pointsEarned ?? 0)} />
           <Row l={t("แต้มคงเหลือ")} r={String(order.customer.points)} />
         </>
       )}
-      <div className="my-2 border-t border-dashed border-black" />
+      {order.taxInvoice && <div className="mt-1 text-center">{t("ออกใบกำกับภาษีเต็มรูปแล้ว เลขที่ {0}", order.taxInvoice.invoiceNo)}</div>}
+      <Rule />
       <div className="text-center whitespace-pre-line">{settings.receiptFooter || t("ขอบคุณที่ใช้บริการ")}</div>
+    </div>
+  );
+}
+
+/** Full tax invoice (ใบกำกับภาษีเต็มรูป) on 80mm paper, with the buyer's details. */
+export function TaxInvoiceDoc({ order, settings }: { order: Order; settings: Settings }) {
+  const inv = order.taxInvoice!;
+  // VAT is always shown separately on a full tax invoice (the total includes it in both VAT modes)
+  const beforeVat = order.total - order.vat;
+  return (
+    <div className="print-area mx-auto w-[80mm] bg-white p-3 font-mono text-[12px] leading-snug text-black">
+      <div className="text-center">
+        <ShopHeader order={order} settings={settings} />
+        <div className="mt-2 text-[14px] font-bold">{t("ใบกำกับภาษี / ใบเสร็จรับเงิน")}</div>
+        <div>{t("(ต้นฉบับ)")}</div>
+      </div>
+      <Rule />
+      <Row l={t("เลขที่ {0}", inv.invoiceNo)} r={fmtDateTime(inv.createdAt)} />
+      <Row l={t("อ้างอิงใบเสร็จ {0}", order.receiptNo ?? "-")} r={fmtDateTime(order.paidAt ?? order.createdAt)} />
+      <Rule />
+      <div className="font-bold">{t("ผู้ซื้อ")}</div>
+      <div>{inv.buyerName}</div>
+      <div className="whitespace-pre-line">{inv.buyerAddress}</div>
+      <div>
+        {t("เลขประจำตัวผู้เสียภาษี")} {inv.buyerTaxId} ({taxBranchLabel(inv.buyerBranch)})
+      </div>
+      <Rule />
+      <Items order={order} />
+      <Rule />
+      <Row l={t("รวม")} r={formatMoney(order.subtotal)} />
+      <Discounts order={order} />
+      {order.serviceCharge > 0 && <Row l={`Service charge ${settings.serviceChargeRate / 100}%`} r={formatMoney(order.serviceCharge)} />}
+      <Row l={t("มูลค่าสินค้า/บริการ (ก่อน VAT)")} r={formatMoney(beforeVat)} />
+      <Row l={`VAT ${settings.vatRate / 100}%`} r={formatMoney(order.vat)} />
+      <Row l={t("รวมทั้งสิ้น")} r={formatMoney(order.total)} bold />
+      <div className="mt-8 grid grid-cols-2 gap-4 text-center">
+        <div className="border-t border-black pt-1">{t("ผู้รับเงิน")}</div>
+        <div className="border-t border-black pt-1">{t("ผู้รับสินค้า/บริการ")}</div>
+      </div>
+    </div>
+  );
+}
+
+/** Kitchen/bar ticket for items just sent (for shops printing orders instead of a KDS screen). */
+export function KitchenTicket({
+  orderNo,
+  where,
+  station,
+  items,
+  at,
+}: {
+  orderNo: string;
+  where: string;
+  station: "kitchen" | "bar";
+  items: { id: string; qty: number; name: string; variantName: string | null; modifiers: { name: string }[]; note: string | null }[];
+  at: number;
+}) {
+  return (
+    <div className="print-area mx-auto w-[80mm] break-after-page bg-white p-3 font-mono text-[14px] leading-snug text-black">
+      <div className="flex items-baseline justify-between">
+        <span className="text-[20px] font-bold">#{orderNo}</span>
+        <span className="font-bold">{station === "bar" ? t("บาร์") : t("ครัว")}</span>
+      </div>
+      <div className="text-[16px] font-bold">{where}</div>
+      <div>{fmtDateTime(at)}</div>
+      <Rule />
+      {items.map((i) => (
+        <div key={i.id} className="mb-2">
+          <div className="text-[16px] font-bold">
+            {i.qty} x {i.name}
+            {i.variantName ? ` (${i.variantName})` : ""}
+          </div>
+          {i.modifiers.length > 0 && <div className="pl-4">+ {i.modifiers.map((m) => m.name).join(", ")}</div>}
+          {i.note && <div className="pl-4 font-bold">** {i.note}</div>}
+        </div>
+      ))}
     </div>
   );
 }

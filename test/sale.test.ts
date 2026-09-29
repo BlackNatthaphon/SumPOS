@@ -16,6 +16,10 @@ const base: Sale = {
   ],
   subtotal: 9000,
   discount: 0,
+  promoDiscount: 0,
+  promotions: [],
+  couponCode: null,
+  customerPhone: null,
   serviceCharge: 0,
   vat: 589,
   total: 9000,
@@ -39,6 +43,13 @@ describe("saleProblem", () => {
 
   it("rejects a total that matches neither VAT mode", () => {
     expect(saleProblem({ ...base, total: 5000 })).toBe("ยอดสุทธิไม่ตรง");
+  });
+
+  it("accepts promotions that add up and rejects ones that don't", () => {
+    const promo = { ...base, promoDiscount: 1000, promotions: [{ id: "x", name: "ลด 10 บาท", amount: 1000 }], total: 8000, vat: 523, payment: { method: "cash" as const, received: 8000, change: 0, ref: null } };
+    expect(saleProblem(promo)).toBeNull();
+    expect(saleProblem({ ...promo, promotions: [] })).toBe("ยอดโปรโมชันไม่ตรง");
+    expect(saleProblem({ ...promo, discount: 8500 })).toBe("ส่วนลดเกินยอด");
   });
 
   it("checks cash change", () => {
