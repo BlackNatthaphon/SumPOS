@@ -9,6 +9,7 @@ import { useTenant } from "../../lib/auth";
 import { Button, Card, cx, Empty, PageHeader } from "../../components/ui";
 import { ColumnChart } from "../../components/ColumnChart";
 import { DateRange, PRESETS, type Range } from "../../components/DateRange";
+import { t, LOCALE } from "../../lib/i18n";
 
 interface Summary {
   totals: { orders: number; subtotal: number; discount: number; serviceCharge: number; voidCount: number; voidAmount: number };
@@ -18,7 +19,7 @@ interface Summary {
   daily: { day: string; count: number; amount: number; netSales: number; gp: number; cogs: number }[];
   hourly: { hour: number; count: number; amount: number }[];
   byProduct: { productId: string; name: string; qty: number; amount: number }[];
-  byCategory: { name: string; qty: number; amount: number }[];
+  byCategory: { name: string | null; qty: number; amount: number }[];
   byStaff: { name: string; count: number; amount: number }[];
   shrinkage: { type: "waste" | "adjust" | "count"; cost: number }[];
   expenses: { category: string; amount: number; count: number }[];
@@ -26,10 +27,10 @@ interface Summary {
 }
 
 const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
-const axisBaht = (satang: number) => `฿${compact.format(satang / 100)}`;
+const axisBaht = (satang: number) => t("฿{0}", compact.format(satang / 100));
 const pct = (n: number | null) => (n === null ? "—" : `${(n * 100).toFixed(1)}%`);
-const shortDay = new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "short", timeZone: "UTC" });
-const SHRINK_LABEL = { waste: "ของเสีย", adjust: "ปรับยอด", count: "ส่วนต่างตรวจนับ" };
+const shortDay = new Intl.DateTimeFormat(LOCALE, { day: "numeric", month: "short", timeZone: "UTC" });
+const SHRINK_LABEL = { waste: t("ของเสีย"), adjust: t("ปรับยอด"), count: t("ส่วนต่างตรวจนับ") };
 
 export function ReportsPage() {
   const [range, setRange] = useState<Range>(PRESETS.find((p) => p.key === "7d")!.range());
@@ -48,9 +49,9 @@ export function ReportsPage() {
     const { orders } = await api.get<{ orders: Record<string, string | number | null>[] }>(`/reports/orders?${qs}`);
     downloadCsv(
       `${fileBase}_bills.csv`,
-      ["เลขที่ใบเสร็จ", "ออเดอร์", "สถานะ", "เวลาเปิด", "เวลาชำระ", "ช่องทาง", "โต๊ะ", "ยอดก่อนส่วนลด", "ส่วนลด", "Service", "VAT", "ยอดสุทธิ", "GP", "ชำระโดย", "เหตุผลยกเลิก"],
+      [t("เลขที่ใบเสร็จ"), t("ออเดอร์"), t("สถานะ"), t("เวลาเปิด"), t("เวลาชำระ"), t("ช่องทาง"), t("โต๊ะ"), t("ยอดก่อนส่วนลด"), t("ส่วนลด"), "Service", "VAT", t("ยอดสุทธิ"), "GP", t("ชำระโดย"), t("เหตุผลยกเลิก")],
       orders.map((o) => [
-        o.receiptNo, o.orderNo, o.status === "paid" ? "ชำระแล้ว" : "ยกเลิก", fmtDateTime(Number(o.createdAt)), o.paidAt ? fmtDateTime(Number(o.paidAt)) : "",
+        o.receiptNo, o.orderNo, o.status === "paid" ? t("ชำระแล้ว") : t("ยกเลิก"), fmtDateTime(Number(o.createdAt)), o.paidAt ? fmtDateTime(Number(o.paidAt)) : "",
         o.channel, o.table, csvBaht(Number(o.subtotal)), csvBaht(Number(o.discount)), csvBaht(Number(o.serviceCharge)), csvBaht(Number(o.vat)),
         csvBaht(Number(o.total)), csvBaht(Number(o.gp)), o.method, o.voidReason,
       ]),
@@ -61,44 +62,44 @@ export function ReportsPage() {
 
   return (
     <>
-      <PageHeader title="รายงาน" />
+      <PageHeader title={t("รายงาน")} />
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <DateRange value={range} onChange={setRange} />
-        {isFetching && <span className="text-sm text-muted">กำลังโหลด…</span>}
+        {isFetching && <span className="text-sm text-muted">{t("กำลังโหลด…")}</span>}
       </div>
       {error && <p className="text-danger">{error.message}</p>}
 
       {s && (
         <div className={cx("space-y-5 transition-opacity", isFetching && "opacity-60")}>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-            <Tile label="ยอดขาย (รวม VAT)" value={baht(s.pnl.sales)} />
-            <Tile label="จำนวนบิล" value={s.totals.orders.toLocaleString("th-TH")} sub={s.totals.voidCount ? `ยกเลิก ${s.totals.voidCount} บิล` : undefined} />
-            <Tile label="เฉลี่ยต่อบิล" value={baht(s.totals.orders ? Math.round(s.pnl.sales / s.totals.orders) : 0)} />
-            <Tile label="กำไรขั้นต้น" value={baht(s.pnl.grossProfit)} sub={`${pct(s.pnl.grossMargin)} ของยอดขายสุทธิ`} />
-            <Tile label="กำไรสุทธิ" value={baht(s.pnl.netProfit)} sub={`${pct(s.pnl.netMargin)} ของยอดขายสุทธิ`} tone={s.pnl.netProfit < 0 ? "danger" : undefined} />
+            <Tile label={t("ยอดขาย (รวม VAT)")} value={baht(s.pnl.sales)} />
+            <Tile label={t("จำนวนบิล")} value={s.totals.orders.toLocaleString(LOCALE)} sub={s.totals.voidCount ? t("ยกเลิก {0} บิล", s.totals.voidCount) : undefined} />
+            <Tile label={t("เฉลี่ยต่อบิล")} value={baht(s.totals.orders ? Math.round(s.pnl.sales / s.totals.orders) : 0)} />
+            <Tile label={t("กำไรขั้นต้น")} value={baht(s.pnl.grossProfit)} sub={t("{0} ของยอดขายสุทธิ", pct(s.pnl.grossMargin))} />
+            <Tile label={t("กำไรสุทธิ")} value={baht(s.pnl.netProfit)} sub={t("{0} ของยอดขายสุทธิ", pct(s.pnl.netMargin))} tone={s.pnl.netProfit < 0 ? "danger" : undefined} />
           </div>
 
           <div className="grid gap-5 lg:grid-cols-[1fr_22rem]">
             <Card>
               <div className="mb-3 flex items-center justify-between gap-2">
-                <h2 className="font-semibold">{days.length > 1 ? "ยอดขายรายวัน" : "ยอดขายตามชั่วโมง"}</h2>
+                <h2 className="font-semibold">{days.length > 1 ? t("ยอดขายรายวัน") : t("ยอดขายตามชั่วโมง")}</h2>
                 <Button variant="ghost" size="sm" onClick={() => setShowTable(!showTable)}>
-                  {showTable ? "ดูกราฟ" : "ดูเป็นตาราง"}
+                  {showTable ? t("ดูกราฟ") : t("ดูเป็นตาราง")}
                 </Button>
               </div>
               {s.totals.orders === 0 ? (
-                <Empty>ไม่มียอดขายในช่วงนี้</Empty>
+                <Empty>{t("ไม่มียอดขายในช่วงนี้")}</Empty>
               ) : showTable ? (
                 <DailyTable days={days} />
               ) : days.length > 1 ? (
                 <ColumnChart
-                  ariaLabel="ยอดขายรายวัน"
+                  ariaLabel={t("ยอดขายรายวัน")}
                   formatValue={axisBaht}
                   columns={days.map((d) => ({
                     key: d.day,
                     label: shortDay.format(Date.parse(d.day)),
                     value: d.amount,
-                    detail: [shortDay.format(Date.parse(d.day)), `ยอดขาย ${baht(d.amount)}`, `${d.count} บิล`],
+                    detail: [shortDay.format(Date.parse(d.day)), t("ยอดขาย {0}", baht(d.amount)), t("{0} บิล", d.count)],
                   }))}
                 />
               ) : (
@@ -107,78 +108,78 @@ export function ReportsPage() {
             </Card>
 
             <Card>
-              <h2 className="mb-3 font-semibold">กำไร-ขาดทุน</h2>
+              <h2 className="mb-3 font-semibold">{t("กำไร-ขาดทุน")}</h2>
               <Statement pnl={s.pnl} />
             </Card>
           </div>
 
           {days.length > 1 && s.totals.orders > 0 && (
             <Card>
-              <h2 className="mb-3 font-semibold">ช่วงเวลาขายดี (รวมทุกวัน)</h2>
+              <h2 className="mb-3 font-semibold">{t("ช่วงเวลาขายดี (รวมทุกวัน)")}</h2>
               <HourlyChart hourly={s.hourly} />
             </Card>
           )}
 
           <div className="grid gap-5 md:grid-cols-2">
             <Breakdown
-              title="ช่องทางขาย"
-              rows={s.byChannel.map((c) => ({ label: c.name, value: c.amount, sub: `${c.count} บิล${c.gp ? ` · GP ${baht(c.gp)}` : ""}` }))}
+              title={t("ช่องทางขาย")}
+              rows={s.byChannel.map((c) => ({ label: c.name, value: c.amount, sub: t("{0} บิล{1}", c.count, c.gp ? ` · GP ${baht(c.gp)}` : "") }))}
             />
-            <Breakdown title="วิธีชำระเงิน" rows={s.byMethod.map((m) => ({ label: PAY_LABEL[m.method] ?? m.method, value: m.amount, sub: `${m.count} บิล` }))} />
-            <Breakdown title="หมวดหมู่" note="ยอดก่อนส่วนลดท้ายบิล" rows={s.byCategory.map((c) => ({ label: c.name, value: c.amount, sub: `${c.qty} รายการ` }))} />
-            <Breakdown title="พนักงานรับชำระ" rows={s.byStaff.map((x) => ({ label: x.name, value: x.amount, sub: `${x.count} บิล` }))} />
+            <Breakdown title={t("วิธีชำระเงิน")} rows={s.byMethod.map((m) => ({ label: PAY_LABEL[m.method] ?? m.method, value: m.amount, sub: t("{0} บิล", m.count) }))} />
+            <Breakdown title={t("หมวดหมู่")} note={t("ยอดก่อนส่วนลดท้ายบิล")} rows={s.byCategory.map((c) => ({ label: c.name ?? t("ไม่มีหมวด"), value: c.amount, sub: t("{0} รายการ", c.qty) }))} />
+            <Breakdown title={t("พนักงานรับชำระ")} rows={s.byStaff.map((x) => ({ label: x.name, value: x.amount, sub: t("{0} บิล", x.count) }))} />
           </div>
 
           <Card>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-semibold">เมนูขายดี</h2>
+              <h2 className="font-semibold">{t("เมนูขายดี")}</h2>
               <div className="flex gap-2">
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => downloadCsv(`${fileBase}_menu.csv`, ["เมนู", "จำนวน", "ยอดขาย (ก่อนส่วนลดท้ายบิล)"], s.byProduct.map((p) => [p.name, p.qty, csvBaht(p.amount)]))}
+                  onClick={() => downloadCsv(`${fileBase}_menu.csv`, [t("เมนู"), t("จำนวน"), t("ยอดขาย (ก่อนส่วนลดท้ายบิล)")], s.byProduct.map((p) => [p.name, p.qty, csvBaht(p.amount)]))}
                 >
-                  ส่งออก CSV
+                  {t("ส่งออก CSV")}
                 </Button>
               </div>
             </div>
-            <BarTable rows={(allProducts ? s.byProduct : s.byProduct.slice(0, 10)).map((p) => ({ label: p.name, value: p.amount, sub: `${p.qty} ที่` }))} />
+            <BarTable rows={(allProducts ? s.byProduct : s.byProduct.slice(0, 10)).map((p) => ({ label: p.name, value: p.amount, sub: t("{0} ที่", p.qty) }))} />
             {s.byProduct.length > 10 && (
               <Button variant="ghost" size="sm" className="mt-2" onClick={() => setAllProducts(!allProducts)}>
-                {allProducts ? "แสดง 10 อันดับ" : `แสดงทั้งหมด (${s.byProduct.length})`}
+                {allProducts ? t("แสดง 10 อันดับ") : t("แสดงทั้งหมด ({0})", s.byProduct.length)}
               </Button>
             )}
           </Card>
 
           <div className="grid gap-5 md:grid-cols-2">
-            <Breakdown title="ค่าใช้จ่าย" rows={s.expenses.map((e) => ({ label: e.category, value: e.amount, sub: `${e.count} รายการ` }))} empty="ยังไม่มีค่าใช้จ่ายในช่วงนี้" />
+            <Breakdown title={t("ค่าใช้จ่าย")} rows={s.expenses.map((e) => ({ label: e.category, value: e.amount, sub: t("{0} รายการ", e.count) }))} empty={t("ยังไม่มีค่าใช้จ่ายในช่วงนี้")} />
             <Card>
-              <h2 className="mb-3 font-semibold">สต็อก</h2>
+              <h2 className="mb-3 font-semibold">{t("สต็อก")}</h2>
               <div className="space-y-2 text-sm">
-                <Line l={`ซื้อวัตถุดิบเข้า (${s.purchases.count} บิล)`} r={baht(s.purchases.amount)} />
+                <Line l={t("ซื้อวัตถุดิบเข้า ({0} บิล)", s.purchases.count)} r={baht(s.purchases.amount)} />
                 {s.shrinkage.map((x) => (
                   <Line key={x.type} l={SHRINK_LABEL[x.type]} r={x.cost >= 0 ? `-${baht(x.cost)}` : `+${baht(-x.cost)}`} />
                 ))}
-                <p className="pt-2 text-xs text-muted">ค่าซื้อวัตถุดิบไม่นับเป็นค่าใช้จ่ายในงบ เพราะคิดเป็นต้นทุนเมื่อขายออกไปแล้ว (COGS)</p>
+                <p className="pt-2 text-xs text-muted">{t("ค่าซื้อวัตถุดิบไม่นับเป็นค่าใช้จ่ายในงบ เพราะคิดเป็นต้นทุนเมื่อขายออกไปแล้ว (COGS)")}</p>
               </div>
             </Card>
           </div>
 
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" onClick={exportOrders}>
-              ส่งออกรายการบิล (CSV)
+              {t("ส่งออกรายการบิล (CSV)")}
             </Button>
             <Button
               variant="secondary"
               onClick={() =>
                 downloadCsv(
                   `${fileBase}_daily.csv`,
-                  ["วันที่", "บิล", "ยอดขาย (รวม VAT)", "ยอดขายสุทธิ (ไม่รวม VAT)", "ต้นทุนวัตถุดิบ", "GP", "กำไรขั้นต้น"],
+                  [t("วันที่"), t("บิล"), t("ยอดขาย (รวม VAT)"), t("ยอดขายสุทธิ (ไม่รวม VAT)"), t("ต้นทุนวัตถุดิบ"), "GP", t("กำไรขั้นต้น")],
                   days.map((d) => [d.day, d.count, csvBaht(d.amount), csvBaht(d.netSales), csvBaht(d.cogs), csvBaht(d.gp), csvBaht(d.netSales - d.cogs - d.gp)]),
                 )
               }
             >
-              ส่งออกสรุปรายวัน (CSV)
+              {t("ส่งออกสรุปรายวัน (CSV)")}
             </Button>
           </div>
         </div>
@@ -210,20 +211,20 @@ function Statement({ pnl }: { pnl: Pnl }) {
   const neg = (n: number) => (n ? `-${baht(n)}` : baht(0));
   return (
     <div className="space-y-1.5 text-sm">
-      <Line l="ยอดขาย (รวม VAT)" r={baht(pnl.sales)} />
-      <Line l="หัก VAT ขาย" r={neg(pnl.vat)} indent />
-      <Line l="ยอดขายสุทธิ" r={baht(pnl.netSales)} bold />
-      <Line l="ต้นทุนวัตถุดิบ (ตามสูตร)" r={neg(pnl.cogs)} indent />
-      <Line l="ค่า GP Delivery" r={neg(pnl.gp)} indent />
+      <Line l={t("ยอดขาย (รวม VAT)")} r={baht(pnl.sales)} />
+      <Line l={t("หัก VAT ขาย")} r={neg(pnl.vat)} indent />
+      <Line l={t("ยอดขายสุทธิ")} r={baht(pnl.netSales)} bold />
+      <Line l={t("ต้นทุนวัตถุดิบ (ตามสูตร)")} r={neg(pnl.cogs)} indent />
+      <Line l={t("ค่า GP Delivery")} r={neg(pnl.gp)} indent />
       <div className="border-t border-line pt-1.5">
-        <Line l="กำไรขั้นต้น" r={baht(pnl.grossProfit)} bold />
+        <Line l={t("กำไรขั้นต้น")} r={baht(pnl.grossProfit)} bold />
       </div>
-      <Line l="ของเสีย / ส่วนต่างสต็อก" r={pnl.shrinkage >= 0 ? neg(pnl.shrinkage) : `+${baht(-pnl.shrinkage)}`} indent />
-      <Line l="ค่าใช้จ่ายดำเนินงาน" r={neg(pnl.expenses)} indent />
+      <Line l={t("ของเสีย / ส่วนต่างสต็อก")} r={pnl.shrinkage >= 0 ? neg(pnl.shrinkage) : `+${baht(-pnl.shrinkage)}`} indent />
+      <Line l={t("ค่าใช้จ่ายดำเนินงาน")} r={neg(pnl.expenses)} indent />
       <div className="border-t border-line pt-1.5">
-        <Line l="กำไรสุทธิ" r={baht(pnl.netProfit)} bold />
+        <Line l={t("กำไรสุทธิ")} r={baht(pnl.netProfit)} bold />
       </div>
-      {pnl.sales > 0 && pnl.cogs === 0 && <p className="pt-2 text-xs text-warn">ต้นทุนเป็น 0 — ตั้งสูตรอาหารและรับของเข้าสต็อกเพื่อให้คำนวณกำไรได้จริง</p>}
+      {pnl.sales > 0 && pnl.cogs === 0 && <p className="pt-2 text-xs text-warn">{t("ต้นทุนเป็น 0 — ตั้งสูตรอาหารและรับของเข้าสต็อกเพื่อให้คำนวณกำไรได้จริง")}</p>}
     </div>
   );
 }
@@ -235,7 +236,7 @@ function HourlyChart({ hourly }: { hourly: Summary["hourly"] }) {
   const hours = Array.from({ length: to - from + 1 }, (_, i) => from + i);
   return (
     <ColumnChart
-      ariaLabel="ยอดขายตามชั่วโมง"
+      ariaLabel={t("ยอดขายตามชั่วโมง")}
       formatValue={axisBaht}
       columns={hours.map((h) => {
         const x = hourly.find((y) => y.hour === h);
@@ -243,7 +244,7 @@ function HourlyChart({ hourly }: { hourly: Summary["hourly"] }) {
           key: String(h),
           label: `${String(h).padStart(2, "0")}:00`,
           value: x?.amount ?? 0,
-          detail: [`${String(h).padStart(2, "0")}:00–${String(h).padStart(2, "0")}:59`, `ยอดขาย ${baht(x?.amount ?? 0)}`, `${x?.count ?? 0} บิล`],
+          detail: [`${String(h).padStart(2, "0")}:00–${String(h).padStart(2, "0")}:59`, t("ยอดขาย {0}", baht(x?.amount ?? 0)), t("{0} บิล", x?.count ?? 0)],
         };
       })}
     />
@@ -256,11 +257,11 @@ function DailyTable({ days }: { days: { day: string; count: number; amount: numb
       <table className="w-full text-sm">
         <thead className="sticky top-0 bg-surface text-left text-muted">
           <tr>
-            <th className="py-2">วันที่</th>
-            <th className="py-2 text-right">บิล</th>
-            <th className="py-2 text-right">ยอดขาย</th>
-            <th className="py-2 text-right">ต้นทุน</th>
-            <th className="py-2 text-right">กำไรขั้นต้น</th>
+            <th className="py-2">{t("วันที่")}</th>
+            <th className="py-2 text-right">{t("บิล")}</th>
+            <th className="py-2 text-right">{t("ยอดขาย")}</th>
+            <th className="py-2 text-right">{t("ต้นทุน")}</th>
+            <th className="py-2 text-right">{t("กำไรขั้นต้น")}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-line tabular-nums">
@@ -303,7 +304,7 @@ function BarTable({ rows }: { rows: Row[] }) {
   );
 }
 
-function Breakdown({ title, rows, note, empty = "ไม่มีข้อมูล" }: { title: string; rows: Row[]; note?: string; empty?: string }) {
+function Breakdown({ title, rows, note, empty = t("ไม่มีข้อมูล") }: { title: string; rows: Row[]; note?: string; empty?: string }) {
   return (
     <Card>
       <h2 className="font-semibold">{title}</h2>

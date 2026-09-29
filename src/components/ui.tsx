@@ -1,4 +1,5 @@
 import { useEffect, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
+import { t } from "../lib/i18n";
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
@@ -31,7 +32,7 @@ export function Button({
         className,
       )}
     >
-      {loading ? "กำลังทำงาน…" : children}
+      {loading ? t("กำลังทำงาน…") : children}
     </button>
   );
 }
@@ -95,7 +96,7 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
       >
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-semibold">{title}</h2>
-          <button onClick={onClose} className="rounded-lg p-1 text-muted hover:bg-surface-2" aria-label="ปิด">
+          <button onClick={onClose} className="rounded-lg p-1 text-muted hover:bg-surface-2" aria-label={t("ปิด")}>
             ✕
           </button>
         </div>

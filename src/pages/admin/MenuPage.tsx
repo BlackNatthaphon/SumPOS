@@ -6,6 +6,7 @@ import { useMenu } from "../../lib/queries";
 import { baht } from "../../lib/format";
 import type { Category, ModifierGroup, Product } from "../../lib/types";
 import { Badge, Button, cx, Empty, ErrorText, Field, Input, Modal, PageHeader, Select } from "../../components/ui";
+import { t } from "../../lib/i18n";
 
 type Tab = "products" | "categories" | "modifiers";
 const bahtStr = (satang: number) => String(satang / 100);
@@ -29,18 +30,18 @@ export function MenuPage() {
   const [editCategory, setEditCategory] = useState<Category | "new" | null>(null);
   const [editGroup, setEditGroup] = useState<ModifierGroup | "new" | null>(null);
 
-  const addLabel = { products: "เพิ่มเมนู", categories: "เพิ่มหมวดหมู่", modifiers: "เพิ่มกลุ่มตัวเลือก" }[tab];
+  const addLabel = { products: t("เพิ่มเมนู"), categories: t("เพิ่มหมวดหมู่"), modifiers: t("เพิ่มกลุ่มตัวเลือก") }[tab];
   const onAdd = () => (tab === "products" ? setEditProduct("new") : tab === "categories" ? setEditCategory("new") : setEditGroup("new"));
 
   return (
     <>
-      <PageHeader title="เมนูอาหาร" actions={<Button onClick={onAdd}>{addLabel}</Button>} />
+      <PageHeader title={t("เมนูอาหาร")} actions={<Button onClick={onAdd}>{addLabel}</Button>} />
       <div className="mb-4 flex gap-2">
         {(
           [
-            ["products", "เมนู"],
-            ["categories", "หมวดหมู่"],
-            ["modifiers", "ตัวเลือกเสริม"],
+            ["products", t("เมนู")],
+            ["categories", t("หมวดหมู่")],
+            ["modifiers", t("ตัวเลือกเสริม")],
           ] as const
         ).map(([k, l]) => (
           <button key={k} onClick={() => setTab(k)} className={cx("h-10 rounded-full px-4", tab === k ? "bg-fg text-bg" : "border border-line bg-surface")}>
@@ -51,11 +52,11 @@ export function MenuPage() {
 
       {menu && tab === "products" && (
         <List
-          empty="ยังไม่มีเมนู"
+          empty={t("ยังไม่มีเมนู")}
           rows={menu.products.map((p) => ({
             key: p.id,
             title: p.name,
-            sub: [menu.categories.find((c) => c.id === p.categoryId)?.name ?? "ไม่มีหมวด", p.variants.length ? `${p.variants.length} แบบ` : null].filter(Boolean).join(" · "),
+            sub: [menu.categories.find((c) => c.id === p.categoryId)?.name ?? t("ไม่มีหมวด"), p.variants.length ? t("{0} แบบ", p.variants.length) : null].filter(Boolean).join(" · "),
             right: baht(p.price),
             inactive: !p.active,
             onClick: () => setEditProduct(p),
@@ -64,12 +65,12 @@ export function MenuPage() {
       )}
       {menu && tab === "categories" && (
         <List
-          empty="ยังไม่มีหมวดหมู่"
+          empty={t("ยังไม่มีหมวดหมู่")}
           rows={menu.categories.map((c) => ({
             key: c.id,
             title: c.name,
-            sub: c.station === "bar" ? "ส่งไปบาร์" : "ส่งไปครัว",
-            right: `${menu.products.filter((p) => p.categoryId === c.id).length} เมนู`,
+            sub: c.station === "bar" ? t("ส่งไปบาร์") : t("ส่งไปครัว"),
+            right: t("{0} เมนู", menu.products.filter((p) => p.categoryId === c.id).length),
             inactive: !c.active,
             onClick: () => setEditCategory(c),
           }))}
@@ -77,12 +78,12 @@ export function MenuPage() {
       )}
       {menu && tab === "modifiers" && (
         <List
-          empty="ยังไม่มีกลุ่มตัวเลือก"
+          empty={t("ยังไม่มีกลุ่มตัวเลือก")}
           rows={menu.modifierGroups.map((g) => ({
             key: g.id,
             title: g.name,
             sub: g.modifiers.map((m) => m.name).join(", "),
-            right: g.minSelect > 0 ? "บังคับเลือก" : "ไม่บังคับ",
+            right: g.minSelect > 0 ? t("บังคับเลือก") : t("ไม่บังคับ"),
             onClick: () => setEditGroup(g),
           }))}
         />
@@ -105,7 +106,7 @@ function List({ rows, empty }: { empty: string; rows: { key: string; title: stri
         <li key={r.key}>
           <button onClick={r.onClick} className="flex w-full items-center justify-between gap-3 p-3 text-left hover:bg-surface-2">
             <span className="min-w-0">
-              <span className="font-medium">{r.title}</span> {r.inactive && <Badge tone="danger">ปิดขาย</Badge>}
+              <span className="font-medium">{r.title}</span> {r.inactive && <Badge tone="danger">{t("ปิดขาย")}</Badge>}
               {r.sub && <span className="block truncate text-sm text-muted">{r.sub}</span>}
             </span>
             {r.right && <span className="shrink-0 tabular-nums text-muted">{r.right}</span>}
@@ -120,12 +121,12 @@ function Actions({ save, onDelete }: { save: ReturnType<typeof useSave>; onDelet
   return (
     <div className="flex gap-2 pt-2">
       {onDelete && (
-        <Button type="button" variant="ghost" className="text-danger" onClick={() => confirm("ยืนยันการลบ?") && onDelete()}>
-          ลบ
+        <Button type="button" variant="ghost" className="text-danger" onClick={() => confirm(t("ยืนยันการลบ?")) && onDelete()}>
+          {t("ลบ")}
         </Button>
       )}
       <Button type="submit" className="flex-1" loading={save.isPending}>
-        บันทึก
+        {t("บันทึก")}
       </Button>
     </div>
   );
@@ -159,7 +160,7 @@ function ProductForm({ product, categories, groups, onClose }: { product: Produc
     });
 
   return (
-    <Modal open onClose={onClose} title={product ? "แก้ไขเมนู" : "เพิ่มเมนู"} wide>
+    <Modal open onClose={onClose} title={product ? t("แก้ไขเมนู") : t("เพิ่มเมนู")} wide>
       <form
         className="space-y-4"
         onSubmit={(e) => {
@@ -168,12 +169,12 @@ function ProductForm({ product, categories, groups, onClose }: { product: Produc
         }}
       >
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="ชื่อเมนู">
+          <Field label={t("ชื่อเมนู")}>
             <Input required autoFocus value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
           </Field>
-          <Field label="หมวดหมู่">
+          <Field label={t("หมวดหมู่")}>
             <Select value={f.categoryId} onChange={(e) => setF({ ...f, categoryId: e.target.value })}>
-              <option value="">— ไม่มี —</option>
+              <option value="">{t("— ไม่มี —")}</option>
               {categories.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -181,35 +182,35 @@ function ProductForm({ product, categories, groups, onClose }: { product: Produc
               ))}
             </Select>
           </Field>
-          <Field label="ราคา (บาท)">
+          <Field label={t("ราคา (บาท)")}>
             <Input required type="number" min={0} step="0.01" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} />
           </Field>
-          <Field label="SKU / รหัส (ไม่บังคับ)">
+          <Field label={t("SKU / รหัส (ไม่บังคับ)")}>
             <Input value={f.sku} onChange={(e) => setF({ ...f, sku: e.target.value })} />
           </Field>
         </div>
 
         <fieldset>
-          <legend className="mb-2 text-sm font-medium">ขนาด / แบบ (เช่น ร้อน/เย็น/ปั่น) — ราคาบวกเพิ่มจากราคาหลัก</legend>
+          <legend className="mb-2 text-sm font-medium">{t("ขนาด / แบบ (เช่น ร้อน/เย็น/ปั่น) — ราคาบวกเพิ่มจากราคาหลัก")}</legend>
           <div className="space-y-2">
             {f.variants.map((v, i) => (
               <div key={i} className="flex gap-2">
-                <Input placeholder="ชื่อ" value={v.name} onChange={(e) => setF({ ...f, variants: f.variants.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) })} />
-                <Input className="w-32" type="number" step="0.01" placeholder="+บาท" value={v.priceDelta} onChange={(e) => setF({ ...f, variants: f.variants.map((x, j) => (j === i ? { ...x, priceDelta: e.target.value } : x)) })} />
-                <Button type="button" variant="ghost" onClick={() => setF({ ...f, variants: f.variants.filter((_, j) => j !== i) })} aria-label="ลบ">
+                <Input placeholder={t("ชื่อ")} value={v.name} onChange={(e) => setF({ ...f, variants: f.variants.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) })} />
+                <Input className="w-32" type="number" step="0.01" placeholder={t("+บาท")} value={v.priceDelta} onChange={(e) => setF({ ...f, variants: f.variants.map((x, j) => (j === i ? { ...x, priceDelta: e.target.value } : x)) })} />
+                <Button type="button" variant="ghost" onClick={() => setF({ ...f, variants: f.variants.filter((_, j) => j !== i) })} aria-label={t("ลบ")}>
                   ✕
                 </Button>
               </div>
             ))}
             <Button type="button" variant="secondary" size="sm" onClick={() => setF({ ...f, variants: [...f.variants, { id: undefined, name: "", priceDelta: "0" }] })}>
-              + เพิ่มแบบ
+              {t("+ เพิ่มแบบ")}
             </Button>
           </div>
         </fieldset>
 
         {groups.length > 0 && (
           <fieldset>
-            <legend className="mb-2 text-sm font-medium">ตัวเลือกเสริม</legend>
+            <legend className="mb-2 text-sm font-medium">{t("ตัวเลือกเสริม")}</legend>
             <div className="flex flex-wrap gap-3">
               {groups.map((g) => (
                 <label key={g.id} className="flex items-center gap-2">
@@ -230,7 +231,7 @@ function ProductForm({ product, categories, groups, onClose }: { product: Produc
 
         <label className="flex items-center gap-2">
           <input type="checkbox" className="h-4 w-4 accent-brand" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} />
-          เปิดขาย
+          {t("เปิดขาย")}
         </label>
         <ErrorText error={save.error} />
         <Actions save={save} onDelete={product ? () => save.mutate({ method: "del", path: `/menu/products/${product.id}` }) : undefined} />
@@ -243,7 +244,7 @@ function CategoryForm({ category, onClose }: { category: Category | null; onClos
   const save = useSave(onClose);
   const [f, setF] = useState({ name: category?.name ?? "", station: category?.station ?? "kitchen", sort: category?.sort ?? 0, active: category?.active ?? true });
   return (
-    <Modal open onClose={onClose} title={category ? "แก้ไขหมวดหมู่" : "เพิ่มหมวดหมู่"}>
+    <Modal open onClose={onClose} title={category ? t("แก้ไขหมวดหมู่") : t("เพิ่มหมวดหมู่")}>
       <form
         className="space-y-4"
         onSubmit={(e) => {
@@ -251,21 +252,21 @@ function CategoryForm({ category, onClose }: { category: Category | null; onClos
           save.mutate({ method: category ? "put" : "post", path: category ? `/menu/categories/${category.id}` : "/menu/categories", body: f });
         }}
       >
-        <Field label="ชื่อหมวดหมู่">
+        <Field label={t("ชื่อหมวดหมู่")}>
           <Input required autoFocus value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
         </Field>
-        <Field label="ส่งออเดอร์ไปที่">
+        <Field label={t("ส่งออเดอร์ไปที่")}>
           <Select value={f.station} onChange={(e) => setF({ ...f, station: e.target.value as "kitchen" | "bar" })}>
-            <option value="kitchen">ครัว</option>
-            <option value="bar">บาร์เครื่องดื่ม</option>
+            <option value="kitchen">{t("ครัว")}</option>
+            <option value="bar">{t("บาร์เครื่องดื่ม")}</option>
           </Select>
         </Field>
-        <Field label="ลำดับ">
+        <Field label={t("ลำดับ")}>
           <Input type="number" value={f.sort} onChange={(e) => setF({ ...f, sort: Number(e.target.value) })} />
         </Field>
         <label className="flex items-center gap-2">
           <input type="checkbox" className="h-4 w-4 accent-brand" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} />
-          แสดงในหน้าขาย
+          {t("แสดงในหน้าขาย")}
         </label>
         <ErrorText error={save.error} />
         <Actions save={save} onDelete={category ? () => save.mutate({ method: "del", path: `/menu/categories/${category.id}` }) : undefined} />
@@ -283,7 +284,7 @@ function GroupForm({ group, onClose }: { group: ModifierGroup | null; onClose: (
     modifiers: group?.modifiers.map((m) => ({ id: m.id as string | undefined, name: m.name, priceDelta: bahtStr(m.priceDelta) })) ?? [{ id: undefined, name: "", priceDelta: "0" }],
   });
   return (
-    <Modal open onClose={onClose} title={group ? "แก้ไขกลุ่มตัวเลือก" : "เพิ่มกลุ่มตัวเลือก"}>
+    <Modal open onClose={onClose} title={group ? t("แก้ไขกลุ่มตัวเลือก") : t("เพิ่มกลุ่มตัวเลือก")}>
       <form
         className="space-y-4"
         onSubmit={(e) => {
@@ -300,30 +301,30 @@ function GroupForm({ group, onClose }: { group: ModifierGroup | null; onClose: (
           });
         }}
       >
-        <Field label="ชื่อกลุ่ม (เช่น ความหวาน, ท็อปปิ้ง)">
+        <Field label={t("ชื่อกลุ่ม (เช่น ความหวาน, ท็อปปิ้ง)")}>
           <Input required autoFocus value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
         </Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="ต้องเลือกอย่างน้อย">
+          <Field label={t("ต้องเลือกอย่างน้อย")}>
             <Input type="number" min={0} max={20} value={f.minSelect} onChange={(e) => setF({ ...f, minSelect: Number(e.target.value) })} />
           </Field>
-          <Field label="เลือกได้สูงสุด">
+          <Field label={t("เลือกได้สูงสุด")}>
             <Input type="number" min={1} max={20} value={f.maxSelect} onChange={(e) => setF({ ...f, maxSelect: Number(e.target.value) })} />
           </Field>
         </div>
         <fieldset className="space-y-2">
-          <legend className="mb-2 text-sm font-medium">ตัวเลือก</legend>
+          <legend className="mb-2 text-sm font-medium">{t("ตัวเลือก")}</legend>
           {f.modifiers.map((m, i) => (
             <div key={i} className="flex gap-2">
-              <Input placeholder="ชื่อ" value={m.name} onChange={(e) => setF({ ...f, modifiers: f.modifiers.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) })} />
-              <Input className="w-28" type="number" step="0.01" placeholder="+บาท" value={m.priceDelta} onChange={(e) => setF({ ...f, modifiers: f.modifiers.map((x, j) => (j === i ? { ...x, priceDelta: e.target.value } : x)) })} />
-              <Button type="button" variant="ghost" onClick={() => setF({ ...f, modifiers: f.modifiers.filter((_, j) => j !== i) })} aria-label="ลบ">
+              <Input placeholder={t("ชื่อ")} value={m.name} onChange={(e) => setF({ ...f, modifiers: f.modifiers.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) })} />
+              <Input className="w-28" type="number" step="0.01" placeholder={t("+บาท")} value={m.priceDelta} onChange={(e) => setF({ ...f, modifiers: f.modifiers.map((x, j) => (j === i ? { ...x, priceDelta: e.target.value } : x)) })} />
+              <Button type="button" variant="ghost" onClick={() => setF({ ...f, modifiers: f.modifiers.filter((_, j) => j !== i) })} aria-label={t("ลบ")}>
                 ✕
               </Button>
             </div>
           ))}
           <Button type="button" variant="secondary" size="sm" onClick={() => setF({ ...f, modifiers: [...f.modifiers, { id: undefined, name: "", priceDelta: "0" }] })}>
-            + เพิ่มตัวเลือก
+            {t("+ เพิ่มตัวเลือก")}
           </Button>
         </fieldset>
         <ErrorText error={save.error} />

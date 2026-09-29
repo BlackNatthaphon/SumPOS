@@ -6,30 +6,31 @@ import { baht } from "../../lib/format";
 import type { Plan } from "../../lib/types";
 import { Badge, Button, ErrorText, Field, Input, Modal, PageHeader } from "../../components/ui";
 import { useAdminPlans } from "./shared";
+import { t } from "../../lib/i18n";
 
 export function PlansPage() {
   const { data: plans } = useAdminPlans();
   const [edit, setEdit] = useState<Plan | "new" | null>(null);
   return (
     <>
-      <PageHeader title="แพ็กเกจ" actions={<Button onClick={() => setEdit("new")}>เพิ่มแพ็กเกจ</Button>} />
-      <p className="mb-4 text-sm text-muted">แพ็กเกจที่ “เปิดขาย” จะให้ร้านเลือกตอนต่ออายุ แก้ราคาแล้วไม่กระทบรายการที่ชำระไปแล้ว</p>
+      <PageHeader title={t("แพ็กเกจ")} actions={<Button onClick={() => setEdit("new")}>{t("เพิ่มแพ็กเกจ")}</Button>} />
+      <p className="mb-4 text-sm text-muted">{t("แพ็กเกจที่ “เปิดขาย” จะให้ร้านเลือกตอนต่ออายุ แก้ราคาแล้วไม่กระทบรายการที่ชำระไปแล้ว")}</p>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {plans?.map((p) => (
           <button key={p.id} onClick={() => setEdit(p)} className="rounded-xl border border-line bg-surface p-4 text-left hover:border-brand">
             <div className="flex items-center justify-between">
               <span className="text-lg font-semibold">{p.name}</span>
-              {p.active ? <Badge tone="ok">เปิดขาย</Badge> : <Badge>ปิดขาย</Badge>}
+              {p.active ? <Badge tone="ok">{t("เปิดขาย")}</Badge> : <Badge>{t("ปิดขาย")}</Badge>}
             </div>
             <div className="mt-1 text-2xl font-bold tabular-nums">
               {baht(p.priceMonthly)}
-              <span className="text-sm font-normal text-muted">/เดือน</span>
+              <span className="text-sm font-normal text-muted">{t("/เดือน")}</span>
             </div>
             <ul className="mt-3 space-y-0.5 text-sm text-muted">
-              <li>{p.maxBranches} สาขา</li>
-              <li>พนักงาน {p.maxUsers} คน</li>
-              <li>เมนู {p.maxProducts} รายการ</li>
-              <li>ใช้อยู่ {p.tenantCount ?? 0} ร้าน</li>
+              <li>{p.maxBranches}{" "}{t("สาขา")}</li>
+              <li>{t("พนักงาน")}{" "}{p.maxUsers}{" "}{t("คน")}</li>
+              <li>{t("เมนู")}{" "}{p.maxProducts}{" "}{t("รายการ")}</li>
+              <li>{t("ใช้อยู่")}{" "}{p.tenantCount ?? 0}{" "}{t("ร้าน")}</li>
             </ul>
           </button>
         ))}
@@ -62,7 +63,7 @@ function PlanForm({ plan, onClose }: { plan: Plan | null; onClose: () => void })
   });
   const num = (k: "maxBranches" | "maxUsers" | "maxProducts") => (e: { target: { value: string } }) => setF({ ...f, [k]: Number(e.target.value) });
   return (
-    <Modal open onClose={onClose} title={plan ? `แก้ไข ${plan.name}` : "เพิ่มแพ็กเกจ"}>
+    <Modal open onClose={onClose} title={plan ? t("แก้ไข {0}", plan.name) : t("เพิ่มแพ็กเกจ")}>
       <form
         className="space-y-4"
         onSubmit={(e) => {
@@ -71,34 +72,34 @@ function PlanForm({ plan, onClose }: { plan: Plan | null; onClose: () => void })
         }}
       >
         <div className="grid grid-cols-2 gap-3">
-          <Field label="ชื่อ">
+          <Field label={t("ชื่อ")}>
             <Input required autoFocus value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
           </Field>
-          <Field label="รหัส (a-z)">
+          <Field label={t("รหัส (a-z)")}>
             <Input required pattern="[a-z0-9\-]{2,30}" value={f.code} onChange={(e) => setF({ ...f, code: e.target.value.toLowerCase() })} />
           </Field>
         </div>
-        <Field label="ราคาต่อเดือน (บาท)">
+        <Field label={t("ราคาต่อเดือน (บาท)")}>
           <Input required type="number" min={0} step="0.01" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} />
         </Field>
         <div className="grid grid-cols-3 gap-3">
-          <Field label="สาขา">
+          <Field label={t("สาขา")}>
             <Input type="number" min={1} value={f.maxBranches} onChange={num("maxBranches")} />
           </Field>
-          <Field label="พนักงาน">
+          <Field label={t("พนักงาน")}>
             <Input type="number" min={1} value={f.maxUsers} onChange={num("maxUsers")} />
           </Field>
-          <Field label="เมนู">
+          <Field label={t("เมนู")}>
             <Input type="number" min={1} value={f.maxProducts} onChange={num("maxProducts")} />
           </Field>
         </div>
         <label className="flex items-center gap-2">
           <input type="checkbox" className="h-4 w-4 accent-brand" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} />
-          เปิดขาย (ร้านเลือกได้ตอนต่ออายุ)
+          {t("เปิดขาย (ร้านเลือกได้ตอนต่ออายุ)")}
         </label>
         <ErrorText error={m.error} />
         <Button type="submit" className="w-full" loading={m.isPending}>
-          บันทึก
+          {t("บันทึก")}
         </Button>
       </form>
     </Modal>

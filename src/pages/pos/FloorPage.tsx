@@ -10,6 +10,7 @@ import type { Channel } from "../../lib/types";
 import { Badge, Button, cx, ErrorText, Field, Input, Modal } from "../../components/ui";
 import { OpenShiftModal } from "../../components/ShiftModals";
 import { PosHeader } from "./PosHeader";
+import { t } from "../../lib/i18n";
 
 export function FloorPage() {
   const connected = useRealtime();
@@ -30,28 +31,28 @@ export function FloorPage() {
     onSuccess: (r) => navigate(`/pos/order/${r.id}`),
   });
 
-  const tables = (floor.data?.tables ?? []).filter((t) => t.active && (zone === "all" || t.zoneId === zone));
+  const tables = (floor.data?.tables ?? []).filter((it) => it.active && (zone === "all" || it.zoneId === zone));
   const nonTableOrders = openOrders?.filter((o) => !o.tableId) ?? [];
 
   return (
     <div className="flex h-full flex-col">
       <PosHeader connected={connected}>
-        <h1 className="font-semibold">โต๊ะ / ออเดอร์</h1>
+        <h1 className="font-semibold">{t("โต๊ะ / ออเดอร์")}</h1>
       </PosHeader>
 
       {!online && (
         <div className="flex flex-wrap items-center justify-center gap-3 bg-danger/15 px-4 py-2 text-sm">
-          ออฟไลน์ — บิลโต๊ะแก้ไขไม่ได้จนกว่าเน็ตจะกลับมา ใช้ “ขายด่วน” เพื่อขายต่อได้
+          {t("ออฟไลน์ — บิลโต๊ะแก้ไขไม่ได้จนกว่าเน็ตจะกลับมา ใช้ “ขายด่วน” เพื่อขายต่อได้")}
           <Button size="sm" onClick={() => navigate("/pos/quick")}>
-            ไปขายด่วน
+            {t("ไปขายด่วน")}
           </Button>
         </div>
       )}
       {online && !shiftLoading && !shift && (
         <div className="flex items-center justify-center gap-3 bg-warn/15 px-4 py-2 text-sm">
-          ยังไม่ได้เปิดกะ — ต้องเปิดกะก่อนรับชำระเงิน
+          {t("ยังไม่ได้เปิดกะ — ต้องเปิดกะก่อนรับชำระเงิน")}
           <Button size="sm" onClick={() => setShiftModal(true)}>
-            เปิดกะ
+            {t("เปิดกะ")}
           </Button>
         </div>
       )}
@@ -60,7 +61,7 @@ export function FloorPage() {
         <section className="min-h-0 flex-1 overflow-auto p-4">
           <div className="mb-4 flex gap-2 overflow-x-auto">
             <Tab active={zone === "all"} onClick={() => setZone("all")}>
-              ทั้งหมด
+              {t("ทั้งหมด")}
             </Tab>
             {floor.data?.zones.map((z) => (
               <Tab key={z.id} active={zone === z.id} onClick={() => setZone(z.id)}>
@@ -69,26 +70,26 @@ export function FloorPage() {
             ))}
           </div>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-3">
-            {tables.map((t) => {
-              const o = t.openOrder;
+            {tables.map((it) => {
+              const o = it.openOrder;
               return (
                 <button
-                  key={t.id}
+                  key={it.id}
                   disabled={create.isPending}
-                  onClick={() => (o ? navigate(`/pos/order/${o.id}`) : dineIn && create.mutate({ channelId: dineIn.id, tableId: t.id }))}
+                  onClick={() => (o ? navigate(`/pos/order/${o.id}`) : dineIn && create.mutate({ channelId: dineIn.id, tableId: it.id }))}
                   className={cx(
                     "flex aspect-square flex-col items-center justify-center rounded-2xl border-2 p-2 transition",
                     o ? "border-brand bg-brand text-brand-fg" : "border-line bg-surface hover:border-brand",
                   )}
                 >
-                  <span className="text-2xl font-bold">{t.name}</span>
+                  <span className="text-2xl font-bold">{it.name}</span>
                   {o ? (
                     <>
                       <span className="tabular-nums">{baht(o.total)}</span>
-                      <span className="text-xs opacity-80">{minutesAgo(o.createdAt)} นาที</span>
+                      <span className="text-xs opacity-80">{minutesAgo(o.createdAt)}{" "}{t("นาที")}</span>
                     </>
                   ) : (
-                    <span className="text-xs text-muted">{t.seats} ที่นั่ง</span>
+                    <span className="text-xs text-muted">{it.seats}{" "}{t("ที่นั่ง")}</span>
                   )}
                 </button>
               );
@@ -99,7 +100,7 @@ export function FloorPage() {
 
         <aside className="w-full shrink-0 border-t border-line bg-surface p-4 lg:w-80 lg:border-l lg:border-t-0">
           <Button size="lg" className="mb-2 w-full" onClick={() => navigate("/pos/quick")}>
-            ขายด่วน (หน้าเคาน์เตอร์ / ออฟไลน์ได้)
+            {t("ขายด่วน (หน้าเคาน์เตอร์ / ออฟไลน์ได้)")}
           </Button>
           <div className="grid grid-cols-2 gap-2">
             {channels
@@ -116,7 +117,7 @@ export function FloorPage() {
                 </Button>
               ))}
           </div>
-          <h2 className="mb-2 mt-6 font-semibold">ออเดอร์ที่ยังไม่ปิด (ไม่มีโต๊ะ)</h2>
+          <h2 className="mb-2 mt-6 font-semibold">{t("ออเดอร์ที่ยังไม่ปิด (ไม่มีโต๊ะ)")}</h2>
           <ul className="space-y-2">
             {nonTableOrders.map((o) => (
               <li key={o.id}>
@@ -131,7 +132,7 @@ export function FloorPage() {
                 </button>
               </li>
             ))}
-            {nonTableOrders.length === 0 && <li className="text-sm text-muted">ไม่มี</li>}
+            {nonTableOrders.length === 0 && <li className="text-sm text-muted">{t("ไม่มี")}</li>}
           </ul>
         </aside>
       </div>
@@ -171,7 +172,7 @@ function DeliveryOrderModal({
   const [name, setName] = useState("");
   const [ref, setRef] = useState("");
   return (
-    <Modal open onClose={onClose} title={`ออเดอร์ ${channel.name}`}>
+    <Modal open onClose={onClose} title={t("ออเดอร์ {0}", channel.name)}>
       <form
         className="space-y-4"
         onSubmit={(e) => {
@@ -179,14 +180,14 @@ function DeliveryOrderModal({
           onCreate(name.trim() || undefined, ref.trim() || undefined);
         }}
       >
-        <Field label="ชื่อลูกค้า / ไรเดอร์">
+        <Field label={t("ชื่อลูกค้า / ไรเดอร์")}>
           <Input value={name} onChange={(e) => setName(e.target.value)} autoFocus maxLength={100} />
         </Field>
-        <Field label="เลขออเดอร์จากแอป">
+        <Field label={t("เลขออเดอร์จากแอป")}>
           <Input value={ref} onChange={(e) => setRef(e.target.value)} maxLength={100} />
         </Field>
         <Button type="submit" className="w-full" loading={pending}>
-          สร้างออเดอร์
+          {t("สร้างออเดอร์")}
         </Button>
       </form>
     </Modal>

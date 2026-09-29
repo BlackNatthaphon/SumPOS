@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { ModifierGroup, Product } from "../../lib/types";
 import { baht } from "../../lib/format";
 import { Button, cx, Input, Modal } from "../../components/ui";
+import { t } from "../../lib/i18n";
 
 export interface ItemSelection {
   productId: string;
@@ -57,7 +58,7 @@ export function ProductOptionsModal({
       <div className="space-y-5">
         {product.variants.length > 0 && (
           <section>
-            <h3 className="mb-2 font-medium">ขนาด / แบบ</h3>
+            <h3 className="mb-2 font-medium">{t("ขนาด / แบบ")}</h3>
             <div className="flex flex-wrap gap-2">
               {product.variants.map((v) => (
                 <Chip key={v.id} active={variantId === v.id} onClick={() => setVariantId(v.id)}>
@@ -74,8 +75,8 @@ export function ProductOptionsModal({
             <h3 className="mb-2 font-medium">
               {g.name}{" "}
               <span className="text-sm font-normal text-muted">
-                {g.minSelect > 0 ? `(ต้องเลือก ${g.minSelect})` : "(ไม่บังคับ)"}
-                {g.maxSelect > 1 && ` สูงสุด ${g.maxSelect}`}
+                {g.minSelect > 0 ? t("(ต้องเลือก {0})", g.minSelect) : t("(ไม่บังคับ)")}
+                {g.maxSelect > 1 && t(" สูงสุด {0}", g.maxSelect)}
               </span>
             </h3>
             <div className="flex flex-wrap gap-2">
@@ -89,13 +90,13 @@ export function ProductOptionsModal({
           </section>
         ))}
 
-        <Input placeholder="หมายเหตุ เช่น ไม่ใส่ผัก" value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} />
+        <Input placeholder={t("หมายเหตุ เช่น ไม่ใส่ผัก")} value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} />
 
         <div className="flex items-center gap-3">
           <div className="flex items-center rounded-lg border border-line">
-            <button className="h-12 w-12 text-xl" onClick={() => setQty(Math.max(1, qty - 1))} aria-label="ลด">−</button>
+            <button className="h-12 w-12 text-xl" onClick={() => setQty(Math.max(1, qty - 1))} aria-label={t("ลด")}>−</button>
             <span className="w-10 text-center text-lg tabular-nums">{qty}</span>
-            <button className="h-12 w-12 text-xl" onClick={() => setQty(qty + 1)} aria-label="เพิ่ม">+</button>
+            <button className="h-12 w-12 text-xl" onClick={() => setQty(qty + 1)} aria-label={t("เพิ่ม")}>+</button>
           </div>
           <Button
             size="lg"
@@ -104,7 +105,7 @@ export function ProductOptionsModal({
             loading={pending}
             onClick={() => onAdd({ productId: product.id, variantId, modifierIds: mods, qty, note: note.trim() || null })}
           >
-            {unmet ? `เลือก “${unmet.name}”` : `เพิ่ม ${baht(unit * qty)}`}
+            {unmet ? t("เลือก “{0}”", unmet.name) : t("เพิ่ม {0}", baht(unit * qty))}
           </Button>
         </div>
       </div>

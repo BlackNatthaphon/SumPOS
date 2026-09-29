@@ -22,7 +22,12 @@ export async function assertPlanLimit(db: DB, tenant: TenantCtx, kind: "users" |
       : await db.select({ n: count() }).from(schema.products).where(eq(schema.products.tenantId, tenant.id));
   const max = kind === "users" ? plan.maxUsers : plan.maxProducts;
   if (row.n >= max) {
-    fail(402, `แพ็กเกจ ${plan.name} ใช้${kind === "users" ? "พนักงาน" : "เมนู"}ได้สูงสุด ${max} รายการ — อัปเกรดแพ็กเกจเพื่อเพิ่ม`);
+    fail(
+      402,
+      kind === "users"
+        ? `แพ็กเกจ ${plan.name} มีพนักงานได้สูงสุด ${max} คน — อัปเกรดแพ็กเกจเพื่อเพิ่ม`
+        : `แพ็กเกจ ${plan.name} มีเมนูได้สูงสุด ${max} รายการ — อัปเกรดแพ็กเกจเพื่อเพิ่ม`,
+    );
   }
 }
 

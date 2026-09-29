@@ -1,5 +1,6 @@
 import type { Order, Settings } from "../lib/types";
 import { fmtDateTime, formatMoney, PAY_LABEL } from "../lib/format";
+import { t } from "../lib/i18n";
 
 /** 80mm receipt. Wrapped in .print-area so window.print() prints only this. */
 export function Receipt({ order, settings }: { order: Order; settings: Settings }) {
@@ -18,14 +19,14 @@ export function Receipt({ order, settings }: { order: Order; settings: Settings 
         {settings.logoUrl && <img src={settings.logoUrl} alt="" className="mx-auto mb-1 h-14 w-14 object-contain grayscale" />}
         <div className="text-[14px] font-bold">{settings.shopName}</div>
         {settings.address && <div>{settings.address}</div>}
-        {settings.phone && <div>โทร {settings.phone}</div>}
-        {settings.taxId && <div>เลขประจำตัวผู้เสียภาษี {settings.taxId}</div>}
+        {settings.phone && <div>{t("โทร")}{" "}{settings.phone}</div>}
+        {settings.taxId && <div>{t("เลขประจำตัวผู้เสียภาษี")}{" "}{settings.taxId}</div>}
         {settings.receiptHeader && <div className="mt-1 whitespace-pre-line">{settings.receiptHeader}</div>}
-        <div className="mt-1 font-bold">{settings.vatMode !== "none" ? "ใบเสร็จรับเงิน/ใบกำกับภาษีอย่างย่อ" : "ใบเสร็จรับเงิน"}</div>
+        <div className="mt-1 font-bold">{settings.vatMode !== "none" ? t("ใบเสร็จรับเงิน/ใบกำกับภาษีอย่างย่อ") : t("ใบเสร็จรับเงิน")}</div>
       </div>
       <div className="my-2 border-t border-dashed border-black" />
-      <Row l={`เลขที่ ${order.receiptNo ?? "รอออกเลข (ใบรับเงินชั่วคราว)"}`} r={`#${order.orderNo}`} />
-      <Row l={fmtDateTime(order.paidAt ?? order.createdAt)} r={order.tableName ? `โต๊ะ ${order.tableName}` : (order.channel?.name ?? "")} />
+      <Row l={t("เลขที่ {0}", order.receiptNo ?? t("รอออกเลข (ใบรับเงินชั่วคราว)"))} r={`#${order.orderNo}`} />
+      <Row l={fmtDateTime(order.paidAt ?? order.createdAt)} r={order.tableName ? t("โต๊ะ {0}", order.tableName) : (order.channel?.name ?? "")} />
       <div className="my-2 border-t border-dashed border-black" />
       {items.map((i) => (
         <div key={i.id} className="mb-1">
@@ -34,20 +35,20 @@ export function Receipt({ order, settings }: { order: Order; settings: Settings 
         </div>
       ))}
       <div className="my-2 border-t border-dashed border-black" />
-      <Row l="รวม" r={formatMoney(order.subtotal)} />
-      {order.discount > 0 && <Row l="ส่วนลด" r={`-${formatMoney(order.discount)}`} />}
+      <Row l={t("รวม")} r={formatMoney(order.subtotal)} />
+      {order.discount > 0 && <Row l={t("ส่วนลด")} r={`-${formatMoney(order.discount)}`} />}
       {order.serviceCharge > 0 && <Row l={`Service charge ${settings.serviceChargeRate / 100}%`} r={formatMoney(order.serviceCharge)} />}
       {settings.vatMode === "excluded" && <Row l={`VAT ${settings.vatRate / 100}%`} r={formatMoney(order.vat)} />}
-      <Row l="ยอดสุทธิ" r={formatMoney(order.total)} bold />
-      {settings.vatMode === "included" && <Row l={`(รวม VAT ${settings.vatRate / 100}%)`} r={formatMoney(order.vat)} />}
+      <Row l={t("ยอดสุทธิ")} r={formatMoney(order.total)} bold />
+      {settings.vatMode === "included" && <Row l={t("(รวม VAT {0}%)", settings.vatRate / 100)} r={formatMoney(order.vat)} />}
       {payment && (
         <>
           <Row l={PAY_LABEL[payment.method]} r={formatMoney(payment.received ?? payment.amount)} />
-          {!!payment.change && <Row l="เงินทอน" r={formatMoney(payment.change)} />}
+          {!!payment.change && <Row l={t("เงินทอน")} r={formatMoney(payment.change)} />}
         </>
       )}
       <div className="my-2 border-t border-dashed border-black" />
-      <div className="text-center whitespace-pre-line">{settings.receiptFooter || "ขอบคุณที่ใช้บริการ"}</div>
+      <div className="text-center whitespace-pre-line">{settings.receiptFooter || t("ขอบคุณที่ใช้บริการ")}</div>
     </div>
   );
 }

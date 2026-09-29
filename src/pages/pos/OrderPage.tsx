@@ -13,6 +13,7 @@ import { Receipt } from "../../components/Receipt";
 import { PosHeader } from "./PosHeader";
 import { needsOptions, ProductOptionsModal, type ItemSelection } from "./ProductOptionsModal";
 import { PayModal } from "./PayModal";
+import { t } from "../../lib/i18n";
 
 type Dialog = null | "pay" | "discount" | "void" | "move" | "receipt" | { voidItem: OrderItem };
 
@@ -58,7 +59,7 @@ export function OrderPage() {
   }, [menu, category, search]);
 
   if (error) return <div className="p-10 text-center">{error.message}</div>;
-  if (!order || !menu || !settings) return <div className="p-10 text-center text-muted">กำลังโหลด…</div>;
+  if (!order || !menu || !settings) return <div className="p-10 text-center text-muted">{t("กำลังโหลด…")}</div>;
 
   const isOpen = order.status === "open";
   const activeItems = order.items.filter((i) => i.kitchenStatus !== "void");
@@ -75,7 +76,7 @@ export function OrderPage() {
       <div className="border-b border-line p-3">
         <div className="flex items-center justify-between">
           <div className="text-lg font-semibold">
-            #{order.orderNo} {order.tableName ? `· โต๊ะ ${order.tableName}` : ""}
+            #{order.orderNo} {order.tableName ? t("· โต๊ะ {0}", order.tableName) : ""}
           </div>
           <OrderStatusBadge order={order} />
         </div>
@@ -105,31 +106,31 @@ export function OrderPage() {
                 <div className="tabular-nums">{baht(i.lineTotal)}</div>
                 {isOpen && i.kitchenStatus === "new" && (
                   <div className="mt-1 flex items-center gap-1">
-                    <QtyBtn label="ลด" onClick={() => updateItem.mutate({ itemId: i.id, qty: i.qty - 1 })}>−</QtyBtn>
+                    <QtyBtn label={t("ลด")} onClick={() => updateItem.mutate({ itemId: i.id, qty: i.qty - 1 })}>−</QtyBtn>
                     <span className="w-6 text-center tabular-nums">{i.qty}</span>
-                    <QtyBtn label="เพิ่ม" onClick={() => updateItem.mutate({ itemId: i.id, qty: i.qty + 1 })}>+</QtyBtn>
+                    <QtyBtn label={t("เพิ่ม")} onClick={() => updateItem.mutate({ itemId: i.id, qty: i.qty + 1 })}>+</QtyBtn>
                   </div>
                 )}
                 {i.kitchenStatus !== "new" && <div className="text-sm text-muted">x{i.qty}</div>}
                 {isOpen && i.kitchenStatus !== "new" && i.kitchenStatus !== "void" && can("order.void") && (
                   <button className="mt-1 text-xs text-danger underline" onClick={() => setDialog({ voidItem: i })}>
-                    ยกเลิกรายการ
+                    {t("ยกเลิกรายการ")}
                   </button>
                 )}
               </div>
             </div>
           </li>
         ))}
-        {order.items.length === 0 && <li className="p-6 text-center text-muted">แตะเมนูเพื่อเพิ่มรายการ</li>}
+        {order.items.length === 0 && <li className="p-6 text-center text-muted">{t("แตะเมนูเพื่อเพิ่มรายการ")}</li>}
       </ul>
 
       <div className="space-y-1 border-t border-line p-3 text-sm">
-        <Row l="รวม" r={baht(order.subtotal)} />
-        {order.discount > 0 && <Row l="ส่วนลด" r={`-${baht(order.discount)}`} />}
+        <Row l={t("รวม")} r={baht(order.subtotal)} />
+        {order.discount > 0 && <Row l={t("ส่วนลด")} r={`-${baht(order.discount)}`} />}
         {order.serviceCharge > 0 && <Row l="Service charge" r={baht(order.serviceCharge)} />}
         {settings.vatMode === "excluded" && <Row l="VAT" r={baht(order.vat)} />}
         <div className="flex justify-between pt-1 text-xl font-bold">
-          <span>ยอดสุทธิ</span>
+          <span>{t("ยอดสุทธิ")}</span>
           <span className="tabular-nums">{baht(order.total)}</span>
         </div>
       </div>
@@ -137,24 +138,24 @@ export function OrderPage() {
       {isOpen ? (
         <div className="grid grid-cols-2 gap-2 border-t border-line p-3">
           <Button variant="secondary" size="lg" disabled={!newCount} loading={send.isPending} onClick={() => send.mutate()}>
-            ส่งครัว{newCount ? ` (${newCount})` : ""}
+            {t("ส่งครัว")}{newCount ? ` (${newCount})` : ""}
           </Button>
           <Button size="lg" disabled={!activeItems.length} onClick={() => setDialog("pay")}>
-            ชำระเงิน
+            {t("ชำระเงิน")}
           </Button>
           <div className="col-span-2 flex flex-wrap gap-2">
             {can("order.discount") && (
               <Button variant="ghost" size="sm" onClick={() => setDialog("discount")}>
-                ส่วนลด
+                {t("ส่วนลด")}
               </Button>
             )}
             {order.channelType === "dine_in" && (
               <Button variant="ghost" size="sm" onClick={() => setDialog("move")}>
-                ย้ายโต๊ะ
+                {t("ย้ายโต๊ะ")}
               </Button>
             )}
             <Button variant="ghost" size="sm" className="text-danger" onClick={() => setDialog("void")}>
-              ยกเลิกบิล
+              {t("ยกเลิกบิล")}
             </Button>
           </div>
           <ErrorText error={send.error ?? updateItem.error ?? addItem.error} />
@@ -163,10 +164,10 @@ export function OrderPage() {
         <div className="grid grid-cols-2 gap-2 border-t border-line p-3">
           {order.status === "paid" && (
             <Button variant="secondary" onClick={() => setDialog("receipt")}>
-              พิมพ์ใบเสร็จ
+              {t("พิมพ์ใบเสร็จ")}
             </Button>
           )}
-          <Button onClick={() => navigate("/pos")}>กลับหน้าโต๊ะ</Button>
+          <Button onClick={() => navigate("/pos")}>{t("กลับหน้าโต๊ะ")}</Button>
         </div>
       )}
     </div>
@@ -176,16 +177,16 @@ export function OrderPage() {
     <div className="flex h-full flex-col">
       <PosHeader connected={connected}>
         <Link to="/pos" className="rounded-lg px-2 py-1 hover:bg-surface-2">
-          ← โต๊ะ
+          {t("← โต๊ะ")}
         </Link>
-        <Input className="max-w-xs" placeholder="ค้นหาเมนู / SKU" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <Input className="max-w-xs" placeholder={t("ค้นหาเมนู / SKU")} value={search} onChange={(e) => setSearch(e.target.value)} />
       </PosHeader>
 
       <div className="flex min-h-0 flex-1">
         <section className="flex min-w-0 flex-1 flex-col">
           <div className="flex gap-2 overflow-x-auto border-b border-line p-3">
             <CatTab active={category === "all"} onClick={() => setCategory("all")}>
-              ทั้งหมด
+              {t("ทั้งหมด")}
             </CatTab>
             {menu.categories.filter((c) => c.active).map((c) => (
               <CatTab key={c.id} active={category === c.id} onClick={() => setCategory(c.id)}>
@@ -223,7 +224,7 @@ export function OrderPage() {
         onClick={() => setCartOpen(true)}
         className="fixed inset-x-3 bottom-3 flex h-14 items-center justify-between rounded-xl bg-brand px-5 font-semibold text-brand-fg shadow-lg lg:hidden"
       >
-        <span>ดูรายการ ({activeItems.reduce((s, i) => s + i.qty, 0)})</span>
+        <span>{t("ดูรายการ (")}{activeItems.reduce((s, i) => s + i.qty, 0)})</span>
         <span className="tabular-nums">{baht(order.total)}</span>
       </button>
       {cartOpen && (
@@ -252,16 +253,16 @@ export function OrderPage() {
         />
       )}
       {dialog === "receipt" && order.status === "paid" && (
-        <Modal open onClose={() => navigate("/pos")} title={`ชำระแล้ว · ${order.receiptNo}`}>
-          {!!order.payments[0]?.change && <div className="mb-3 rounded-lg bg-ok/10 p-3 text-center text-2xl font-bold">ทอน {baht(order.payments[0].change)}</div>}
+        <Modal open onClose={() => navigate("/pos")} title={t("ชำระแล้ว · {0}", order.receiptNo)}>
+          {!!order.payments[0]?.change && <div className="mb-3 rounded-lg bg-ok/10 p-3 text-center text-2xl font-bold">{t("ทอน")}{" "}{baht(order.payments[0].change)}</div>}
           <div className="max-h-[50vh] overflow-auto rounded-lg border border-line">
             <Receipt order={order} settings={settings} />
           </div>
           <div className="mt-4 grid grid-cols-2 gap-2">
             <Button variant="secondary" onClick={() => window.print()}>
-              พิมพ์
+              {t("พิมพ์")}
             </Button>
-            <Button onClick={() => navigate("/pos")}>เสร็จสิ้น</Button>
+            <Button onClick={() => navigate("/pos")}>{t("เสร็จสิ้น")}</Button>
           </div>
         </Modal>
       )}
@@ -269,7 +270,7 @@ export function OrderPage() {
       {dialog === "move" && <MoveTableModal order={order} onClose={() => setDialog(null)} onDone={refresh} />}
       {dialog === "void" && (
         <ReasonModal
-          title="ยกเลิกทั้งบิล"
+          title={t("ยกเลิกทั้งบิล")}
           path={`/orders/${order.id}/void`}
           onClose={() => setDialog(null)}
           onDone={() => {
@@ -280,7 +281,7 @@ export function OrderPage() {
       )}
       {dialog && typeof dialog === "object" && (
         <ReasonModal
-          title={`ยกเลิก “${dialog.voidItem.name}”`}
+          title={t("ยกเลิก “{0}”", dialog.voidItem.name)}
           path={`/orders/${order.id}/items/${dialog.voidItem.id}/void`}
           onClose={() => setDialog(null)}
           onDone={() => {
@@ -294,9 +295,9 @@ export function OrderPage() {
 }
 
 function OrderStatusBadge({ order }: { order: Order }) {
-  if (order.status === "paid") return <Badge tone="ok">ชำระแล้ว</Badge>;
-  if (order.status === "void") return <Badge tone="danger">ยกเลิก</Badge>;
-  return <Badge tone="brand">เปิดอยู่</Badge>;
+  if (order.status === "paid") return <Badge tone="ok">{t("ชำระแล้ว")}</Badge>;
+  if (order.status === "void") return <Badge tone="danger">{t("ยกเลิก")}</Badge>;
+  return <Badge tone="brand">{t("เปิดอยู่")}</Badge>;
 }
 
 function Row({ l, r }: { l: string; r: string }) {
@@ -336,22 +337,22 @@ function DiscountModal({ order, onClose, onDone }: { order: Order; onClose: () =
     },
   });
   return (
-    <Modal open onClose={onClose} title="ส่วนลดท้ายบิล">
+    <Modal open onClose={onClose} title={t("ส่วนลดท้ายบิล")}>
       <div className="space-y-4">
         <div className="grid grid-cols-2 gap-2">
           {(["amount", "percent"] as const).map((k) => (
             <button key={k} onClick={() => setMode(k)} className={cx("h-10 rounded-lg border", mode === k ? "border-brand bg-brand text-brand-fg" : "border-line")}>
-              {k === "amount" ? "บาท" : "%"}
+              {k === "amount" ? t("บาท") : "%"}
             </button>
           ))}
         </div>
-        <Field label={mode === "amount" ? "จำนวนเงิน (บาท)" : "เปอร์เซ็นต์"}>
+        <Field label={mode === "amount" ? t("จำนวนเงิน (บาท)") : t("เปอร์เซ็นต์")}>
           <Input type="number" min={0} max={mode === "percent" ? 100 : undefined} step="0.01" autoFocus value={value} onChange={(e) => setValue(e.target.value)} />
         </Field>
-        <p className="text-sm text-muted">ส่วนลด {baht(Math.min(amount, order.subtotal))}</p>
+        <p className="text-sm text-muted">{t("ส่วนลด")}{" "}{baht(Math.min(amount, order.subtotal))}</p>
         <ErrorText error={m.error} />
         <Button className="w-full" loading={m.isPending} onClick={() => m.mutate()}>
-          บันทึก
+          {t("บันทึก")}
         </Button>
       </div>
     </Modal>
@@ -367,17 +368,17 @@ function MoveTableModal({ order, onClose, onDone }: { order: Order; onClose: () 
       onClose();
     },
   });
-  const free = floor?.tables.filter((t) => t.active && !t.openOrder) ?? [];
+  const free = floor?.tables.filter((it) => it.active && !it.openOrder) ?? [];
   return (
-    <Modal open onClose={onClose} title="ย้ายไปโต๊ะ">
+    <Modal open onClose={onClose} title={t("ย้ายไปโต๊ะ")}>
       <div className="grid grid-cols-4 gap-2">
-        {free.map((t) => (
-          <Button key={t.id} variant="secondary" size="lg" onClick={() => m.mutate(t.id)} disabled={m.isPending}>
-            {t.name}
+        {free.map((it) => (
+          <Button key={it.id} variant="secondary" size="lg" onClick={() => m.mutate(it.id)} disabled={m.isPending}>
+            {it.name}
           </Button>
         ))}
       </div>
-      {free.length === 0 && <p className="text-muted">ไม่มีโต๊ะว่าง</p>}
+      {free.length === 0 && <p className="text-muted">{t("ไม่มีโต๊ะว่าง")}</p>}
       <ErrorText error={m.error} />
     </Modal>
   );
@@ -395,12 +396,12 @@ function ReasonModal({ title, path, onClose, onDone }: { title: string; path: st
           m.mutate();
         }}
       >
-        <Field label="เหตุผล">
-          <Input required autoFocus value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} placeholder="เช่น ลูกค้าเปลี่ยนใจ, สั่งผิด" />
+        <Field label={t("เหตุผล")}>
+          <Input required autoFocus value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} placeholder={t("เช่น ลูกค้าเปลี่ยนใจ, สั่งผิด")} />
         </Field>
         <ErrorText error={m.error} />
         <Button type="submit" variant="danger" className="w-full" loading={m.isPending}>
-          ยืนยันยกเลิก
+          {t("ยืนยันยกเลิก")}
         </Button>
       </form>
     </Modal>

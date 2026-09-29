@@ -5,6 +5,7 @@ import type { Permission } from "../../shared/permissions";
 import { api } from "./api";
 import { TENANT_SLUG } from "./tenant";
 import type { Me, PublicTenant } from "./types";
+import { t } from "./i18n";
 
 export function useTenant() {
   return useQuery({
@@ -34,7 +35,7 @@ export function RequireAuth({ perm, children }: { perm?: Permission; children: R
   if (isLoading) return <FullPageSpinner />;
   if (!me) return <Navigate to={`/login?next=${encodeURIComponent(location.pathname)}`} replace />;
   if (perm && !me.permissions.includes(perm)) {
-    return <div className="p-10 text-center text-muted">คุณไม่มีสิทธิ์ใช้งานหน้านี้</div>;
+    return <div className="p-10 text-center text-muted">{t("คุณไม่มีสิทธิ์ใช้งานหน้านี้")}</div>;
   }
   return <>{children}</>;
 }
@@ -42,7 +43,7 @@ export function RequireAuth({ perm, children }: { perm?: Permission; children: R
 export function FullPageSpinner() {
   return (
     <div className="flex h-full items-center justify-center text-muted" role="status">
-      กำลังโหลด…
+      {t("กำลังโหลด…")}
     </div>
   );
 }

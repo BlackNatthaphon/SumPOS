@@ -5,6 +5,8 @@ import { api } from "../lib/api";
 import { useMe, useTenant } from "../lib/auth";
 import { Button, Card, ErrorText, Field, Input } from "../components/ui";
 import { ShopLogo } from "../components/ShopLogo";
+import { t } from "../lib/i18n";
+import { LangSwitch } from "../components/LangSwitch";
 
 export function Login() {
   const { data: tenant } = useTenant();
@@ -33,24 +35,25 @@ export function Login() {
 
   return (
     <div className="flex min-h-full items-center justify-center p-4">
-      <Card className="w-full max-w-sm p-6">
+      <Card className="relative w-full max-w-sm p-6">
+        <LangSwitch className="absolute right-4 top-4" />
         <div className="mb-6 flex flex-col items-center gap-3 text-center">
           <ShopLogo size={64} />
           <h1 className="text-xl font-semibold">{tenant?.shopName}</h1>
         </div>
         {tenant?.status === "suspended" && (
-          <p className="mb-4 rounded-lg bg-danger/10 p-3 text-sm text-danger">ร้านนี้ถูกระงับการใช้งาน กรุณาติดต่อผู้ให้บริการ</p>
+          <p className="mb-4 rounded-lg bg-danger/10 p-3 text-sm text-danger">{t("ร้านนี้ถูกระงับการใช้งาน กรุณาติดต่อผู้ให้บริการ")}</p>
         )}
         <form onSubmit={submit} className="space-y-4">
-          <Field label="อีเมล">
+          <Field label={t("อีเมล")}>
             <Input required type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
           </Field>
-          <Field label="รหัสผ่าน">
+          <Field label={t("รหัสผ่าน")}>
             <Input required type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
           </Field>
           <ErrorText error={login.error} />
           <Button type="submit" className="w-full" loading={login.isPending}>
-            เข้าสู่ระบบ
+            {t("เข้าสู่ระบบ")}
           </Button>
         </form>
       </Card>

@@ -6,6 +6,7 @@ import { CHANNEL_LABEL, KITCHEN_LABEL, minutesAgo } from "../../lib/format";
 import type { KdsItem } from "../../lib/types";
 import { Button, cx, Empty } from "../../components/ui";
 import { PosHeader } from "../pos/PosHeader";
+import { t } from "../../lib/i18n";
 
 type Station = "all" | "kitchen" | "bar";
 const NEXT: Record<string, "preparing" | "ready" | "served"> = { sent: "preparing", preparing: "ready", ready: "served" };
@@ -30,8 +31,8 @@ export function KdsPage() {
   const [, tick] = useState(0);
 
   useEffect(() => {
-    const t = setInterval(() => tick((n) => n + 1), 30_000);
-    return () => clearInterval(t);
+    const it = setInterval(() => tick((n) => n + 1), 30_000);
+    return () => clearInterval(it);
   }, []);
 
   const { data: items } = useQuery({
@@ -76,11 +77,11 @@ export function KdsPage() {
   return (
     <div className="flex h-full flex-col">
       <PosHeader connected={connected}>
-        <h1 className="font-semibold">จอครัว</h1>
+        <h1 className="font-semibold">{t("จอครัว")}</h1>
         <div className="ml-2 flex gap-1">
           {(["all", "kitchen", "bar"] as const).map((s) => (
             <button key={s} onClick={() => chooseStation(s)} className={cx("h-9 rounded-full px-3 text-sm", station === s ? "bg-brand text-brand-fg" : "border border-line")}>
-              {s === "all" ? "ทั้งหมด" : s === "kitchen" ? "ครัว" : "บาร์"}
+              {s === "all" ? t("ทั้งหมด") : s === "kitchen" ? t("ครัว") : t("บาร์")}
             </button>
           ))}
         </div>
@@ -88,13 +89,13 @@ export function KdsPage() {
 
       <main className="min-h-0 flex-1 overflow-auto p-4">
         {tickets.length === 0 ? (
-          <Empty>ไม่มีออเดอร์ค้าง 🎉</Empty>
+          <Empty>{t("ไม่มีออเดอร์ค้าง 🎉")}</Empty>
         ) : (
           <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] items-start gap-4">
-            {tickets.map((t) => {
-              const head = t[0];
-              const age = minutesAgo(Math.min(...t.map((i) => i.sentAt ?? Date.now())));
-              const allReady = t.every((i) => i.kitchenStatus === "ready");
+            {tickets.map((it) => {
+              const head = it[0];
+              const age = minutesAgo(Math.min(...it.map((i) => i.sentAt ?? Date.now())));
+              const allReady = it.every((i) => i.kitchenStatus === "ready");
               return (
                 <article key={head.orderId} className={cx("overflow-hidden rounded-xl border-2 bg-surface", age >= 20 ? "border-danger" : age >= 10 ? "border-warn" : "border-line")}>
                   <header className={cx("flex items-center justify-between px-3 py-2", allReady ? "bg-ok text-white" : "bg-surface-2")}>
@@ -107,10 +108,10 @@ export function KdsPage() {
                         {head.customerName && ` · ${head.customerName}`}
                       </div>
                     </div>
-                    <div className="text-right text-sm font-semibold tabular-nums">{age} นาที</div>
+                    <div className="text-right text-sm font-semibold tabular-nums">{age}{" "}{t("นาที")}</div>
                   </header>
                   <ul className="divide-y divide-line">
-                    {t.map((i) => (
+                    {it.map((i) => (
                       <li key={i.id}>
                         <button
                           onClick={() => setItem.mutate({ id: i.id, status: NEXT[i.kitchenStatus] })}
@@ -141,9 +142,9 @@ export function KdsPage() {
                   </ul>
                   <div className="grid grid-cols-2 gap-2 p-2">
                     <Button variant="secondary" onClick={() => setOrder.mutate({ orderId: head.orderId, status: "ready" })}>
-                      พร้อมทั้งหมด
+                      {t("พร้อมทั้งหมด")}
                     </Button>
-                    <Button onClick={() => setOrder.mutate({ orderId: head.orderId, status: "served" })}>เสิร์ฟแล้ว</Button>
+                    <Button onClick={() => setOrder.mutate({ orderId: head.orderId, status: "served" })}>{t("เสิร์ฟแล้ว")}</Button>
                   </div>
                 </article>
               );

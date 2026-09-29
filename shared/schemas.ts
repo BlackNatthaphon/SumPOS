@@ -17,6 +17,7 @@ export const signupSchema = z.object({
   name: z.string().trim().min(1).max(100),
   email: z.email().trim().toLowerCase(),
   password: z.string().min(8).max(200),
+  language: z.enum(["th", "en"]).default("th"),
 });
 
 export const loginSchema = z.object({

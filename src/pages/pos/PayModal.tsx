@@ -6,6 +6,7 @@ import { toSatang } from "../../../shared/money";
 import { baht } from "../../lib/format";
 import type { Order, Settings } from "../../lib/types";
 import { Button, cx, ErrorText, Field, Input, Modal } from "../../components/ui";
+import { t } from "../../lib/i18n";
 
 type Method = "cash" | "promptpay" | "delivery";
 
@@ -62,12 +63,12 @@ export function PayModal({
   const methods: { key: Method; label: string }[] = isDelivery
     ? [{ key: "delivery", label: "Delivery" }]
     : [
-        { key: "cash", label: "เงินสด" },
+        { key: "cash", label: t("เงินสด") },
         { key: "promptpay", label: "PromptPay" },
       ];
 
   return (
-    <Modal open onClose={onClose} title={`ชำระเงิน ${baht(order.total)}`}>
+    <Modal open onClose={onClose} title={t("ชำระเงิน {0}", baht(order.total))}>
       <div className="mb-4 grid grid-cols-2 gap-2">
         {methods.map((m) => (
           <button
@@ -86,15 +87,15 @@ export function PayModal({
           <div className="grid grid-cols-2 gap-2">
             {quick.map((v) => (
               <Button key={v} variant="secondary" size="lg" onClick={() => setReceived(String(v / 100))}>
-                {v === order.total ? "พอดี" : baht(v)}
+                {v === order.total ? t("พอดี") : baht(v)}
               </Button>
             ))}
           </div>
-          <Field label="รับเงินมา (บาท)">
+          <Field label={t("รับเงินมา (บาท)")}>
             <Input type="number" inputMode="decimal" min={0} step="0.01" value={received} onChange={(e) => setReceived(e.target.value)} placeholder={String(order.total / 100)} className="h-12 text-lg" />
           </Field>
           <div className={cx("rounded-lg p-3 text-center text-lg", change < 0 ? "bg-danger/10 text-danger" : "bg-ok/10")}>
-            {change < 0 ? `ขาดอีก ${baht(-change)}` : `เงินทอน ${baht(change)}`}
+            {change < 0 ? t("ขาดอีก {0}", baht(-change)) : t("เงินทอน {0}", baht(change))}
           </div>
         </div>
       )}
@@ -103,19 +104,19 @@ export function PayModal({
         (settings.promptpayId ? (
           <div className="flex flex-col items-center gap-2">
             {qr ? <img src={qr} alt="PromptPay QR" width={280} height={280} className="rounded-lg bg-white p-2" /> : <div className="h-[280px]" />}
-            <div className="text-sm text-muted">สแกนจ่าย {baht(order.total)} — ตรวจสอบยอดเข้าก่อนกดยืนยัน</div>
+            <div className="text-sm text-muted">{t("สแกนจ่าย")}{" "}{baht(order.total)}{" "}{t("— ตรวจสอบยอดเข้าก่อนกดยืนยัน")}</div>
           </div>
         ) : (
-          <p className="text-danger">ยังไม่ได้ตั้งค่า PromptPay ID ที่ “ตั้งค่าร้าน”</p>
+          <p className="text-danger">{t("ยังไม่ได้ตั้งค่า PromptPay ID ที่ “ตั้งค่าร้าน”")}</p>
         ))}
 
       {method === "delivery" && (
         <div className="space-y-2">
           <p className="text-muted">
-            ยอดจะเก็บโดย {order.channel?.name}
-            {order.gpAmount > 0 && ` (หัก GP ${baht(order.gpAmount)})`}
+            {t("ยอดจะเก็บโดย")}{" "}{order.channel?.name}
+            {order.gpAmount > 0 && t(" (หัก GP {0})", baht(order.gpAmount))}
           </p>
-          <Field label="เลขออเดอร์จากแอป (ถ้ามี)">
+          <Field label={t("เลขออเดอร์จากแอป (ถ้ามี)")}>
             <Input value={ref} onChange={(e) => setRef(e.target.value)} maxLength={100} />
           </Field>
         </div>
@@ -130,7 +131,7 @@ export function PayModal({
           disabled={(method === "cash" && change < 0) || (method === "promptpay" && !settings.promptpayId)}
           onClick={() => pay.mutate()}
         >
-          ยืนยันรับชำระ
+          {t("ยืนยันรับชำระ")}
         </Button>
       </div>
     </Modal>

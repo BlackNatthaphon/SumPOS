@@ -5,20 +5,21 @@ import { useChannels } from "../../lib/queries";
 import { CHANNEL_LABEL } from "../../lib/format";
 import type { Channel, ChannelType } from "../../lib/types";
 import { Badge, Button, ErrorText, Field, Input, Modal, PageHeader, Select } from "../../components/ui";
+import { t } from "../../lib/i18n";
 
 export function ChannelsPage() {
   const { data: channels } = useChannels();
   const [edit, setEdit] = useState<Channel | "new" | null>(null);
   return (
     <>
-      <PageHeader title="ช่องทางขาย" actions={<Button onClick={() => setEdit("new")}>เพิ่มช่องทาง</Button>} />
-      <p className="mb-4 text-sm text-muted">ตั้งค่า GP ของแอป Delivery เพื่อให้รายงานคำนวณกำไรสุทธิได้ถูกต้อง</p>
+      <PageHeader title={t("ช่องทางขาย")} actions={<Button onClick={() => setEdit("new")}>{t("เพิ่มช่องทาง")}</Button>} />
+      <p className="mb-4 text-sm text-muted">{t("ตั้งค่า GP ของแอป Delivery เพื่อให้รายงานคำนวณกำไรสุทธิได้ถูกต้อง")}</p>
       <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
         {channels?.map((c) => (
           <li key={c.id}>
             <button onClick={() => setEdit(c)} className="flex w-full items-center justify-between p-3 text-left hover:bg-surface-2">
               <span>
-                <span className="font-medium">{c.name}</span> <Badge>{CHANNEL_LABEL[c.type]}</Badge> {!c.active && <Badge tone="danger">ปิด</Badge>}
+                <span className="font-medium">{c.name}</span> <Badge>{CHANNEL_LABEL[c.type]}</Badge> {!c.active && <Badge tone="danger">{t("ปิด")}</Badge>}
               </span>
               {c.type === "delivery" && <span className="text-muted">GP {c.gpRate / 100}%</span>}
             </button>
@@ -50,7 +51,7 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
     },
   });
   return (
-    <Modal open onClose={onClose} title={channel ? "แก้ไขช่องทาง" : "เพิ่มช่องทาง"}>
+    <Modal open onClose={onClose} title={channel ? t("แก้ไขช่องทาง") : t("เพิ่มช่องทาง")}>
       <form
         className="space-y-4"
         onSubmit={(e) => {
@@ -58,10 +59,10 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
           m.mutate();
         }}
       >
-        <Field label="ชื่อ">
+        <Field label={t("ชื่อ")}>
           <Input required autoFocus value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
         </Field>
-        <Field label="ประเภท">
+        <Field label={t("ประเภท")}>
           <Select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value as ChannelType })} disabled={!!channel}>
             {Object.entries(CHANNEL_LABEL).map(([k, v]) => (
               <option key={k} value={k}>
@@ -77,11 +78,11 @@ function ChannelForm({ channel, onClose }: { channel: Channel | null; onClose: (
         )}
         <label className="flex items-center gap-2">
           <input type="checkbox" className="h-4 w-4 accent-brand" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} />
-          เปิดใช้งาน
+          {t("เปิดใช้งาน")}
         </label>
         <ErrorText error={m.error} />
         <Button type="submit" className="w-full" loading={m.isPending}>
-          บันทึก
+          {t("บันทึก")}
         </Button>
       </form>
     </Modal>

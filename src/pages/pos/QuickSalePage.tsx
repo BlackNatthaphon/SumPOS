@@ -17,6 +17,7 @@ import { toSatang } from "../../../shared/money";
 import { PosHeader } from "./PosHeader";
 import { PayModal, type PayInput } from "./PayModal";
 import { needsOptions, ProductOptionsModal, type ItemSelection } from "./ProductOptionsModal";
+import { t } from "../../lib/i18n";
 
 type CartItem = SaleItem & { key: string };
 
@@ -85,7 +86,7 @@ export function QuickSalePage() {
   }, [menu, category, search]);
 
   if (!menu || !settings || !channel) {
-    return <div className="p-10 text-center text-muted">{online ? "กำลังโหลด…" : "ยังไม่มีข้อมูลเมนูในเครื่อง — ต้องเปิดหน้านี้ตอนออนไลน์อย่างน้อยหนึ่งครั้ง"}</div>;
+    return <div className="p-10 text-center text-muted">{online ? t("กำลังโหลด…") : t("ยังไม่มีข้อมูลเมนูในเครื่อง — ต้องเปิดหน้านี้ตอนออนไลน์อย่างน้อยหนึ่งครั้ง")}</div>;
   }
 
   const totals = computeTotals({
@@ -152,19 +153,19 @@ export function QuickSalePage() {
           ))}
         </div>
         {channel.type === "dine_in" && (
-          <Select value={tableId} onChange={(e) => setTableId(e.target.value)} aria-label="โต๊ะ">
-            <option value="">— ไม่ระบุโต๊ะ —</option>
-            {floor?.tables.filter((t) => t.active).map((t) => (
-              <option key={t.id} value={t.id}>
-                โต๊ะ {t.name}
+          <Select value={tableId} onChange={(e) => setTableId(e.target.value)} aria-label={t("โต๊ะ")}>
+            <option value="">{t("— ไม่ระบุโต๊ะ —")}</option>
+            {floor?.tables.filter((it) => it.active).map((it) => (
+              <option key={it.id} value={it.id}>
+                {t("โต๊ะ")}{" "}{it.name}
               </option>
             ))}
           </Select>
         )}
         {channel.type === "delivery" && (
           <div className="grid grid-cols-2 gap-2">
-            <Input placeholder="ชื่อลูกค้า" value={customerName} onChange={(e) => setCustomerName(e.target.value)} />
-            <Input placeholder="เลขออเดอร์แอป" value={externalRef} onChange={(e) => setExternalRef(e.target.value)} />
+            <Input placeholder={t("ชื่อลูกค้า")} value={customerName} onChange={(e) => setCustomerName(e.target.value)} />
+            <Input placeholder={t("เลขออเดอร์แอป")} value={externalRef} onChange={(e) => setExternalRef(e.target.value)} />
           </div>
         )}
       </div>
@@ -183,24 +184,24 @@ export function QuickSalePage() {
             <div className="shrink-0 text-right">
               <div className="tabular-nums">{baht(i.lineTotal)}</div>
               <div className="mt-1 flex items-center gap-1">
-                <button onClick={() => setQty(i.key, i.qty - 1)} aria-label="ลด" className="h-8 w-8 rounded-lg border border-line">
+                <button onClick={() => setQty(i.key, i.qty - 1)} aria-label={t("ลด")} className="h-8 w-8 rounded-lg border border-line">
                   −
                 </button>
                 <span className="w-6 text-center tabular-nums">{i.qty}</span>
-                <button onClick={() => setQty(i.key, i.qty + 1)} aria-label="เพิ่ม" className="h-8 w-8 rounded-lg border border-line">
+                <button onClick={() => setQty(i.key, i.qty + 1)} aria-label={t("เพิ่ม")} className="h-8 w-8 rounded-lg border border-line">
                   +
                 </button>
               </div>
             </div>
           </li>
         ))}
-        {!cart.length && <li className="p-6 text-center text-muted">แตะเมนูเพื่อเพิ่มรายการ</li>}
+        {!cart.length && <li className="p-6 text-center text-muted">{t("แตะเมนูเพื่อเพิ่มรายการ")}</li>}
       </ul>
 
       <div className="space-y-1 border-t border-line p-3 text-sm">
         {can("order.discount") && (
           <div className="flex items-center justify-between gap-2 text-muted">
-            <span>ส่วนลด (บาท)</span>
+            <span>{t("ส่วนลด (บาท)")}</span>
             <Input
               type="number"
               min={0}
@@ -224,21 +225,21 @@ export function QuickSalePage() {
           </div>
         )}
         <div className="flex justify-between pt-1 text-xl font-bold">
-          <span>ยอดสุทธิ</span>
+          <span>{t("ยอดสุทธิ")}</span>
           <span className="tabular-nums">{baht(totals.total)}</span>
         </div>
       </div>
       <div className="border-t border-line p-3">
         {needShift ? (
           <p className="text-center text-sm text-warn">
-            ยังไม่ได้เปิดกะ —{" "}
+            {t("ยังไม่ได้เปิดกะ —")}{" "}
             <Link to="/pos" className="underline">
-              เปิดกะที่หน้าโต๊ะ
+              {t("เปิดกะที่หน้าโต๊ะ")}
             </Link>
           </p>
         ) : (
           <Button size="lg" className="w-full" disabled={!cart.length} onClick={() => setPaying(true)}>
-            ชำระเงิน {cart.length > 0 && baht(totals.total)}
+            {t("ชำระเงิน")}{" "}{cart.length > 0 && baht(totals.total)}
           </Button>
         )}
       </div>
@@ -265,7 +266,7 @@ export function QuickSalePage() {
     createdAt: s.createdAt,
     paidAt: s.paidAt,
     voidReason: null,
-    tableName: floor?.tables.find((t) => t.id === s.tableId)?.name ?? null,
+    tableName: floor?.tables.find((it) => it.id === s.tableId)?.name ?? null,
     channel,
     items: s.items.map((i, n) => ({ ...i, id: String(n), kitchenStatus: "served", sentAt: s.paidAt })),
     payments: [{ id: "p", method: s.payment.method, amount: s.total, received: s.payment.received, change: s.payment.change, ref: s.payment.ref, createdAt: s.paidAt }],
@@ -275,17 +276,17 @@ export function QuickSalePage() {
     <div className="flex h-full flex-col">
       <PosHeader connected={connected}>
         <Link to="/pos" className="rounded-lg px-2 py-1 hover:bg-surface-2">
-          ← โต๊ะ
+          {t("← โต๊ะ")}
         </Link>
-        <h1 className="hidden font-semibold sm:block">ขายด่วน</h1>
-        <Input className="max-w-xs" placeholder="ค้นหาเมนู" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <h1 className="hidden font-semibold sm:block">{t("ขายด่วน")}</h1>
+        <Input className="max-w-xs" placeholder={t("ค้นหาเมนู")} value={search} onChange={(e) => setSearch(e.target.value)} />
       </PosHeader>
-      {!online && <div className="bg-warn/20 px-4 py-2 text-center text-sm">ออฟไลน์ — บิลจะถูกเก็บในเครื่องและส่งขึ้นระบบอัตโนมัติเมื่อเน็ตกลับมา (ครัวจะไม่เห็นออเดอร์ ให้แจ้งด้วยวาจาหรือกระดาษ)</div>}
+      {!online && <div className="bg-warn/20 px-4 py-2 text-center text-sm">{t("ออฟไลน์ — บิลจะถูกเก็บในเครื่องและส่งขึ้นระบบอัตโนมัติเมื่อเน็ตกลับมา (ครัวจะไม่เห็นออเดอร์ ให้แจ้งด้วยวาจาหรือกระดาษ)")}</div>}
 
       <div className="flex min-h-0 flex-1">
         <section className="flex min-w-0 flex-1 flex-col">
           <div className="flex gap-2 overflow-x-auto border-b border-line p-3">
-            {[{ id: "all", name: "ทั้งหมด" }, ...menu.categories.filter((c) => c.active)].map((c) => (
+            {[{ id: "all", name: t("ทั้งหมด") }, ...menu.categories.filter((c) => c.active)].map((c) => (
               <button key={c.id} onClick={() => setCategory(c.id)} className={cx("h-10 shrink-0 rounded-full px-4", category === c.id ? "bg-brand text-brand-fg" : "border border-line bg-surface")}>
                 {c.name}
               </button>
@@ -307,7 +308,7 @@ export function QuickSalePage() {
         onClick={() => setCartOpen(true)}
         className="fixed inset-x-3 bottom-3 flex h-14 items-center justify-between rounded-xl bg-brand px-5 font-semibold text-brand-fg shadow-lg lg:hidden"
       >
-        <span>ตะกร้า ({cart.reduce((s, i) => s + i.qty, 0)})</span>
+        <span>{t("ตะกร้า (")}{cart.reduce((s, i) => s + i.qty, 0)})</span>
         <span className="tabular-nums">{baht(totals.total)}</span>
       </button>
       {cartOpen && (
@@ -329,19 +330,19 @@ export function QuickSalePage() {
         />
       )}
       {done && (
-        <Modal open onClose={reset} title={`ชำระแล้ว · #${done.orderNo}`}>
-          {!!done.payment.change && <div className="mb-3 rounded-lg bg-ok/10 p-3 text-center text-2xl font-bold">ทอน {baht(done.payment.change)}</div>}
+        <Modal open onClose={reset} title={t("ชำระแล้ว · #{0}", done.orderNo)}>
+          {!!done.payment.change && <div className="mb-3 rounded-lg bg-ok/10 p-3 text-center text-2xl font-bold">{t("ทอน")}{" "}{baht(done.payment.change)}</div>}
           {!receiptNoFor(done.id) && (
-            <p className="mb-3 text-center text-sm text-muted">{online ? "กำลังส่งขึ้นระบบ…" : "บันทึกในเครื่องแล้ว — จะได้เลขใบเสร็จเมื่อซิงก์"}</p>
+            <p className="mb-3 text-center text-sm text-muted">{online ? t("กำลังส่งขึ้นระบบ…") : t("บันทึกในเครื่องแล้ว — จะได้เลขใบเสร็จเมื่อซิงก์")}</p>
           )}
           <div className="max-h-[50vh] overflow-auto rounded-lg border border-line">
             <Receipt order={receiptOrder(done)} settings={settings} />
           </div>
           <div className="mt-4 grid grid-cols-2 gap-2">
             <Button variant="secondary" onClick={() => window.print()}>
-              พิมพ์
+              {t("พิมพ์")}
             </Button>
-            <Button onClick={reset}>ขายบิลถัดไป</Button>
+            <Button onClick={reset}>{t("ขายบิลถัดไป")}</Button>
           </div>
         </Modal>
       )}

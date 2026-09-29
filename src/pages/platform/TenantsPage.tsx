@@ -6,6 +6,7 @@ import { baht, fmtDateTime } from "../../lib/format";
 import type { AdminTenantRow } from "../../lib/types";
 import { Badge, Empty, Input, PageHeader, Select } from "../../components/ui";
 import { fmtDate, TenantStatusBadge, useAdminPlans } from "./shared";
+import { t } from "../../lib/i18n";
 
 export function TenantsPage() {
   const [q, setQ] = useState("");
@@ -20,55 +21,55 @@ export function TenantsPage() {
 
   return (
     <>
-      <PageHeader title="ร้านค้า" />
+      <PageHeader title={t("ร้านค้า")} />
       <div className="mb-4 flex flex-wrap gap-2">
-        <Input className="max-w-xs" placeholder="ค้นหาชื่อร้าน / URL" value={q} onChange={(e) => setQ(e.target.value)} />
+        <Input className="max-w-xs" placeholder={t("ค้นหาชื่อร้าน / URL")} value={q} onChange={(e) => setQ(e.target.value)} />
         <Select className="w-44" value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="">ทุกสถานะ</option>
-          <option value="trial">ทดลองใช้</option>
-          <option value="active">จ่ายแล้ว</option>
-          <option value="expired">หมดอายุ</option>
-          <option value="suspended">ระงับ</option>
+          <option value="">{t("ทุกสถานะ")}</option>
+          <option value="trial">{t("ทดลองใช้")}</option>
+          <option value="active">{t("จ่ายแล้ว")}</option>
+          <option value="expired">{t("หมดอายุ")}</option>
+          <option value="suspended">{t("ระงับ")}</option>
         </Select>
       </div>
 
       {!tenants?.length ? (
-        <Empty>ไม่พบร้านค้า</Empty>
+        <Empty>{t("ไม่พบร้านค้า")}</Empty>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-line bg-surface">
           <table className="w-full text-sm">
             <thead className="bg-surface-2 text-left text-muted">
               <tr>
-                <th className="p-3">ร้าน</th>
-                <th className="p-3">แพ็กเกจ</th>
-                <th className="p-3">สถานะ</th>
-                <th className="p-3">หมดอายุ</th>
-                <th className="p-3 text-right">ขาย 30 วัน</th>
-                <th className="p-3">ขายล่าสุด</th>
+                <th className="p-3">{t("ร้าน")}</th>
+                <th className="p-3">{t("แพ็กเกจ")}</th>
+                <th className="p-3">{t("สถานะ")}</th>
+                <th className="p-3">{t("หมดอายุ")}</th>
+                <th className="p-3 text-right">{t("ขาย 30 วัน")}</th>
+                <th className="p-3">{t("ขายล่าสุด")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {tenants.map((t) => (
-                <tr key={t.id} className="hover:bg-surface-2">
+              {tenants.map((it) => (
+                <tr key={it.id} className="hover:bg-surface-2">
                   <td className="p-3">
-                    <Link to={`/platform/tenants/${t.id}`} className="font-medium hover:underline">
-                      {t.name}
+                    <Link to={`/platform/tenants/${it.id}`} className="font-medium hover:underline">
+                      {it.name}
                     </Link>{" "}
-                    {t.hasPending && <Badge tone="warn">รอตรวจสลิป</Badge>}
+                    {it.hasPending && <Badge tone="warn">{t("รอตรวจสลิป")}</Badge>}
                     <div className="text-xs text-muted">
-                      /s/{t.slug} · {t.ownerEmail}
+                      /s/{it.slug} · {it.ownerEmail}
                     </div>
                   </td>
-                  <td className="p-3">{plans?.find((p) => p.id === t.planId)?.name ?? "—"}</td>
+                  <td className="p-3">{plans?.find((p) => p.id === it.planId)?.name ?? "—"}</td>
                   <td className="p-3">
-                    <TenantStatusBadge status={t.status} paidUntil={t.paidUntil} />
+                    <TenantStatusBadge status={it.status} paidUntil={it.paidUntil} />
                   </td>
-                  <td className="p-3 tabular-nums">{fmtDate(t.paidUntil)}</td>
+                  <td className="p-3 tabular-nums">{fmtDate(it.paidUntil)}</td>
                   <td className="p-3 text-right tabular-nums">
-                    {baht(t.sales30d)}
-                    <div className="text-xs text-muted">{t.orders30d} บิล</div>
+                    {baht(it.sales30d)}
+                    <div className="text-xs text-muted">{it.orders30d}{" "}{t("บิล")}</div>
                   </td>
-                  <td className="p-3 text-muted">{t.lastOrderAt ? fmtDateTime(t.lastOrderAt) : "ยังไม่มี"}</td>
+                  <td className="p-3 text-muted">{it.lastOrderAt ? fmtDateTime(it.lastOrderAt) : t("ยังไม่มี")}</td>
                 </tr>
               ))}
             </tbody>

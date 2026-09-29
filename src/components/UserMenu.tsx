@@ -3,8 +3,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { useMe } from "../lib/auth";
 import { APP_BASE } from "../lib/tenant";
+import { LangSwitch } from "./LangSwitch";
 import { ROLE_LABELS, type Role } from "../../shared/permissions";
 import { Button, ErrorText, Modal } from "./ui";
+import { t } from "../lib/i18n";
 
 export function UserMenu() {
   const { data: me } = useMe();
@@ -25,13 +27,14 @@ export function UserMenu() {
     <div className="flex items-center gap-2">
       <div className="hidden text-right text-sm sm:block">
         <div className="font-medium leading-tight">{me.name}</div>
-        <div className="text-xs text-muted">{ROLE_LABELS[me.role]}</div>
+        <div className="text-xs text-muted">{t(ROLE_LABELS[me.role])}</div>
       </div>
+      <LangSwitch className="hidden sm:inline-flex" />
       <Button variant="secondary" size="sm" onClick={() => setSwitching(true)}>
-        สลับผู้ใช้
+        {t("สลับผู้ใช้")}
       </Button>
       <Button variant="ghost" size="sm" onClick={() => logout.mutate()}>
-        ออก
+        {t("ออก")}
       </Button>
       <SwitchUserModal open={switching} onClose={() => setSwitching(false)} />
     </div>
@@ -68,16 +71,16 @@ function SwitchUserModal({ open, onClose }: { open: boolean; onClose: () => void
   };
 
   return (
-    <Modal open={open} onClose={close} title="สลับผู้ใช้ด้วย PIN">
+    <Modal open={open} onClose={close} title={t("สลับผู้ใช้ด้วย PIN")}>
       {!selected ? (
         <div className="grid grid-cols-2 gap-2">
           {staff.data?.map((s) => (
             <button key={s.id} onClick={() => setSelected(s.id)} className="rounded-xl border border-line p-4 text-left hover:border-brand">
               <div className="font-medium">{s.name}</div>
-              <div className="text-xs text-muted">{ROLE_LABELS[s.role]}</div>
+              <div className="text-xs text-muted">{t(ROLE_LABELS[s.role])}</div>
             </button>
           ))}
-          {staff.data?.length === 0 && <p className="col-span-2 text-muted">ยังไม่มีพนักงานที่ตั้ง PIN — ตั้งได้ที่เมนู “พนักงาน”</p>}
+          {staff.data?.length === 0 && <p className="col-span-2 text-muted">{t("ยังไม่มีพนักงานที่ตั้ง PIN — ตั้งได้ที่เมนู “พนักงาน”")}</p>}
         </div>
       ) : (
         <div className="space-y-4">
@@ -99,12 +102,12 @@ function SwitchUserModal({ open, onClose }: { open: boolean; onClose: () => void
               0
             </Button>
             <Button size="lg" disabled={pin.length < 4} loading={doSwitch.isPending} onClick={() => doSwitch.mutate()}>
-              ตกลง
+              {t("ตกลง")}
             </Button>
           </div>
           <ErrorText error={doSwitch.error} />
           <Button variant="ghost" className="w-full" onClick={() => (setSelected(null), setPin(""))}>
-            ← เลือกคนอื่น
+            {t("← เลือกคนอื่น")}
           </Button>
         </div>
       )}

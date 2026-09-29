@@ -1,5 +1,7 @@
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
+import type { Context } from "hono";
+import { translateMessage, type Lang } from "../shared/i18n";
 import type { AppEnv, Env } from "./env";
 import { context, sameOrigin } from "./middleware";
 import { authRoutes } from "./routes/auth";
@@ -46,10 +48,18 @@ const app = new Hono<AppEnv>()
   .route("/files", fileRoutes)
   .all("/api/*", (c) => c.json({ error: "Not found" }, 404));
 
+/** The UI language: the app sends x-lang; otherwise Accept-Language. */
+function requestLang(c: Context): Lang {
+  const v = (c.req.header("x-lang") ?? c.req.header("accept-language") ?? "").toLowerCase();
+  return v.startsWith("en") ? "en" : "th";
+}
+
+// Server messages are written in Thai; translate on the way out.
 app.onError((err, c) => {
-  if (err instanceof HTTPException) return c.json({ error: err.message }, err.status);
+  const lang = requestLang(c);
+  if (err instanceof HTTPException) return c.json({ error: translateMessage(lang, err.message) }, err.status);
   console.error(err);
-  return c.json({ error: "เกิดข้อผิดพลาดในระบบ" }, 500);
+  return c.json({ error: translateMessage(lang, "เกิดข้อผิดพลาดในระบบ") }, 500);
 });
 
 export default {

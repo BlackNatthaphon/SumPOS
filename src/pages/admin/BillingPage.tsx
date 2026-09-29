@@ -7,10 +7,11 @@ import { api } from "../../lib/api";
 import { baht } from "../../lib/format";
 import type { Billing } from "../../lib/types";
 import { Badge, Button, Card, cx, ErrorText, PageHeader } from "../../components/ui";
+import { t, LOCALE } from "../../lib/i18n";
 
 const DAY = 86_400_000;
-const dateFmt = new Intl.DateTimeFormat("th-TH", { dateStyle: "long", timeZone: "Asia/Bangkok" });
-const SUB_STATUS = { pending: ["รอตรวจสอบ", "warn"], approved: ["สำเร็จ", "ok"], rejected: ["ไม่ผ่าน", "danger"] } as const;
+const dateFmt = new Intl.DateTimeFormat(LOCALE, { dateStyle: "long", timeZone: "Asia/Bangkok" });
+const SUB_STATUS = { pending: [t("รอตรวจสอบ"), "warn"], approved: [t("สำเร็จ"), "ok"], rejected: [t("ไม่ผ่าน"), "danger"] } as const;
 
 export function BillingPage() {
   const qc = useQueryClient();
@@ -51,40 +52,40 @@ export function BillingPage() {
 
   return (
     <>
-      <PageHeader title="แพ็กเกจ / ต่ออายุ" />
+      <PageHeader title={t("แพ็กเกจ / ต่ออายุ")} />
 
       <Card className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <div className="text-sm text-muted">แพ็กเกจปัจจุบัน</div>
+          <div className="text-sm text-muted">{t("แพ็กเกจปัจจุบัน")}</div>
           <div className="text-xl font-semibold">
-            {b.plan?.name ?? "—"} {b.status === "trial" && <Badge tone="warn">ทดลองใช้</Badge>}
+            {b.plan?.name ?? "—"} {b.status === "trial" && <Badge tone="warn">{t("ทดลองใช้")}</Badge>}
           </div>
           {b.plan && (
             <div className="text-sm text-muted">
-              พนักงาน {b.plan.maxUsers} คน · เมนู {b.plan.maxProducts} รายการ · {b.plan.maxBranches} สาขา
+              {t("พนักงาน")}{" "}{b.plan.maxUsers}{" "}{t("คน · เมนู")}{" "}{b.plan.maxProducts}{" "}{t("รายการ ·")}{" "}{b.plan.maxBranches}{" "}{t("สาขา")}
             </div>
           )}
         </div>
         <div className="text-right">
-          <div className="text-sm text-muted">ใช้งานได้ถึง</div>
+          <div className="text-sm text-muted">{t("ใช้งานได้ถึง")}</div>
           <div className={cx("text-xl font-semibold", left <= 0 ? "text-danger" : left <= 7 && "text-warn")}>{dateFmt.format(b.paidUntil)}</div>
-          <div className="text-sm text-muted">{left > 0 ? `เหลือ ${left} วัน` : "หมดอายุแล้ว"}</div>
+          <div className="text-sm text-muted">{left > 0 ? t("เหลือ {0} วัน", left) : t("หมดอายุแล้ว")}</div>
         </div>
       </Card>
 
       {pending ? (
         <Card className="mb-6 border-warn bg-warn/10">
-          <div className="font-semibold">ได้รับสลิปแล้ว รอผู้ให้บริการตรวจสอบ</div>
+          <div className="font-semibold">{t("ได้รับสลิปแล้ว รอผู้ให้บริการตรวจสอบ")}</div>
           <div className="text-sm text-muted">
-            {b.plans.find((p) => p.id === pending.planId)?.name} × {pending.months} เดือน · {baht(pending.amount)} — ระบบจะต่ออายุให้ทันทีหลังอนุมัติ
+            {b.plans.find((p) => p.id === pending.planId)?.name} × {pending.months}{" "}{t("เดือน ·")}{" "}{baht(pending.amount)}{" "}{t("— ระบบจะต่ออายุให้ทันทีหลังอนุมัติ")}
           </div>
         </Card>
       ) : (
         <Card className="mb-6 space-y-5 p-5">
-          <h2 className="text-lg font-semibold">ต่ออายุ / เปลี่ยนแพ็กเกจ</h2>
+          <h2 className="text-lg font-semibold">{t("ต่ออายุ / เปลี่ยนแพ็กเกจ")}</h2>
           {lastRejected && (
             <p className="rounded-lg bg-danger/10 p-3 text-sm text-danger">
-              รายการล่าสุดไม่ผ่านการตรวจสอบ{lastRejected.note ? `: ${lastRejected.note}` : ""} — กรุณาส่งใหม่
+              {t("รายการล่าสุดไม่ผ่านการตรวจสอบ")}{lastRejected.note ? `: ${lastRejected.note}` : ""}{" "}{t("— กรุณาส่งใหม่")}
             </p>
           )}
 
@@ -99,21 +100,21 @@ export function BillingPage() {
                 <div className="font-semibold">{p.name}</div>
                 <div className="text-xl font-bold tabular-nums">
                   {baht(p.priceMonthly)}
-                  <span className="text-sm font-normal text-muted">/เดือน</span>
+                  <span className="text-sm font-normal text-muted">{t("/เดือน")}</span>
                 </div>
                 <div className="mt-1 text-sm text-muted">
-                  พนักงาน {p.maxUsers} · เมนู {p.maxProducts} · {p.maxBranches} สาขา
+                  {t("พนักงาน")}{" "}{p.maxUsers}{" "}{t("· เมนู")}{" "}{p.maxProducts} · {p.maxBranches}{" "}{t("สาขา")}
                 </div>
               </button>
             ))}
           </div>
 
           <div>
-            <div className="mb-2 text-sm font-medium">ระยะเวลา</div>
+            <div className="mb-2 text-sm font-medium">{t("ระยะเวลา")}</div>
             <div className="flex flex-wrap gap-2">
               {RENEW_MONTHS.map((m) => (
                 <button key={m} onClick={() => setMonths(m)} aria-pressed={months === m} className={cx("h-10 rounded-full border px-4", months === m ? "border-brand bg-brand text-brand-fg" : "border-line")}>
-                  {m} เดือน
+                  {m}{" "}{t("เดือน")}
                 </button>
               ))}
             </div>
@@ -122,42 +123,42 @@ export function BillingPage() {
           <div className="grid gap-5 rounded-xl bg-surface-2 p-4 md:grid-cols-[auto_1fr]">
             {qr && <img src={qr} alt="PromptPay QR" width={240} height={240} className="mx-auto rounded-lg bg-white p-2" />}
             <div className="space-y-2">
-              <div className="text-sm text-muted">ยอดที่ต้องชำระ</div>
+              <div className="text-sm text-muted">{t("ยอดที่ต้องชำระ")}</div>
               <div className="text-3xl font-bold tabular-nums">{baht(amount)}</div>
               {pay.bankName && (
                 <div className="text-sm">
-                  โอนเข้า {pay.bankName} {pay.accountNo} <br />
-                  ชื่อบัญชี {pay.accountName}
+                  {t("โอนเข้า")}{" "}{pay.bankName} {pay.accountNo} <br />
+                  {t("ชื่อบัญชี")}{" "}{pay.accountName}
                 </div>
               )}
               {pay.note && <div className="text-sm text-muted">{pay.note}</div>}
-              {pay.contact && <div className="text-sm text-muted">ติดต่อ: {pay.contact}</div>}
-              {!pay.promptpayId && !pay.bankName && <div className="text-sm text-warn">ผู้ให้บริการยังไม่ได้ตั้งค่าบัญชีรับเงิน กรุณาติดต่อผู้ให้บริการ</div>}
+              {pay.contact && <div className="text-sm text-muted">{t("ติดต่อ:")}{" "}{pay.contact}</div>}
+              {!pay.promptpayId && !pay.bankName && <div className="text-sm text-warn">{t("ผู้ให้บริการยังไม่ได้ตั้งค่าบัญชีรับเงิน กรุณาติดต่อผู้ให้บริการ")}</div>}
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
             <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => setSlip(e.target.files?.[0] ?? null)} />
             <Button variant="secondary" onClick={() => fileRef.current?.click()}>
-              {slip ? "เปลี่ยนสลิป" : "แนบสลิปการโอน"}
+              {slip ? t("เปลี่ยนสลิป") : t("แนบสลิปการโอน")}
             </Button>
             {slip && <span className="truncate text-sm text-muted">{slip.name}</span>}
             <div className="flex-1" />
             <Button disabled={!slip || !plan} loading={submit.isPending} onClick={() => submit.mutate()}>
-              ส่งหลักฐานการชำระ
+              {t("ส่งหลักฐานการชำระ")}
             </Button>
           </div>
           <ErrorText error={submit.error} />
         </Card>
       )}
 
-      <h2 className="mb-3 font-semibold">ประวัติ</h2>
+      <h2 className="mb-3 font-semibold">{t("ประวัติ")}</h2>
       <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
         {b.history.map((h) => (
           <li key={h.id} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
             <span>
-              {b.plans.find((p) => p.id === h.planId)?.name ?? (h.months === 0 ? "ทดลองใช้" : "แพ็กเกจ")}
-              {h.months > 0 && ` × ${h.months} เดือน`}
+              {b.plans.find((p) => p.id === h.planId)?.name ?? (h.months === 0 ? t("ทดลองใช้") : t("แพ็กเกจ"))}
+              {h.months > 0 && t(" × {0} เดือน", h.months)}
               {h.startsAt > 0 && <span className="text-muted"> · {dateFmt.format(h.startsAt)} – {dateFmt.format(h.endsAt)}</span>}
             </span>
             <span className="flex items-center gap-2">

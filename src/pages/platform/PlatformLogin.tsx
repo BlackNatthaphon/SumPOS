@@ -4,6 +4,8 @@ import { Navigate, useNavigate } from "react-router";
 import { api } from "../../lib/api";
 import { Button, Card, ErrorText, Field, Input } from "../../components/ui";
 import { useAdminMe } from "./adminAuth";
+import { LangSwitch } from "../../components/LangSwitch";
+import { t } from "../../lib/i18n";
 
 export function PlatformLogin() {
   const { data: me } = useAdminMe();
@@ -29,18 +31,21 @@ export function PlatformLogin() {
   return (
     <div className="flex min-h-full items-center justify-center p-4">
       <Card className="w-full max-w-sm p-6">
-        <h1 className="mb-1 text-xl font-semibold">POS Cloud</h1>
-        <p className="mb-6 text-sm text-muted">ผู้ดูแลระบบแพลตฟอร์ม</p>
+        <div className="mb-1 flex items-center justify-between">
+          <h1 className="text-xl font-semibold">POS Cloud</h1>
+          <LangSwitch />
+        </div>
+        <p className="mb-6 text-sm text-muted">{t("ผู้ดูแลระบบแพลตฟอร์ม")}</p>
         <form onSubmit={submit} className="space-y-4">
-          <Field label="อีเมล">
+          <Field label={t("อีเมล")}>
             <Input required type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
           </Field>
-          <Field label="รหัสผ่าน">
+          <Field label={t("รหัสผ่าน")}>
             <Input required type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
           </Field>
           <ErrorText error={login.error} />
           <Button type="submit" className="w-full" loading={login.isPending}>
-            เข้าสู่ระบบ
+            {t("เข้าสู่ระบบ")}
           </Button>
         </form>
       </Card>

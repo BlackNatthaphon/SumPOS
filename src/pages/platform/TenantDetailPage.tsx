@@ -8,14 +8,15 @@ import { baht, fmtDateTime } from "../../lib/format";
 import type { AdminTenantDetail, Plan, TenantStatus } from "../../lib/types";
 import { Badge, Button, Card, ErrorText, Field, Input, Modal, Select } from "../../components/ui";
 import { fmtDate, TenantStatusBadge, useAdminPlans } from "./shared";
+import { t } from "../../lib/i18n";
 
-const SUB_STATUS = { pending: ["รอตรวจ", "warn"], approved: ["อนุมัติ", "ok"], rejected: ["ปฏิเสธ", "danger"] } as const;
+const SUB_STATUS = { pending: [t("รอตรวจ"), "warn"], approved: [t("อนุมัติ"), "ok"], rejected: [t("ปฏิเสธ"), "danger"] } as const;
 
 export function TenantDetailPage() {
   const { id } = useParams();
   const qc = useQueryClient();
   const { data: plans } = useAdminPlans();
-  const { data: t } = useQuery({
+  const { data: it } = useQuery({
     queryKey: ["admin", "tenant", id],
     queryFn: () => api.get<{ tenant: AdminTenantDetail }>(`/admin/tenants/${id}`).then((r) => r.tenant),
   });
@@ -35,115 +36,115 @@ export function TenantDetailPage() {
     onSuccess: (r) => location.assign(r.redirect),
   });
 
-  if (!t) return null;
+  if (!it) return null;
   const planName = (pid: string | null) => plans?.find((p) => p.id === pid)?.name ?? "—";
 
   return (
     <>
       <Link to="/platform/tenants" className="text-sm text-muted hover:text-fg">
-        ← ร้านค้าทั้งหมด
+        {t("← ร้านค้าทั้งหมด")}
       </Link>
       <div className="mb-5 mt-2 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          {t.logoUrl ? (
-            <img src={t.logoUrl} alt="" className="h-12 w-12 rounded-lg border border-line object-contain" />
+          {it.logoUrl ? (
+            <img src={it.logoUrl} alt="" className="h-12 w-12 rounded-lg border border-line object-contain" />
           ) : (
-            <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-surface-2 text-xl font-bold">{t.name.charAt(0)}</div>
+            <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-surface-2 text-xl font-bold">{it.name.charAt(0)}</div>
           )}
           <div>
-            <h1 className="text-2xl font-semibold">{t.name}</h1>
-            <a href={`/s/${t.slug}`} target="_blank" rel="noopener" className="text-sm text-muted hover:underline">
-              {location.host}/s/{t.slug}
+            <h1 className="text-2xl font-semibold">{it.name}</h1>
+            <a href={`/s/${it.slug}`} target="_blank" rel="noopener" className="text-sm text-muted hover:underline">
+              {location.host}/s/{it.slug}
             </a>
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" loading={impersonate.isPending} disabled={t.status === "suspended"} onClick={() => impersonate.mutate()}>
-            เข้าดูร้าน (ในฐานะเจ้าของ)
+          <Button variant="secondary" loading={impersonate.isPending} disabled={it.status === "suspended"} onClick={() => impersonate.mutate()}>
+            {t("เข้าดูร้าน (ในฐานะเจ้าของ)")}
           </Button>
-          <Button onClick={() => setExtending(true)}>ต่ออายุ</Button>
+          <Button onClick={() => setExtending(true)}>{t("ต่ออายุ")}</Button>
         </div>
       </div>
       <ErrorText error={impersonate.error ?? setStatus.error ?? setPlan.error} />
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="space-y-3">
-          <h2 className="font-semibold">สถานะ</h2>
+          <h2 className="font-semibold">{t("สถานะ")}</h2>
           <div className="flex items-center justify-between">
-            <TenantStatusBadge status={t.status} paidUntil={t.paidUntil} />
-            <span className="text-sm text-muted">ถึง {fmtDate(t.paidUntil)}</span>
+            <TenantStatusBadge status={it.status} paidUntil={it.paidUntil} />
+            <span className="text-sm text-muted">{t("ถึง")}{" "}{fmtDate(it.paidUntil)}</span>
           </div>
-          <Field label="แพ็กเกจ">
-            <Select value={t.planId ?? ""} onChange={(e) => setPlan.mutate(e.target.value)} disabled={setPlan.isPending}>
+          <Field label={t("แพ็กเกจ")}>
+            <Select value={it.planId ?? ""} onChange={(e) => setPlan.mutate(e.target.value)} disabled={setPlan.isPending}>
               {plans?.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.name} ({baht(p.priceMonthly)}/เดือน){!p.active && " — ปิดขาย"}
+                  {p.name} ({baht(p.priceMonthly)}{t("/เดือน)")}{!p.active && t(" — ปิดขาย")}
                 </option>
               ))}
             </Select>
           </Field>
-          {t.status === "suspended" ? (
-            <Button variant="secondary" className="w-full" loading={setStatus.isPending} onClick={() => setStatus.mutate(t.subscriptions.some((s) => s.status === "approved" && s.months > 0) ? "active" : "trial")}>
-              เปิดใช้งานร้านอีกครั้ง
+          {it.status === "suspended" ? (
+            <Button variant="secondary" className="w-full" loading={setStatus.isPending} onClick={() => setStatus.mutate(it.subscriptions.some((s) => s.status === "approved" && s.months > 0) ? "active" : "trial")}>
+              {t("เปิดใช้งานร้านอีกครั้ง")}
             </Button>
           ) : (
             <Button
               variant="danger"
               className="w-full"
               loading={setStatus.isPending}
-              onClick={() => confirm(`ระงับร้าน "${t.name}"? ทุกคนในร้านจะถูกออกจากระบบทันที`) && setStatus.mutate("suspended")}
+              onClick={() => confirm(t("ระงับร้าน \"{0}\"? ทุกคนในร้านจะถูกออกจากระบบทันที", it.name)) && setStatus.mutate("suspended")}
             >
-              ระงับร้าน
+              {t("ระงับร้าน")}
             </Button>
           )}
         </Card>
 
         <Card className="space-y-2">
-          <h2 className="font-semibold">การใช้งาน</h2>
-          <Stat l="ยอดขาย 30 วัน" r={baht(t.usage.sales30d)} />
-          <Stat l="จำนวนบิล 30 วัน" r={String(t.usage.orders30d)} />
-          <Stat l="ขายล่าสุด" r={t.usage.lastOrderAt ? fmtDateTime(t.usage.lastOrderAt) : "ยังไม่มี"} />
-          <Stat l="เมนู" r={String(t.usage.products)} />
-          <Stat l="พนักงานที่ใช้งาน" r={String(t.usage.activeUsers)} />
-          <Stat l="สมัครเมื่อ" r={fmtDate(t.createdAt)} />
+          <h2 className="font-semibold">{t("การใช้งาน")}</h2>
+          <Stat l={t("ยอดขาย 30 วัน")} r={baht(it.usage.sales30d)} />
+          <Stat l={t("จำนวนบิล 30 วัน")} r={String(it.usage.orders30d)} />
+          <Stat l={t("ขายล่าสุด")} r={it.usage.lastOrderAt ? fmtDateTime(it.usage.lastOrderAt) : t("ยังไม่มี")} />
+          <Stat l={t("เมนู")} r={String(it.usage.products)} />
+          <Stat l={t("พนักงานที่ใช้งาน")} r={String(it.usage.activeUsers)} />
+          <Stat l={t("สมัครเมื่อ")} r={fmtDate(it.createdAt)} />
         </Card>
 
         <Card>
-          <h2 className="mb-2 font-semibold">ผู้ใช้</h2>
+          <h2 className="mb-2 font-semibold">{t("ผู้ใช้")}</h2>
           <ul className="space-y-2 text-sm">
-            {t.users.map((u) => (
+            {it.users.map((u) => (
               <li key={u.id} className="flex items-center justify-between gap-2">
                 <span className={u.active ? "" : "text-muted line-through"}>
                   {u.name}
                   <span className="block text-xs text-muted">{u.email}</span>
                 </span>
-                <Badge>{ROLE_LABELS[u.role as Role] ?? u.role}</Badge>
+                <Badge>{ROLE_LABELS[u.role as Role] ? t(ROLE_LABELS[u.role as Role]) : u.role}</Badge>
               </li>
             ))}
           </ul>
-          {t.phone && <p className="mt-3 text-sm text-muted">โทรร้าน: {t.phone}</p>}
+          {it.phone && <p className="mt-3 text-sm text-muted">{t("โทรร้าน:")}{" "}{it.phone}</p>}
         </Card>
       </div>
 
-      <h2 className="mb-3 mt-8 font-semibold">ประวัติการชำระ / ต่ออายุ</h2>
+      <h2 className="mb-3 mt-8 font-semibold">{t("ประวัติการชำระ / ต่ออายุ")}</h2>
       <div className="overflow-x-auto rounded-xl border border-line bg-surface">
         <table className="w-full text-sm">
           <thead className="bg-surface-2 text-left text-muted">
             <tr>
-              <th className="p-3">วันที่</th>
-              <th className="p-3">แพ็กเกจ</th>
-              <th className="p-3">ช่วงเวลา</th>
-              <th className="p-3 text-right">ยอด</th>
-              <th className="p-3">สถานะ</th>
-              <th className="p-3">หมายเหตุ</th>
+              <th className="p-3">{t("วันที่")}</th>
+              <th className="p-3">{t("แพ็กเกจ")}</th>
+              <th className="p-3">{t("ช่วงเวลา")}</th>
+              <th className="p-3 text-right">{t("ยอด")}</th>
+              <th className="p-3">{t("สถานะ")}</th>
+              <th className="p-3">{t("หมายเหตุ")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
-            {t.subscriptions.map((s) => (
+            {it.subscriptions.map((s) => (
               <tr key={s.id}>
                 <td className="p-3">{fmtDate(s.createdAt)}</td>
                 <td className="p-3">
-                  {planName(s.planId)} {s.months > 0 && `× ${s.months} เดือน`}
+                  {planName(s.planId)} {s.months > 0 && t("× {0} เดือน", s.months)}
                 </td>
                 <td className="p-3 text-muted">{s.startsAt ? `${fmtDate(s.startsAt)} – ${fmtDate(s.endsAt)}` : "—"}</td>
                 <td className="p-3 text-right tabular-nums">{baht(s.amount)}</td>
@@ -157,7 +158,7 @@ export function TenantDetailPage() {
         </table>
       </div>
 
-      {extending && plans && <ExtendModal tenant={t} plans={plans} onClose={() => setExtending(false)} onDone={refresh} />}
+      {extending && plans && <ExtendModal tenant={it} plans={plans} onClose={() => setExtending(false)} onDone={refresh} />}
     </>
   );
 }
@@ -190,7 +191,7 @@ function ExtendModal({ tenant, plans, onClose, onDone }: { tenant: AdminTenantDe
   });
 
   return (
-    <Modal open onClose={onClose} title={`ต่ออายุ ${tenant.name}`}>
+    <Modal open onClose={onClose} title={t("ต่ออายุ {0}", tenant.name)}>
       <form
         className="space-y-4"
         onSubmit={(e) => {
@@ -198,7 +199,7 @@ function ExtendModal({ tenant, plans, onClose, onDone }: { tenant: AdminTenantDe
           m.mutate();
         }}
       >
-        <Field label="แพ็กเกจ">
+        <Field label={t("แพ็กเกจ")}>
           <Select
             value={planId}
             onChange={(e) => {
@@ -208,12 +209,12 @@ function ExtendModal({ tenant, plans, onClose, onDone }: { tenant: AdminTenantDe
           >
             {plans.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.name} ({baht(p.priceMonthly)}/เดือน)
+                {p.name} ({baht(p.priceMonthly)}{t("/เดือน)")}
               </option>
             ))}
           </Select>
         </Field>
-        <Field label="จำนวนเดือน">
+        <Field label={t("จำนวนเดือน")}>
           <Input
             type="number"
             min={1}
@@ -226,18 +227,18 @@ function ExtendModal({ tenant, plans, onClose, onDone }: { tenant: AdminTenantDe
             }}
           />
         </Field>
-        <Field label="ยอดที่ได้รับ (บาท)" hint="ใส่ 0 ถ้าให้ใช้ฟรี">
+        <Field label={t("ยอดที่ได้รับ (บาท)")} hint={t("ใส่ 0 ถ้าให้ใช้ฟรี")}>
           <Input type="number" min={0} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
         </Field>
-        <Field label="หมายเหตุ">
-          <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="เช่น โอนเข้าบัญชี 29/09" maxLength={500} />
+        <Field label={t("หมายเหตุ")}>
+          <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("เช่น โอนเข้าบัญชี 29/09")} maxLength={500} />
         </Field>
         <p className="text-sm text-muted">
-          จะต่อจาก {fmtDate(Math.max(Date.now(), tenant.paidUntil))} ออกไป {months} เดือน
+          {t("จะต่อจาก")}{" "}{fmtDate(Math.max(Date.now(), tenant.paidUntil))}{" "}{t("ออกไป")}{" "}{months}{" "}{t("เดือน")}
         </p>
         <ErrorText error={m.error} />
         <Button type="submit" className="w-full" loading={m.isPending}>
-          ยืนยันต่ออายุ
+          {t("ยืนยันต่ออายุ")}
         </Button>
       </form>
     </Modal>

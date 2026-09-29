@@ -5,6 +5,8 @@ import { api } from "../../lib/api";
 import type { AdminStats } from "../../lib/types";
 import { Badge, Button, cx } from "../../components/ui";
 import { useAdminMe } from "./adminAuth";
+import { LangSwitch } from "../../components/LangSwitch";
+import { t } from "../../lib/i18n";
 
 export const useAdminStats = () => useQuery({ queryKey: ["admin", "stats"], queryFn: () => api.get<AdminStats>("/admin/stats") });
 
@@ -22,11 +24,11 @@ export function PlatformLayout() {
   });
 
   const NAV = [
-    { to: "/platform", label: "ภาพรวม", end: true },
-    { to: "/platform/tenants", label: "ร้านค้า" },
-    { to: "/platform/renewals", label: "รออนุมัติการชำระ", badge: stats?.pendingCount },
-    { to: "/platform/plans", label: "แพ็กเกจ" },
-    { to: "/platform/settings", label: "บัญชีรับเงิน" },
+    { to: "/platform", label: t("ภาพรวม"), end: true },
+    { to: "/platform/tenants", label: t("ร้านค้า") },
+    { to: "/platform/renewals", label: t("รออนุมัติการชำระ"), badge: stats?.pendingCount },
+    { to: "/platform/plans", label: t("แพ็กเกจ") },
+    { to: "/platform/settings", label: t("บัญชีรับเงิน") },
   ];
 
   const nav = (
@@ -51,7 +53,7 @@ export function PlatformLayout() {
       <aside className="hidden w-60 shrink-0 border-r border-line bg-surface p-4 lg:block">
         <div className="mb-6">
           <div className="font-bold">POS Cloud</div>
-          <div className="text-xs text-muted">ผู้ดูแลแพลตฟอร์ม</div>
+          <div className="text-xs text-muted">{t("ผู้ดูแลแพลตฟอร์ม")}</div>
         </div>
         {nav}
       </aside>
@@ -64,13 +66,14 @@ export function PlatformLayout() {
       )}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-14 items-center gap-3 border-b border-line bg-surface px-4">
-          <button className="rounded-lg p-2 lg:hidden" onClick={() => setOpen(true)} aria-label="เมนู">
+          <button className="rounded-lg p-2 lg:hidden" onClick={() => setOpen(true)} aria-label={t("เมนู")}>
             ☰
           </button>
           <div className="flex-1" />
+          <LangSwitch />
           <span className="hidden text-sm text-muted sm:inline">{me?.email}</span>
           <Button variant="ghost" size="sm" onClick={() => logout.mutate()}>
-            ออก
+            {t("ออก")}
           </Button>
         </header>
         <main className="mx-auto w-full max-w-6xl flex-1 p-4 lg:p-6">

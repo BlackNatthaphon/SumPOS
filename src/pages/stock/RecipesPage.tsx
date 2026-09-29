@@ -6,6 +6,7 @@ import { baht } from "../../lib/format";
 import type { Ingredient, Modifier, Product, RecipeLineRow } from "../../lib/types";
 import { Badge, Button, Card, cx, Empty, ErrorText, Input, PageHeader } from "../../components/ui";
 import { fmtCost, IngredientSelect, useIngredients } from "./stockShared";
+import { t } from "../../lib/i18n";
 
 type EditLine = { variantId: string | null; ingredientId: string; qty: string };
 
@@ -16,9 +17,9 @@ const costOf = (lines: { ingredientId: string; qty: number }[], ings: Ingredient
   lines.reduce((s, l) => s + l.qty * (ings.find((i) => i.id === l.ingredientId)?.avgCost ?? 0), 0);
 
 function FoodCostBadge({ cost, price }: { cost: number; price: number }) {
-  if (!cost) return <Badge>ยังไม่มีสูตร</Badge>;
+  if (!cost) return <Badge>{t("ยังไม่มีสูตร")}</Badge>;
   const pct = price ? (cost / price) * 100 : 0;
-  return <Badge tone={pct > 45 ? "danger" : pct > 35 ? "warn" : "ok"}>ต้นทุน {pct.toFixed(0)}%</Badge>;
+  return <Badge tone={pct > 45 ? "danger" : pct > 35 ? "warn" : "ok"}>{t("ต้นทุน")}{" "}{pct.toFixed(0)}%</Badge>;
 }
 
 export function RecipesPage() {
@@ -36,15 +37,15 @@ export function RecipesPage() {
 
   return (
     <>
-      <PageHeader title="สูตรอาหาร (ตัดสต็อก)" />
-      {!ingredients.length && <Empty>เพิ่มวัตถุดิบที่หน้า “สต็อกวัตถุดิบ” ก่อน แล้วค่อยกลับมาตั้งสูตร</Empty>}
+      <PageHeader title={t("สูตรอาหาร (ตัดสต็อก)")} />
+      {!ingredients.length && <Empty>{t("เพิ่มวัตถุดิบที่หน้า “สต็อกวัตถุดิบ” ก่อน แล้วค่อยกลับมาตั้งสูตร")}</Empty>}
       {ingredients.length > 0 && (
         <>
           <div className="mb-4 flex gap-2">
             {(
               [
-                ["products", "เมนู"],
-                ["modifiers", "ตัวเลือกเสริม"],
+                ["products", t("เมนู")],
+                ["modifiers", t("ตัวเลือกเสริม")],
               ] as const
             ).map(([k, l]) => (
               <button key={k} onClick={() => setTab(k)} className={cx("h-10 rounded-full px-4", tab === k ? "bg-fg text-bg" : "border border-line bg-surface")}>
@@ -74,7 +75,7 @@ export function RecipesPage() {
                       <button onClick={() => setModifierId(m.id)} className={cx("w-full p-3 text-left hover:bg-surface-2", modifierId === m.id && "bg-surface-2")}>
                         <div className="font-medium">{m.name}</div>
                         <div className="text-xs text-muted">
-                          {m.groupName} · {lines.some((l) => l.modifierId === m.id) ? "มีสูตร" : "ไม่ตัดสต็อก"}
+                          {m.groupName} · {lines.some((l) => l.modifierId === m.id) ? t("มีสูตร") : t("ไม่ตัดสต็อก")}
                         </div>
                       </button>
                     </li>
@@ -85,13 +86,13 @@ export function RecipesPage() {
               (product ? (
                 <ProductRecipe key={product.id} product={product} ingredients={ingredients} initial={lines.filter((l) => l.productId === product.id)} />
               ) : (
-                <Empty>เลือกเมนูทางซ้ายเพื่อตั้งสูตร</Empty>
+                <Empty>{t("เลือกเมนูทางซ้ายเพื่อตั้งสูตร")}</Empty>
               ))}
             {tab === "modifiers" &&
               (modifier ? (
                 <ModifierRecipe key={modifier.id} modifier={modifier} ingredients={ingredients} initial={lines.filter((l) => l.modifierId === modifier.id)} />
               ) : (
-                <Empty>เลือกตัวเลือก เช่น “เพิ่มไข่” เพื่อกำหนดว่าตัดวัตถุดิบอะไรเพิ่ม</Empty>
+                <Empty>{t("เลือกตัวเลือก เช่น “เพิ่มไข่” เพื่อกำหนดว่าตัดวัตถุดิบอะไรเพิ่ม")}</Empty>
               ))}
           </div>
         </>
@@ -117,14 +118,14 @@ function LinesEditor({ lines, setLines, ingredients, variantId }: { lines: EditL
               <span className="pointer-events-none absolute right-2 top-2.5 text-xs text-muted">{ing?.unit}</span>
             </div>
             <span className="hidden w-20 self-center text-right text-xs text-muted tabular-nums sm:block">{ing ? fmtCost(Number(l.qty || 0) * ing.avgCost) : ""}</span>
-            <Button type="button" variant="ghost" onClick={() => setLines(lines.filter((_, j) => j !== i))} aria-label="ลบ">
+            <Button type="button" variant="ghost" onClick={() => setLines(lines.filter((_, j) => j !== i))} aria-label={t("ลบ")}>
               ✕
             </Button>
           </div>
         );
       })}
       <Button type="button" variant="secondary" size="sm" onClick={() => setLines([...lines, { variantId, ingredientId: "", qty: "" }])}>
-        + เพิ่มวัตถุดิบ
+        {t("+ เพิ่มวัตถุดิบ")}
       </Button>
     </div>
   );
@@ -152,18 +153,18 @@ function ProductRecipe({ product, ingredients, initial }: { product: Product; in
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold">{product.name}</h2>
-          <p className="text-sm text-muted">ขายเมื่อไหร่ ระบบตัดวัตถุดิบตามนี้ต่อ 1 ที่</p>
+          <p className="text-sm text-muted">{t("ขายเมื่อไหร่ ระบบตัดวัตถุดิบตามนี้ต่อ 1 ที่")}</p>
         </div>
         <div className="text-right text-sm">
           <div>
-            ต้นทุน <b className="tabular-nums">{fmtCost(baseCost)}</b> / ราคา {baht(product.price)}
+            {t("ต้นทุน")}{" "}<b className="tabular-nums">{fmtCost(baseCost)}</b>{" "}{t("/ ราคา")}{" "}{baht(product.price)}
           </div>
           <FoodCostBadge cost={baseCost} price={product.price} />
         </div>
       </div>
 
       <section>
-        <h3 className="mb-2 font-medium">สูตรหลัก</h3>
+        <h3 className="mb-2 font-medium">{t("สูตรหลัก")}</h3>
         <LinesEditor lines={lines} setLines={setLines} ingredients={ingredients} variantId={null} />
       </section>
 
@@ -172,9 +173,9 @@ function ProductRecipe({ product, ingredients, initial }: { product: Product; in
         return (
           <section key={v.id} className="rounded-lg border border-line p-3">
             <h3 className="mb-2 font-medium">
-              ใช้เพิ่มเมื่อเลือก “{v.name}”{" "}
+              {t("ใช้เพิ่มเมื่อเลือก “")}{v.name}”{" "}
               <span className="text-sm font-normal text-muted">
-                (ต้นทุนรวม {fmtCost(baseCost + extra)} / ราคา {baht(product.price + v.priceDelta)})
+                {t("(ต้นทุนรวม")}{" "}{fmtCost(baseCost + extra)}{" "}{t("/ ราคา")}{" "}{baht(product.price + v.priceDelta)})
               </span>
             </h3>
             <LinesEditor lines={lines} setLines={setLines} ingredients={ingredients} variantId={v.id} />
@@ -184,9 +185,9 @@ function ProductRecipe({ product, ingredients, initial }: { product: Product; in
 
       <div className="flex items-center justify-end gap-3">
         <ErrorText error={save.error} />
-        {save.isSuccess && <span className="text-sm text-ok">บันทึกแล้ว</span>}
+        {save.isSuccess && <span className="text-sm text-ok">{t("บันทึกแล้ว")}</span>}
         <Button loading={save.isPending} onClick={() => save.mutate(parsed)}>
-          บันทึกสูตร
+          {t("บันทึกสูตร")}
         </Button>
       </div>
     </Card>
@@ -202,16 +203,16 @@ function ModifierRecipe({ modifier, ingredients, initial }: { modifier: Modifier
       <div>
         <h2 className="text-lg font-semibold">{modifier.name}</h2>
         <p className="text-sm text-muted">
-          {modifier.groupName} · ตัดวัตถุดิบเพิ่มทุกครั้งที่ลูกค้าเลือก ไม่ว่าจะเป็นเมนูไหน · ต้นทุน {fmtCost(costOf(parsed, ingredients))}
-          {modifier.priceDelta > 0 && ` / ราคา +${baht(modifier.priceDelta)}`}
+          {modifier.groupName}{" "}{t("· ตัดวัตถุดิบเพิ่มทุกครั้งที่ลูกค้าเลือก ไม่ว่าจะเป็นเมนูไหน · ต้นทุน")}{" "}{fmtCost(costOf(parsed, ingredients))}
+          {modifier.priceDelta > 0 && t(" / ราคา +{0}", baht(modifier.priceDelta))}
         </p>
       </div>
       <LinesEditor lines={lines} setLines={setLines} ingredients={ingredients} variantId={null} />
       <div className="flex items-center justify-end gap-3">
         <ErrorText error={save.error} />
-        {save.isSuccess && <span className="text-sm text-ok">บันทึกแล้ว</span>}
+        {save.isSuccess && <span className="text-sm text-ok">{t("บันทึกแล้ว")}</span>}
         <Button loading={save.isPending} onClick={() => save.mutate(parsed.map((l) => ({ ...l, variantId: null })))}>
-          บันทึก
+          {t("บันทึก")}
         </Button>
       </div>
     </Card>

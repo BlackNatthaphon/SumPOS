@@ -1,5 +1,6 @@
 import { bkkIsoDate, DAY_MS } from "../../shared/time";
 import { cx, Input } from "./ui";
+import { t } from "../lib/i18n";
 
 export interface Range {
   from: string;
@@ -16,12 +17,12 @@ function prevMonth(): Range {
 }
 
 export const PRESETS: { key: string; label: string; range: () => Range }[] = [
-  { key: "today", label: "วันนี้", range: () => ({ from: today(), to: today() }) },
-  { key: "yesterday", label: "เมื่อวาน", range: () => ({ from: daysAgo(1), to: daysAgo(1) }) },
-  { key: "7d", label: "7 วัน", range: () => ({ from: daysAgo(6), to: today() }) },
-  { key: "30d", label: "30 วัน", range: () => ({ from: daysAgo(29), to: today() }) },
-  { key: "mtd", label: "เดือนนี้", range: () => ({ from: monthStart(today()), to: today() }) },
-  { key: "prev", label: "เดือนก่อน", range: prevMonth },
+  { key: "today", label: t("วันนี้"), range: () => ({ from: today(), to: today() }) },
+  { key: "yesterday", label: t("เมื่อวาน"), range: () => ({ from: daysAgo(1), to: daysAgo(1) }) },
+  { key: "7d", label: t("7 วัน"), range: () => ({ from: daysAgo(6), to: today() }) },
+  { key: "30d", label: t("30 วัน"), range: () => ({ from: daysAgo(29), to: today() }) },
+  { key: "mtd", label: t("เดือนนี้"), range: () => ({ from: monthStart(today()), to: today() }) },
+  { key: "prev", label: t("เดือนก่อน"), range: prevMonth },
 ];
 
 export function DateRange({ value, onChange }: { value: Range; onChange: (r: Range) => void }) {
@@ -42,9 +43,9 @@ export function DateRange({ value, onChange }: { value: Range; onChange: (r: Ran
         </button>
       ))}
       <div className="flex items-center gap-1">
-        <Input type="date" className="h-9 w-40" value={value.from} max={value.to} onChange={(e) => e.target.value && onChange({ ...value, from: e.target.value })} aria-label="ตั้งแต่" />
+        <Input type="date" className="h-9 w-40" value={value.from} max={value.to} onChange={(e) => e.target.value && onChange({ ...value, from: e.target.value })} aria-label={t("ตั้งแต่")} />
         <span className="text-muted">–</span>
-        <Input type="date" className="h-9 w-40" value={value.to} min={value.from} onChange={(e) => e.target.value && onChange({ ...value, to: e.target.value })} aria-label="ถึง" />
+        <Input type="date" className="h-9 w-40" value={value.to} min={value.from} onChange={(e) => e.target.value && onChange({ ...value, to: e.target.value })} aria-label={t("ถึง")} />
       </div>
     </div>
   );

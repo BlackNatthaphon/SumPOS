@@ -31,6 +31,7 @@ import { TenantDetailPage } from "./pages/platform/TenantDetailPage";
 import { RenewalsPage } from "./pages/platform/RenewalsPage";
 import { PlansPage } from "./pages/platform/PlansPage";
 import { PaymentSettingsPage } from "./pages/platform/PaymentSettingsPage";
+import { syncShopLang, t } from "./lib/i18n";
 
 export function App() {
   const { data: tenant, isLoading, error } = useTenant();
@@ -38,8 +39,9 @@ export function App() {
   useEffect(() => {
     if (tenant) {
       applyTheme({ primaryColor: tenant.primaryColor, themeMode: tenant.themeMode, title: tenant.shopName, iconUrl: tenant.logoUrl });
+      syncShopLang(tenant.language);
     } else if (tenant === null) {
-      applyTheme({ themeMode: "system", title: "POS Cloud — ระบบ POS ร้านอาหาร" });
+      applyTheme({ themeMode: "system", title: t("POS Cloud — ระบบ POS ร้านอาหาร") });
     }
   }, [tenant]);
 

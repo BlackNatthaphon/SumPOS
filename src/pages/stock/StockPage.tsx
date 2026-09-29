@@ -6,6 +6,7 @@ import type { GoodsReceipt, Ingredient, MovementType, StockMovement, Supplier } 
 import { Badge, Button, cx, Empty, Input, PageHeader, Select } from "../../components/ui";
 import { AdjustModal, CountModal, IngredientForm, ReceiveModal, SupplierForm } from "./StockModals";
 import { fmtCost, fmtQty, isLow, MOVEMENT_LABEL, useIngredients, useSuppliers } from "./stockShared";
+import { t } from "../../lib/i18n";
 
 type Tab = "ingredients" | "receipts" | "movements" | "suppliers";
 type Dialog = null | "receive" | "adjust" | "count" | { ingredient: Ingredient | null } | { supplier: Supplier | null };
@@ -20,17 +21,17 @@ export function StockPage() {
   return (
     <>
       <PageHeader
-        title="สต็อกวัตถุดิบ"
+        title={t("สต็อกวัตถุดิบ")}
         actions={
           <>
             <Button variant="secondary" onClick={() => setDialog("count")} disabled={!list.length}>
-              ตรวจนับ
+              {t("ตรวจนับ")}
             </Button>
             <Button variant="secondary" onClick={() => setDialog("adjust")} disabled={!list.length}>
-              ปรับ / ของเสีย
+              {t("ปรับ / ของเสีย")}
             </Button>
             <Button onClick={() => setDialog("receive")} disabled={!list.length}>
-              รับของ
+              {t("รับของ")}
             </Button>
           </>
         }
@@ -38,10 +39,10 @@ export function StockPage() {
       <div className="mb-4 flex gap-2 overflow-x-auto">
         {(
           [
-            ["ingredients", "วัตถุดิบ"],
-            ["receipts", "ประวัติรับของ"],
-            ["movements", "ความเคลื่อนไหว"],
-            ["suppliers", "ผู้ขาย"],
+            ["ingredients", t("วัตถุดิบ")],
+            ["receipts", t("ประวัติรับของ")],
+            ["movements", t("ความเคลื่อนไหว")],
+            ["suppliers", t("ผู้ขาย")],
           ] as const
         ).map(([k, l]) => (
           <button key={k} onClick={() => setTab(k)} className={cx("h-10 shrink-0 rounded-full px-4", tab === k ? "bg-fg text-bg" : "border border-line bg-surface")}>
@@ -74,35 +75,35 @@ function IngredientsTab({ ingredients, onEdit }: { ingredients: Ingredient[]; on
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <Input className="max-w-xs" placeholder="ค้นหาวัตถุดิบ" value={q} onChange={(e) => setQ(e.target.value)} />
+        <Input className="max-w-xs" placeholder={t("ค้นหาวัตถุดิบ")} value={q} onChange={(e) => setQ(e.target.value)} />
         <button onClick={() => setLowOnly(!lowOnly)} className={cx("h-10 rounded-full px-4 text-sm", lowOnly ? "bg-danger text-white" : "border border-line")}>
-          ใกล้หมด {lowCount > 0 && `(${lowCount})`}
+          {t("ใกล้หมด")}{" "}{lowCount > 0 && `(${lowCount})`}
         </button>
         <div className="flex-1" />
-        <span className="text-sm text-muted">มูลค่าคงคลัง {baht(Math.round(value))}</span>
+        <span className="text-sm text-muted">{t("มูลค่าคงคลัง")}{" "}{baht(Math.round(value))}</span>
         <Button variant="secondary" onClick={() => onEdit(null)}>
-          เพิ่มวัตถุดิบ
+          {t("เพิ่มวัตถุดิบ")}
         </Button>
       </div>
       {!ingredients.length ? (
-        <Empty>ยังไม่มีวัตถุดิบ — เริ่มจาก “เพิ่มวัตถุดิบ” แล้วไปตั้งสูตรที่หน้า “สูตรอาหาร”</Empty>
+        <Empty>{t("ยังไม่มีวัตถุดิบ — เริ่มจาก “เพิ่มวัตถุดิบ” แล้วไปตั้งสูตรที่หน้า “สูตรอาหาร”")}</Empty>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-line bg-surface">
           <table className="w-full text-sm">
             <thead className="bg-surface-2 text-left text-muted">
               <tr>
-                <th className="p-3">วัตถุดิบ</th>
-                <th className="p-3 text-right">คงเหลือ</th>
-                <th className="p-3 text-right">ขั้นต่ำ</th>
-                <th className="p-3 text-right">ต้นทุนเฉลี่ย</th>
-                <th className="p-3 text-right">มูลค่า</th>
+                <th className="p-3">{t("วัตถุดิบ")}</th>
+                <th className="p-3 text-right">{t("คงเหลือ")}</th>
+                <th className="p-3 text-right">{t("ขั้นต่ำ")}</th>
+                <th className="p-3 text-right">{t("ต้นทุนเฉลี่ย")}</th>
+                <th className="p-3 text-right">{t("มูลค่า")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
               {rows.map((i) => (
                 <tr key={i.id} onClick={() => onEdit(i)} className={cx("cursor-pointer hover:bg-surface-2", !i.active && "opacity-50")}>
                   <td className="p-3 font-medium">
-                    {i.name} {isLow(i) && i.active && <Badge tone="danger">ใกล้หมด</Badge>}
+                    {i.name} {isLow(i) && i.active && <Badge tone="danger">{t("ใกล้หมด")}</Badge>}
                   </td>
                   <td className={cx("p-3 text-right tabular-nums", i.onHand < 0 && "text-danger")}>
                     {fmtQty(i.onHand)} {i.unit}
@@ -129,15 +130,15 @@ function IngredientsTab({ ingredients, onEdit }: { ingredients: Ingredient[]; on
 
 function ReceiptsTab() {
   const { data } = useQuery({ queryKey: ["stock", "receipts"], queryFn: () => api.get<{ receipts: GoodsReceipt[] }>("/stock/receipts").then((r) => r.receipts) });
-  if (!data?.length) return <Empty>ยังไม่มีการรับของ</Empty>;
+  if (!data?.length) return <Empty>{t("ยังไม่มีการรับของ")}</Empty>;
   return (
     <ul className="space-y-3">
       {data.map((r) => (
         <li key={r.id} className="rounded-xl border border-line bg-surface p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <span className="font-semibold">{r.supplierName ?? "ไม่ระบุผู้ขาย"}</span>
-              {r.docNo && <span className="text-muted"> · บิล {r.docNo}</span>}
+              <span className="font-semibold">{r.supplierName ?? t("ไม่ระบุผู้ขาย")}</span>
+              {r.docNo && <span className="text-muted">{" "}{t("· บิล")}{" "}{r.docNo}</span>}
               <div className="text-xs text-muted">
                 {fmtDateTime(r.createdAt)} · {r.userName}
               </div>
@@ -170,7 +171,7 @@ function MovementsTab({ ingredients }: { ingredients: Ingredient[] }) {
     <>
       <div className="mb-4 flex flex-wrap gap-2">
         <Select className="max-w-xs" value={ingredientId} onChange={(e) => setIngredientId(e.target.value)}>
-          <option value="">ทุกวัตถุดิบ</option>
+          <option value="">{t("ทุกวัตถุดิบ")}</option>
           {ingredients.map((i) => (
             <option key={i.id} value={i.id}>
               {i.name}
@@ -178,26 +179,26 @@ function MovementsTab({ ingredients }: { ingredients: Ingredient[] }) {
           ))}
         </Select>
         <Select className="w-44" value={type} onChange={(e) => setType(e.target.value)}>
-          <option value="">ทุกประเภท</option>
-          {(Object.keys(MOVEMENT_LABEL) as MovementType[]).map((t) => (
-            <option key={t} value={t}>
-              {MOVEMENT_LABEL[t]}
+          <option value="">{t("ทุกประเภท")}</option>
+          {(Object.keys(MOVEMENT_LABEL) as MovementType[]).map((it) => (
+            <option key={it} value={it}>
+              {MOVEMENT_LABEL[it]}
             </option>
           ))}
         </Select>
       </div>
       {!data?.length ? (
-        <Empty>ไม่มีรายการ</Empty>
+        <Empty>{t("ไม่มีรายการ")}</Empty>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-line bg-surface">
           <table className="w-full text-sm">
             <thead className="bg-surface-2 text-left text-muted">
               <tr>
-                <th className="p-3">เวลา</th>
-                <th className="p-3">วัตถุดิบ</th>
-                <th className="p-3">ประเภท</th>
-                <th className="p-3 text-right">จำนวน</th>
-                <th className="p-3">โดย / หมายเหตุ</th>
+                <th className="p-3">{t("เวลา")}</th>
+                <th className="p-3">{t("วัตถุดิบ")}</th>
+                <th className="p-3">{t("ประเภท")}</th>
+                <th className="p-3 text-right">{t("จำนวน")}</th>
+                <th className="p-3">{t("โดย / หมายเหตุ")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
@@ -232,11 +233,11 @@ function SuppliersTab({ onEdit }: { onEdit: (s: Supplier | null) => void }) {
     <>
       <div className="mb-4 flex justify-end">
         <Button variant="secondary" onClick={() => onEdit(null)}>
-          เพิ่มผู้ขาย
+          {t("เพิ่มผู้ขาย")}
         </Button>
       </div>
       {!data?.length ? (
-        <Empty>ยังไม่มีผู้ขาย</Empty>
+        <Empty>{t("ยังไม่มีผู้ขาย")}</Empty>
       ) : (
         <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
           {data.map((s) => (

@@ -93,7 +93,7 @@ export const reportRoutes = new Hono<AppEnv>()
         .groupBy(schema.orderItems.productId)
         .orderBy(desc(sql`sum(${schema.orderItems.lineTotal})`)),
       db
-        .select({ name: sql<string>`coalesce(${schema.categories.name}, 'ไม่มีหมวด')`, qty: sql<number>`sum(${schema.orderItems.qty})`, amount: sql<number>`sum(${schema.orderItems.lineTotal})` })
+        .select({ name: schema.categories.name, qty: sql<number>`sum(${schema.orderItems.qty})`, amount: sql<number>`sum(${schema.orderItems.lineTotal})` })
         .from(schema.orderItems)
         .innerJoin(o, eq(o.id, schema.orderItems.orderId))
         .leftJoin(schema.products, eq(schema.products.id, schema.orderItems.productId))

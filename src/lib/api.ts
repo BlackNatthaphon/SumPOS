@@ -1,5 +1,6 @@
 import { API_BASE } from "./tenant";
 import { reportServerReachable } from "./online";
+import { LANG, t } from "./i18n";
 
 export class ApiError extends Error {
   constructor(
@@ -21,13 +22,13 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     res = await fetch(`${base}${path}`, {
       method,
       credentials: "same-origin",
-      headers: body !== undefined && !isForm ? { "content-type": "application/json" } : undefined,
+      headers: { "x-lang": LANG, ...(body !== undefined && !isForm ? { "content-type": "application/json" } : {}) },
       body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
       signal: AbortSignal.timeout(15_000),
     });
   } catch {
     reportServerReachable(false);
-    throw new ApiError(NETWORK_ERROR, "เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ (ออฟไลน์)");
+    throw new ApiError(NETWORK_ERROR, t("เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ (ออฟไลน์)"));
   }
   reportServerReachable(true);
   const data = res.headers.get("content-type")?.includes("json") ? await res.json() : null;
