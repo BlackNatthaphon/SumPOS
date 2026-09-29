@@ -10,6 +10,7 @@ import { requirePerm, requireTenant, requireUser } from "../middleware";
 import { body, fail } from "../lib/http";
 import { auditLog } from "../lib/audit";
 import { randomToken } from "../lib/crypto";
+import { googleEnabled } from "./google";
 
 const LOGO_TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
 const MAX_LOGO_BYTES = 2 * 1024 * 1024;
@@ -37,7 +38,7 @@ export const publicRoutes = new Hono<AppEnv>().get("/tenant", async (c) => {
       language: s.language,
       status: tenant.status,
       paidUntil: tenant.paidUntil,
-      googleLogin: !!(c.env.GOOGLE_CLIENT_ID && c.env.GOOGLE_CLIENT_SECRET),
+      googleLogin: googleEnabled(c),
     },
   });
 });

@@ -30,7 +30,12 @@ const SIGNUP_TTL = 1800;
 type StateData = { mode: "signup" | "login"; slug: string | null; next: string; lang: "th" | "en" };
 type GoogleProfile = { sub: string; email: string; name: string; lang: "th" | "en" };
 
-const enabled = (c: Context<AppEnv>) => !!(c.env.GOOGLE_CLIENT_ID && c.env.GOOGLE_CLIENT_SECRET);
+// secrets pasted/piped on Windows can carry a BOM or a trailing newline
+const clean = (v: string | undefined) => (v ?? "").replace(/^﻿/, "").trim();
+const clientId = (c: Context<AppEnv>) => clean(c.env.GOOGLE_CLIENT_ID);
+const clientSecret = (c: Context<AppEnv>) => clean(c.env.GOOGLE_CLIENT_SECRET);
+const enabled = (c: Context<AppEnv>) => !!(clientId(c) && clientSecret(c));
+export const googleEnabled = enabled;
 const redirectUri = (c: Context<AppEnv>) => new URL(CALLBACK_PATH, c.req.url).toString();
 
 /** Reads the claims of an ID token received straight from Google's token endpoint over TLS. */
@@ -74,7 +79,7 @@ export const googleRoutes = new Hono<AppEnv>()
 
     const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
     url.search = new URLSearchParams({
-      client_id: c.env.GOOGLE_CLIENT_ID!,
+      client_id: clientId(c),
       redirect_uri: redirectUri(c),
       response_type: "code",
       scope: "openid email profile",
@@ -100,8 +105,8 @@ export const googleRoutes = new Hono<AppEnv>()
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
         code,
-        client_id: c.env.GOOGLE_CLIENT_ID!,
-        client_secret: c.env.GOOGLE_CLIENT_SECRET!,
+        client_id: clientId(c),
+        client_secret: clientSecret(c),
         redirect_uri: redirectUri(c),
         grant_type: "authorization_code",
       }),
@@ -113,7 +118,7 @@ export const googleRoutes = new Hono<AppEnv>()
     }
     const id = claims(token.id_token);
     const validIss = id.iss === "https://accounts.google.com" || id.iss === "accounts.google.com";
-    if (!validIss || id.aud !== c.env.GOOGLE_CLIENT_ID || id.exp * 1000 < Date.now() || !id.email || !id.email_verified) {
+    if (!validIss || id.aud !== clientId(c) || id.exp * 1000 < Date.now() || !id.email || !id.email_verified) {
       return c.redirect(back(state, "google_failed"));
     }
     const email = id.email.toLowerCase();
