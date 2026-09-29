@@ -49,6 +49,9 @@ export interface Settings {
   hasLineToken: boolean;
   hasLineSecret: boolean;
   lineWebhookUrl: string;
+  lineLinkCode: string | null;
+  lineAddFriendUrl: string | null;
+  lineMemberPush: boolean;
   lineWebhookStatus?: import("../components/LineWebhookStatus").WebhookStatus;
   lineTargets: string[];
   lineEvents: string[];
@@ -434,5 +437,6 @@ export interface Customer {
   totalSpent: number;
   note: string | null;
   lastVisitAt: number | null;
+  lineUserId: string | null;
   createdAt: number;
 }

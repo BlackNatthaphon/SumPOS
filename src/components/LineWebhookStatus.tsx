@@ -4,7 +4,7 @@ import { t } from "../lib/i18n";
 export type WebhookStatus = { at: number; result: "ok" | "bad_signature" | "no_secret"; events: number } | null;
 
 /** What LINE's last call to our webhook looked like, so setup problems are visible. */
-export function LineWebhookStatus({ status, recipients }: { status: WebhookStatus | undefined; recipients: number }) {
+export function LineWebhookStatus({ status, recipients, hint }: { status: WebhookStatus | undefined; recipients: number; hint?: string }) {
   const [tone, text] = !status
     ? ["text-warn", t("LINE ยังไม่เคยเรียก Webhook — ตรวจว่าใส่ Webhook URL, กด Verify และเปิด Use webhook แล้ว")]
     : status.result === "bad_signature"
@@ -17,7 +17,7 @@ export function LineWebhookStatus({ status, recipients }: { status: WebhookStatu
       <p className={tone}>{text}</p>
       <p>
         {t("ผู้รับตอนนี้: {0}", recipients ? t("{0} ราย", recipients) : t("ยังไม่มี"))}
-        {!recipients && <span className="text-muted"> — {t("ส่งข้อความอะไรก็ได้หาบอทใน LINE 1 ครั้ง (หรือเชิญบอทเข้ากลุ่ม) บอทจะตอบว่าเชื่อมต่อแล้ว")}</span>}
+        {!recipients && <span className="text-muted"> — {hint ?? t("ส่งข้อความอะไรก็ได้หาบอทใน LINE 1 ครั้ง (หรือเชิญบอทเข้ากลุ่ม) บอทจะตอบว่าเชื่อมต่อแล้ว")}</span>}
       </p>
     </div>
   );

@@ -7,6 +7,7 @@ import { addItemSchema, createOrderSchema, customerSchema, payOrderSchema, taxIn
 import { couponExists, normalizeCode } from "../../shared/promotions";
 import { countPromoUse, loadPromotions } from "../services/promotions";
 import { runBatch } from "../lib/batch";
+import { pushMemberPoints } from "../services/line-bot";
 import { can } from "../../shared/permissions";
 import { bkkDateKey, bkkStartOfDay } from "../../shared/time";
 import type { AppEnv } from "../env";
@@ -426,6 +427,7 @@ export const orderRoutes = new Hono<AppEnv>()
     // both settings end up here: "pay" deducts everything, "send" catches items sent just now
     alertLowStock(c, await deductOrderStock(db, order, user.id));
     const pointsEarned = await settleLoyalty(db, { ...order, ...totals }, now);
+    pushMemberPoints(c, order.customerId, pointsEarned);
     notifyKitchen(c, branchId, { type: "orders", orderId: order.id });
     return c.json({ receiptNo, change, pointsEarned });
   })

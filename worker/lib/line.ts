@@ -44,7 +44,12 @@ export async function verifyLineSignature(secret: string, rawBody: string, signa
   return timingSafeEqual(mac, expected);
 }
 
-export type WebhookEvent = { type: string; replyToken?: string; source?: { type: string; userId?: string; groupId?: string; roomId?: string } };
+export type WebhookEvent = {
+  type: string;
+  replyToken?: string;
+  source?: { type: string; userId?: string; groupId?: string; roomId?: string };
+  message?: { type: string; text?: string };
+};
 
 const sourceId = (e: WebhookEvent) => {
   const s = e.source;

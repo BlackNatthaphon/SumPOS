@@ -1,0 +1,148 @@
+// The shop's LINE Official Account doubles as the member card: customers register with
+// their phone number and check points in the chat. Staff get alerts only after typing the
+// shop's link code, so customers chatting with the bot never receive shop notifications.
+import type { Context } from "hono";
+import { and, eq } from "drizzle-orm";
+import * as schema from "../../db/schema";
+import { translate } from "../../shared/i18n";
+import { formatMoney } from "../../shared/money";
+import { newLinkCode, parseCommand } from "../../shared/line-bot";
+import type { AppEnv, Env } from "../env";
+import { pushLine, replyLine, type WebhookEvent } from "../lib/line";
+import { findOrCreateCustomer } from "../routes/customers";
+
+type Settings = typeof schema.tenantSettings.$inferSelect;
+type Customer = typeof schema.customers.$inferSelect;
+
+const codeKey = (tenantId: string) => `linecode:${tenantId}`;
+
+/** The code staff type into a chat/group to receive the shop's alerts. */
+export async function getLinkCode(env: Env, tenantId: string, renew = false) {
+  if (!renew) {
+    const code = await env.KV.get(codeKey(tenantId));
+    if (code) return code;
+  }
+  const code = newLinkCode();
+  await env.KV.put(codeKey(tenantId), code);
+  return code;
+}
+
+const sourceId = (e: WebhookEvent) => (e.source?.type === "group" ? e.source.groupId : e.source?.type === "room" ? e.source.roomId : e.source?.userId);
+
+async function lineDisplayName(token: string, userId: string) {
+  const res = await fetch(`https://api.line.me/v2/bot/profile/${userId}`, { headers: { authorization: `Bearer ${token}` } }).catch(() => null);
+  if (!res?.ok) return null;
+  const p = (await res.json()) as { displayName?: string };
+  return p.displayName?.slice(0, 100) ?? null;
+}
+
+function pointsText(s: Settings, c: Customer) {
+  const L = (text: string, ...args: unknown[]) => translate(s.language, text, args);
+  return [
+    L("แต้มของคุณ: {0} แต้ม", c.points.toLocaleString("en-US")),
+    L("ใช้แทนเงินได้ ฿{0}", formatMoney(c.points * s.loyaltyPointValue)),
+    L("ทุก ฿{0} ได้ 1 แต้ม · มาแล้ว {1} ครั้ง", s.loyaltyEarnBaht, c.visits),
+  ].join("\n");
+}
+
+/**
+ * Handles one webhook delivery for a shop. Returns the updated alert recipients.
+ * Replies use the free reply API (they do not count against the push-message quota).
+ */
+export async function handleShopEvents(c: Context<AppEnv>, s: Settings, events: WebhookEvent[]) {
+  const db = c.var.db;
+  const tenantId = s.tenantId;
+  const L = (text: string, ...args: unknown[]) => translate(s.language, text, args);
+  const targets = new Set(s.lineTargets);
+  const replies: Promise<void>[] = [];
+  const reply = (e: WebhookEvent, text: string) => {
+    if (s.lineToken && e.replyToken) replies.push(replyLine(s.lineToken, e.replyToken, text));
+  };
+  const helpText = () =>
+    s.loyaltyEnabled
+      ? L("สะสมแต้มกับ {0}\n• พิมพ์เบอร์โทรเพื่อสมัครสมาชิก\n• พิมพ์ “แต้ม” เพื่อดูแต้มสะสม", s.shopName)
+      : null;
+
+  for (const e of events) {
+    const id = sourceId(e);
+    if (!id) continue;
+    const isUser = e.source?.type === "user";
+
+    if (e.type === "unfollow" || e.type === "leave") {
+      targets.delete(id);
+      continue;
+    }
+    if (e.type === "follow") {
+      const help = helpText();
+      if (help) reply(e, L("ยินดีต้อนรับสู่ {0} 🎉", s.shopName) + "\n" + help);
+      continue;
+    }
+    if (e.type === "join") {
+      reply(e, L("พนักงานร้าน: พิมพ์รหัสเชื่อมต่อจากหน้าตั้งค่าร้าน (POS-xxxxxx) ในกลุ่มนี้ เพื่อรับแจ้งเตือน"));
+      continue;
+    }
+    const text = e.type === "message" && e.message?.type === "text" ? (e.message.text ?? "") : null;
+    if (text === null) continue;
+    const cmd = parseCommand(text);
+
+    if (cmd.kind === "link") {
+      if (cmd.code === (await getLinkCode(c.env, tenantId))) {
+        targets.add(id);
+        reply(e, L("เชื่อมต่อการแจ้งเตือนของ {0} แล้ว ✅", s.shopName));
+      } else {
+        reply(e, L("รหัสไม่ถูกต้อง — ดูรหัสล่าสุดที่หน้าตั้งค่าร้าน"));
+      }
+      continue;
+    }
+    // members: one-to-one chats only, and only when the shop runs a points programme
+    if (!isUser || !s.loyaltyEnabled) continue;
+    const mine = await db.query.customers.findFirst({ where: and(eq(schema.customers.tenantId, tenantId), eq(schema.customers.lineUserId, id)) });
+
+    if (cmd.kind === "phone") {
+      if (mine) {
+        reply(e, mine.phone === cmd.phone ? pointsText(s, mine) : L("LINE นี้สมัครไว้แล้วด้วยเบอร์ ***{0} — ติดต่อร้านหากต้องการเปลี่ยน", mine.phone.slice(-4)));
+        continue;
+      }
+      const existing = await db.query.customers.findFirst({ where: and(eq(schema.customers.tenantId, tenantId), eq(schema.customers.phone, cmd.phone)) });
+      if (existing?.lineUserId) {
+        reply(e, L("เบอร์นี้ผูกกับ LINE อื่นแล้ว — กรุณาติดต่อร้าน"));
+        continue;
+      }
+      const name = existing?.name ? null : await lineDisplayName(s.lineToken ?? "", id);
+      const member = existing ?? (await findOrCreateCustomer(db, tenantId, cmd.phone, name));
+      await db
+        .update(schema.customers)
+        .set({ lineUserId: id, ...(!member.name && name ? { name } : {}) })
+        .where(eq(schema.customers.id, member.id));
+      reply(e, L("สมัครสมาชิก {0} เรียบร้อย ✅", s.shopName) + "\n" + pointsText(s, member) + "\n" + L("แจ้งเบอร์ {0} ตอนชำระเงินเพื่อสะสมแต้ม", cmd.phone));
+      continue;
+    }
+    if (cmd.kind === "points") {
+      reply(e, mine ? pointsText(s, mine) : L("ยังไม่ได้เป็นสมาชิก — พิมพ์เบอร์โทรเพื่อสมัคร"));
+      continue;
+    }
+    const help = helpText();
+    if (help && !mine) reply(e, help);
+    else if (mine) reply(e, L("พิมพ์ “แต้ม” เพื่อดูแต้มสะสม"));
+  }
+
+  c.executionCtx.waitUntil(Promise.all(replies));
+  return [...targets].slice(0, 10);
+}
+
+/** After a paid bill: tell a LINE-registered member what they earned. Uses a push message. */
+export function pushMemberPoints(c: Context<AppEnv>, customerId: string | null, earned: number) {
+  if (!customerId) return;
+  const job = (async () => {
+    const db = c.var.db;
+    const member = await db.query.customers.findFirst({ where: eq(schema.customers.id, customerId) });
+    if (!member?.lineUserId) return;
+    const s = await db.query.tenantSettings.findFirst({ where: eq(schema.tenantSettings.tenantId, member.tenantId) });
+    if (!s?.lineToken || !s.loyaltyEnabled || !s.lineMemberPush) return;
+    const L = (text: string, ...args: unknown[]) => translate(s.language, text, args);
+    const text = [L("ขอบคุณที่ใช้บริการ {0} 🙏", s.shopName), L("ได้รับ +{0} แต้ม · คงเหลือ {1} แต้ม", earned, member.points.toLocaleString("en-US"))].join("\n");
+    const res = await pushLine(s.lineToken, [member.lineUserId], text);
+    if (res.error) console.warn("member points push failed", res.error);
+  })().catch((e) => console.warn("member points push error", e));
+  c.executionCtx.waitUntil(job);
+}

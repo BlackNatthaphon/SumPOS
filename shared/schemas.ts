@@ -49,6 +49,7 @@ export const settingsSchema = z.object({
   loyaltyEnabled: z.boolean(),
   loyaltyEarnBaht: z.number().int().min(1).max(100000),
   loyaltyPointValue: z.number().int().min(1).max(100000),
+  lineMemberPush: z.boolean().default(true),
 });
 export type SettingsInput = z.infer<typeof settingsSchema>;
 

@@ -146,6 +146,10 @@ export const tenantSettings = sqliteTable("tenant_settings", {
   lineSecret: text("line_secret"),
   lineTargets: text("line_targets", { mode: "json" }).$type<string[]>().notNull().default([]),
   lineEvents: text("line_events", { mode: "json" }).$type<string[]>().notNull().default(["shift_close", "low_stock", "void"]),
+  // the Official Account's @id, for the "add friend" QR (filled in when the token is saved)
+  lineBasicId: text("line_basic_id"),
+  // members registered via LINE get a message with their points after each purchase
+  lineMemberPush: integer("line_member_push", { mode: "boolean" }).notNull().default(true),
   updatedAt: integer("updated_at").notNull(),
 });
 
@@ -631,7 +635,9 @@ export const customers = sqliteTable(
     totalSpent: integer("total_spent").notNull().default(0),
     note: text("note"),
     lastVisitAt: integer("last_visit_at"),
+    // LINE user who registered through the shop's LINE Official Account
+    lineUserId: text("line_user_id"),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex("customers_tenant_phone_idx").on(t.tenantId, t.phone)],
+  (t) => [uniqueIndex("customers_tenant_phone_idx").on(t.tenantId, t.phone), uniqueIndex("customers_tenant_line_idx").on(t.tenantId, t.lineUserId)],
 );

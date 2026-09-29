@@ -2,8 +2,8 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import { eq } from "drizzle-orm";
 import * as schema from "../../db/schema";
-import { translate } from "../../shared/i18n";
 import type { AppEnv } from "../env";
+import { handleShopEvents } from "../services/line-bot";
 import { requireTenant } from "../middleware";
 import { fail } from "../lib/http";
 import { applyWebhookEvents, getPlatformLine, newlyAdded, replyLine, savePlatformLine, verifyLineSignature, type WebhookEvent } from "../lib/line";
@@ -40,13 +40,9 @@ export const shopLineWebhook = new Hono<AppEnv>().use(requireTenant).post("/webh
   const tenantId = c.var.tenant!.id;
   const s = await getSettings(c.var.db, tenantId);
   const events = await readEvents(c, s.lineSecret, tenantId);
-  const targets = applyWebhookEvents(s.lineTargets, events);
+  const targets = await handleShopEvents(c, s, events);
   if (targets.join() !== s.lineTargets.join()) {
     await c.var.db.update(schema.tenantSettings).set({ lineTargets: targets }).where(eq(schema.tenantSettings.tenantId, tenantId));
-    if (s.lineToken) {
-      const text = translate(s.language, "เชื่อมต่อการแจ้งเตือนของ {0} แล้ว ✅", [s.shopName]);
-      c.executionCtx.waitUntil(Promise.all(newlyAdded(s.lineTargets, targets, events).map((e) => replyLine(s.lineToken!, e.replyToken!, text))));
-    }
   }
   return c.json({ ok: true });
 });

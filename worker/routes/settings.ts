@@ -12,6 +12,8 @@ import { auditLog } from "../lib/audit";
 import { randomToken } from "../lib/crypto";
 import { googleEnabled } from "./google";
 import { webhookStatusKey, type WebhookStatus } from "./line";
+import { getLinkCode } from "../services/line-bot";
+import { addFriendUrl } from "../../shared/line-bot";
 
 const LOGO_TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
 const MAX_LOGO_BYTES = 2 * 1024 * 1024;
@@ -58,6 +60,9 @@ export const settingsRoutes = new Hono<AppEnv>()
         hasLineSecret: !!lineSecret,
         lineWebhookUrl: `${new URL(c.req.url).origin}/api/t/${c.var.tenant!.slug}/line/webhook`,
         lineWebhookStatus: hook,
+        // staff type this into LINE to receive alerts (customers chatting never do)
+        lineLinkCode: lineToken ? await getLinkCode(c.env, c.var.tenant!.id) : null,
+        lineAddFriendUrl: s.lineBasicId ? addFriendUrl(s.lineBasicId) : null,
       },
     });
   })
@@ -86,12 +91,25 @@ export const settingsRoutes = new Hono<AppEnv>()
     });
   })
 
+  .post("/line/code", requirePerm("settings.manage"), async (c) => {
+    // a new code; chats already connected stay connected
+    return c.json({ code: await getLinkCode(c.env, c.var.tenant!.id, true) });
+  })
+
   .put("/line", requirePerm("settings.manage"), async (c) => {
     const input = await body(c, lineSettingsSchema);
+    // the bot's @id makes the "add friend" QR for members
+    let basicId: string | null | undefined;
+    if (input.token) {
+      const res = await fetch("https://api.line.me/v2/bot/info", { headers: { authorization: `Bearer ${input.token}` } }).catch(() => null);
+      if (!res?.ok) return fail(422, "Channel access token ไม่ถูกต้อง (LINE ปฏิเสธ)");
+      basicId = ((await res.json()) as { basicId?: string }).basicId ?? null;
+    } else if (input.token === null) basicId = null;
     await c.var.db
       .update(schema.tenantSettings)
       .set({
         lineEvents: input.events,
+        ...(basicId !== undefined ? { lineBasicId: basicId } : {}),
         ...(input.token !== undefined ? { lineToken: input.token } : {}),
         ...(input.secret !== undefined ? { lineSecret: input.secret } : {}),
         ...(input.targets !== undefined ? { lineTargets: input.targets } : {}),

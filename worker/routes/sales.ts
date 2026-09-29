@@ -6,6 +6,7 @@ import { phoneSchema } from "../../shared/schemas";
 import { findOrCreateCustomer } from "./customers";
 import { settleLoyalty } from "../services/loyalty";
 import { countPromoUse } from "../services/promotions";
+import { pushMemberPoints } from "../services/line-bot";
 import { bkkDateKey, DAY_MS } from "../../shared/time";
 import type { AppEnv } from "../env";
 import { requirePerm, requireTenant, requireUser } from "../middleware";
@@ -142,6 +143,7 @@ export const salesRoutes = new Hono<AppEnv>()
     const pointsEarned = customer
       ? await settleLoyalty(db, { id: sale.id, tenantId, customerId: customer.id, total: sale.total, pointsRedeemed: 0, pointsEarned: 0 }, sale.paidAt)
       : 0;
+    if (customer) pushMemberPoints(c, customer.id, pointsEarned);
     if (!sale.live) {
       await auditLog(db, user, "order.offline_sync", { type: "order", id: sale.id }, { total: sale.total, paidAt: sale.paidAt, delayMs: now - sale.paidAt });
     }

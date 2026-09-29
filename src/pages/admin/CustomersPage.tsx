@@ -8,6 +8,7 @@ import { baht, fmtDateTime } from "../../lib/format";
 import { csvBaht, downloadCsv } from "../../lib/csv";
 import type { Customer } from "../../lib/types";
 import { Button, Empty, ErrorText, Field, Input, Modal, PageHeader } from "../../components/ui";
+import { LineJoinCard } from "../../components/LineJoinQr";
 
 export function CustomersPage() {
   const [q, setQ] = useState("");
@@ -23,6 +24,7 @@ export function CustomersPage() {
     <>
       <PageHeader title={t("สมาชิก")} />
       {settings && !settings.loyaltyEnabled && <p className="mb-4 rounded-lg bg-warn/15 p-3 text-sm">{t("ระบบสะสมแต้มยังปิดอยู่ — เปิดได้ที่ “ตั้งค่าร้าน”")}</p>}
+      {settings && <LineJoinCard settings={settings} />}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <Input className="max-w-xs" placeholder={t("ค้นหาเบอร์โทร / ชื่อ")} value={q} onChange={(e) => setQ(e.target.value)} />
         {!!data?.length && (
@@ -59,7 +61,9 @@ export function CustomersPage() {
               {data.map((c) => (
                 <tr key={c.id} onClick={() => setEdit(c)} className="cursor-pointer hover:bg-surface-2">
                   <td className="p-3">
-                    <div className="font-medium">{c.name ?? "—"}</div>
+                    <div className="font-medium">
+                      {c.name ?? "—"} {c.lineUserId && <span className="ml-1 rounded bg-[#06c755] px-1.5 py-0.5 text-[10px] font-semibold text-white">LINE</span>}
+                    </div>
                     <div className="text-xs text-muted">{c.phone}</div>
                   </td>
                   <td className="p-3 text-right tabular-nums">{c.points.toLocaleString()}</td>

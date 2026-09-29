@@ -1,6 +1,7 @@
 import type { Order, Settings } from "../lib/types";
 import { fmtDateTime, formatMoney, PAY_LABEL } from "../lib/format";
 import { t } from "../lib/i18n";
+import { useQrDataUrl } from "./LineJoinQr";
 
 /** "สำนักงานใหญ่" or "สาขาที่ 00001", as printed on tax documents. */
 export const taxBranchLabel = (code: string | null | undefined) => (!code || code === "00000" ? t("สำนักงานใหญ่") : t("สาขาที่ {0}", code));
@@ -98,6 +99,19 @@ export function Receipt({ order, settings }: { order: Order; settings: Settings 
       {order.taxInvoice && <div className="mt-1 text-center">{t("ออกใบกำกับภาษีเต็มรูปแล้ว เลขที่ {0}", order.taxInvoice.invoiceNo)}</div>}
       <Rule />
       <div className="text-center whitespace-pre-line">{settings.receiptFooter || t("ขอบคุณที่ใช้บริการ")}</div>
+      <JoinOnLine settings={settings} />
+    </div>
+  );
+}
+
+/** "Collect points on LINE" QR at the foot of the receipt, when the shop has it set up. */
+function JoinOnLine({ settings }: { settings: Settings }) {
+  const qr = useQrDataUrl(settings.loyaltyEnabled ? settings.lineAddFriendUrl : null, 160);
+  if (!qr) return null;
+  return (
+    <div className="mt-2 text-center">
+      <img src={qr} alt="" className="mx-auto h-24 w-24" />
+      <div>{t("สแกนสะสมแต้ม / เช็คแต้มผ่าน LINE")}</div>
     </div>
   );
 }

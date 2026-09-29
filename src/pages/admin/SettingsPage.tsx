@@ -43,7 +43,8 @@ function SettingsForm({ initial }: { initial: Settings }) {
 
   const save = useMutation({
     mutationFn: () => {
-      const { logoUrl: _logo, ...rest } = f;
+      // only the editable fields; the rest of the settings payload is read-only info
+      const { logoUrl: _logo, lineLinkCode: _c, lineAddFriendUrl: _u, lineWebhookStatus: _w, ...rest } = f;
       const nullIfEmpty = (s: string | null) => (s?.trim() ? s.trim() : null);
       return api.put("/settings", {
         ...rest,
@@ -236,6 +237,11 @@ function SettingsForm({ initial }: { initial: Settings }) {
               <Input type="number" min={0.01} step="0.01" disabled={!f.loyaltyEnabled} value={f.loyaltyPointValue / 100} onChange={(e) => set("loyaltyPointValue", Math.max(1, Math.round(Number(e.target.value) * 100)))} />
             </Field>
           </div>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" className="h-4 w-4 accent-brand" disabled={!f.loyaltyEnabled} checked={f.lineMemberPush} onChange={(e) => set("lineMemberPush", e.target.checked)} />
+            {t("ส่งแต้มที่ได้ทาง LINE หลังชำระเงิน (สมาชิกที่สมัครผ่าน LINE)")}
+          </label>
+          <p className="text-xs text-muted">{t("ลูกค้าสมัครสมาชิกและเช็คแต้มเองได้ใน LINE ของร้าน — ดู QR ได้ที่หน้า “สมาชิก” · ข้อความหลังชำระนับรวมในโควตาข้อความของ LINE OA")}</p>
           {f.loyaltyEnabled && (
             <p className="text-sm text-muted">
               {t("คืนกลับให้ลูกค้าประมาณ {0}% ของยอดซื้อ", ((f.loyaltyPointValue / 100 / f.loyaltyEarnBaht) * 100).toFixed(1))}
@@ -350,6 +356,7 @@ function LineSettings({ settings: initial }: { settings: Settings }) {
     },
   });
   const test = useMutation({ mutationFn: () => api.post<{ sent: number }>("/settings/line/test") });
+  const renew = useMutation({ mutationFn: () => api.post("/settings/line/code"), onSuccess: () => qc.invalidateQueries({ queryKey: ["settings"] }) });
   const clear = useMutation({ mutationFn: () => api.put("/settings/line", { events, token: null, secret: null, targets: [] }), onSuccess: () => qc.invalidateQueries({ queryKey: ["settings"] }) });
 
   return (
@@ -360,9 +367,18 @@ function LineSettings({ settings: initial }: { settings: Settings }) {
           <li>
             {t("ตั้ง Webhook URL เป็น")} <code className="break-all rounded bg-surface-2 px-1 text-fg">{settings.lineWebhookUrl}</code> {t("และเปิด Use webhook")}
           </li>
-          <li>{t("เพิ่มบอทเป็นเพื่อน หรือเชิญเข้ากลุ่มไลน์ของร้าน — ระบบจะบันทึกผู้รับให้อัตโนมัติ")}</li>
-          <li>{t("ถ้าเพิ่มเพื่อนไว้ก่อนตั้ง Webhook ให้พิมพ์ข้อความอะไรก็ได้ส่งหาบอท 1 ครั้ง")}</li>
+          <li>{t("พนักงานที่จะรับแจ้งเตือน: เพิ่มบอทเป็นเพื่อน (หรือเชิญเข้ากลุ่มไลน์ของร้าน) แล้วพิมพ์รหัสเชื่อมต่อด้านล่างส่งในแชท")}</li>
+          <li>{t("ลูกค้าที่แชทกับบอทจะไม่ได้รับแจ้งเตือนของร้าน — ใช้บัญชีเดียวกันเป็นบัตรสมาชิกได้")}</li>
         </ol>
+        {settings.lineLinkCode && (
+          <div className="flex flex-wrap items-center gap-3 rounded-lg bg-surface-2 p-3">
+            <span className="text-sm">{t("รหัสเชื่อมต่อแจ้งเตือน")}</span>
+            <code className="rounded bg-surface px-2 py-1 text-lg font-bold tracking-wider">{settings.lineLinkCode}</code>
+            <Button type="button" size="sm" variant="ghost" loading={renew.isPending} onClick={() => confirm(t("สร้างรหัสใหม่? รหัสเดิมจะใช้ไม่ได้ (ผู้รับเดิมยังได้รับแจ้งเตือนต่อ)")) && renew.mutate()}>
+              {t("สร้างรหัสใหม่")}
+            </Button>
+          </div>
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Channel secret" hint={settings.hasLineSecret ? t("ตั้งไว้แล้ว — ใส่ใหม่เพื่อเปลี่ยน") : undefined}>
             <Input type="password" autoComplete="off" value={secret} onChange={(e) => setSecret(e.target.value)} />
@@ -387,7 +403,11 @@ function LineSettings({ settings: initial }: { settings: Settings }) {
             ))}
           </div>
         </fieldset>
-        <LineWebhookStatus status={settings.lineWebhookStatus} recipients={settings.lineTargets.length} />
+        <LineWebhookStatus
+          status={settings.lineWebhookStatus}
+          recipients={settings.lineTargets.length}
+          hint={settings.lineLinkCode ? t("พิมพ์ {0} ส่งหาบอทใน LINE (หรือในกลุ่มที่มีบอท) บอทจะตอบว่าเชื่อมต่อแล้ว", settings.lineLinkCode) : t("บันทึก Channel access token ก่อน")}
+        />
         <div className="flex flex-wrap items-center justify-end gap-2">
           <ErrorText error={save.error ?? test.error ?? clear.error} />
           {test.data && <span className="text-sm text-ok">{t("ส่งแล้ว {0} ราย", test.data.sent)}</span>}
