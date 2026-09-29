@@ -1065,4 +1065,18 @@ export const EN: Record<string, string> = {
   "ไม่มี “{0}”": "“{0}” is missing",
   "ไม่มีบิลอื่นที่เปิดอยู่": "No other open bills",
   "← กลับ": "← Back",
+
+  // ── Google sign-in
+  "บัญชี Google นี้ยังไม่ได้เป็นพนักงานของร้านนี้ — ให้เจ้าของร้านเพิ่มอีเมลนี้ที่หน้า “พนักงาน”": "This Google account isn't staff at this shop — ask the owner to add this email on the “Staff” page",
+  "ยกเลิกการเข้าสู่ระบบด้วย Google": "Google sign-in was cancelled",
+  "ยังไม่ได้ตั้งค่า Google Login": "Google sign-in is not set up",
+  "สมัครด้วย Google": "Sign up with Google",
+  "สมัครในชื่อ": "Signing up as",
+  "หมดเวลายืนยันตัวตน กรุณากดเข้าสู่ระบบด้วย Google อีกครั้ง": "Your Google sign-in expired — please continue with Google again",
+  "หมดเวลาหรือเปิดจากหน้าต่างอื่น กรุณาลองใหม่": "The sign-in expired or was opened in another window — please try again",
+  "หรือ": "or",
+  "หรือสมัครด้วยอีเมล": "or sign up with email",
+  "อีเมลนี้มีร้านอยู่แล้ว — เข้าร้านเดิมได้เลย:": "This email already has shops — open one:",
+  "เข้าสู่ระบบด้วย Google": "Sign in with Google",
+  "เข้าสู่ระบบด้วย Google ไม่สำเร็จ กรุณาลองใหม่": "Google sign-in failed — please try again",
 };

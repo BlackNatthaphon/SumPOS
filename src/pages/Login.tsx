@@ -5,7 +5,8 @@ import { api } from "../lib/api";
 import { useMe, useTenant } from "../lib/auth";
 import { Button, Card, ErrorText, Field, Input } from "../components/ui";
 import { ShopLogo } from "../components/ShopLogo";
-import { t } from "../lib/i18n";
+import { LANG, t } from "../lib/i18n";
+import { GOOGLE_ERRORS, GoogleButton } from "../components/GoogleButton";
 import { LangSwitch } from "../components/LangSwitch";
 
 export function Login() {
@@ -15,6 +16,7 @@ export function Login() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const next = params.get("next")?.startsWith("/") ? params.get("next")! : "/admin";
+  const googleError = params.get("error");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
@@ -51,11 +53,24 @@ export function Login() {
           <Field label={t("รหัสผ่าน")}>
             <Input required type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
           </Field>
-          <ErrorText error={login.error} />
+          <ErrorText error={login.error ?? (googleError ? GOOGLE_ERRORS[googleError] ?? googleError : null)} />
           <Button type="submit" className="w-full" loading={login.isPending}>
             {t("เข้าสู่ระบบ")}
           </Button>
         </form>
+        {tenant?.googleLogin && (
+          <>
+            <div className="my-4 flex items-center gap-3 text-xs text-muted">
+              <span className="h-px flex-1 bg-line" />
+              {t("หรือ")}
+              <span className="h-px flex-1 bg-line" />
+            </div>
+            <GoogleButton
+              label={t("เข้าสู่ระบบด้วย Google")}
+              href={`/api/platform/google/start?${new URLSearchParams({ mode: "login", slug: tenant.slug, next, lang: LANG })}`}
+            />
+          </>
+        )}
       </Card>
     </div>
   );

@@ -11,6 +11,9 @@ export interface Env {
   ASSETS: Fetcher;
   /** public site origin for links in LINE messages */
   APP_ORIGIN?: string;
+  /** Google sign-in (secrets); the button is hidden when unset */
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
 }
 
 export type DB = DrizzleD1Database<typeof schema>;

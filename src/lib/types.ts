@@ -23,6 +23,7 @@ export interface PublicTenant {
   language: "th" | "en";
   status: "trial" | "active" | "suspended";
   paidUntil: number;
+  googleLogin?: boolean;
 }
 
 export interface Settings {

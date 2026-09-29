@@ -25,6 +25,7 @@ import { platformLineWebhook, shopLineWebhook } from "./routes/line";
 import { promotionRoutes } from "./routes/promotions";
 import { privacyRoutes } from "./routes/privacy";
 import { runScheduled } from "./cron";
+import { googleRoutes } from "./routes/google";
 
 export { KitchenHub } from "./kitchen-hub";
 
@@ -57,6 +58,7 @@ const app = new Hono<AppEnv>()
   .use("/api/*", sameOrigin)
   .route("/api/platform", platformRoutes)
   .route("/api/platform/line", platformLineWebhook)
+  .route("/api/platform/google", googleRoutes)
   .route("/api/admin", adminRoutes)
   .route("/api/t/:slug", tenantApi)
   .route("/files", fileRoutes)

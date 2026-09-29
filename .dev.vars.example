@@ -1,0 +1,6 @@
+# Copy to .dev.vars for local development (never commit the real file).
+# Google sign-in: OAuth client (Web application) from Google Cloud Console →
+# APIs & Services → Credentials. Authorized redirect URI:
+#   http://localhost:5173/api/platform/google/callback
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=

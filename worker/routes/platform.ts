@@ -41,7 +41,7 @@ export const platformRoutes = new Hono<AppEnv>()
 
 export async function seedTenant(
   db: DB,
-  input: { shopName: string; slug: string; name: string; email: string; passwordHash: string; language: Lang },
+  input: { shopName: string; slug: string; name: string; email: string; passwordHash: string | null; language: Lang },
 ) {
   const now = Date.now();
   const tenantId = newId();

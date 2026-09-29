@@ -95,6 +95,22 @@ pnpm deploy
       พิมพ์ใบสั่งครัว/ใบเสร็จอัตโนมัติ, นำเข้าเมนู/วัตถุดิบจาก Excel, Onboarding checklist, PDPA (export/ลบร้าน/ลบสมาชิก),
       รายงานรวมทุกสาขา, Cron: สำรองข้อมูลทุกวัน + สรุปยอดทาง LINE + เตือนแพ็กเกจใกล้หมด, Dashboard MRR ของ Super-admin
 
+## เข้าสู่ระบบด้วย Google
+
+ใช้ได้ทั้งตอนสมัครเปิดร้าน (หน้าแรก) และตอน login ของแต่ละร้าน (จับคู่ด้วยอีเมลของพนักงานในร้าน) — ปุ่มจะแสดงเมื่อตั้งค่าแล้ว
+
+1. Google Cloud Console → APIs & Services → OAuth consent screen: ตั้งเป็น External ใส่ชื่อแอปและอีเมล แล้ว Publish
+2. Credentials → Create credentials → OAuth client ID → Web application
+   - Authorized redirect URIs: `https://pos.blacktech.digital/api/platform/google/callback` และ `http://localhost:5173/api/platform/google/callback`
+3. ตั้ง secret:
+
+```bash
+pnpm exec wrangler secret put GOOGLE_CLIENT_ID
+pnpm exec wrangler secret put GOOGLE_CLIENT_SECRET
+```
+
+เครื่อง dev: คัดลอก `.dev.vars.example` เป็น `.dev.vars` แล้วใส่ค่าเดียวกัน
+
 ## งานตามเวลา (Cron)
 
 | เวลาไทย | งาน |

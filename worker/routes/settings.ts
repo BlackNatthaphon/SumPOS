@@ -37,6 +37,7 @@ export const publicRoutes = new Hono<AppEnv>().get("/tenant", async (c) => {
       language: s.language,
       status: tenant.status,
       paidUntil: tenant.paidUntil,
+      googleLogin: !!(c.env.GOOGLE_CLIENT_ID && c.env.GOOGLE_CLIENT_SECRET),
     },
   });
 });
