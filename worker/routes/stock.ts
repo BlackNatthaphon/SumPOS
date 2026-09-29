@@ -188,11 +188,14 @@ export const stockRoutes = new Hono<AppEnv>()
     const lines = input.items.map((it) => {
       const ing = ings.get(it.ingredientId)!;
       const baseQty = roundQty(it.qty * ing.purchaseFactor);
-      const unitCost = it.unitPrice / ing.purchaseFactor;
+      // the bill's line total is the source of truth; the unit price is derived (and only rounded for display)
+      const lineTotal = it.lineTotal ?? Math.round(it.qty * it.unitPrice!);
+      const unitPrice = Math.round(lineTotal / it.qty);
+      const unitCost = lineTotal / baseQty;
       avg.set(ing.id, weightedAvgCost(onHand.get(ing.id) ?? 0, avg.get(ing.id)!, baseQty, unitCost));
       onHand.set(ing.id, (onHand.get(ing.id) ?? 0) + baseQty);
       moves.push({ tenantId, branchId, ingredientId: ing.id, type: "receive", qty: baseQty, unitCost, refType: "receipt", refId: receiptId, createdBy: user.id });
-      return { id: newId(), tenantId, receiptId, ingredientId: ing.id, qty: it.qty, unitPrice: it.unitPrice, lineTotal: Math.round(it.qty * it.unitPrice) };
+      return { id: newId(), tenantId, receiptId, ingredientId: ing.id, qty: it.qty, unitPrice, lineTotal };
     });
 
     await runBatch(db, [

@@ -97,6 +97,7 @@ export function IngredientForm({ ingredient, onClose }: { ingredient: Ingredient
   );
 }
 
+// price = line total from the supplier's bill; the per-unit price is worked out for you
 type ReceiveRow = { ingredientId: string; qty: string; price: string };
 
 export function ReceiveModal({ ingredients, onClose }: { ingredients: Ingredient[]; onClose: () => void }) {
@@ -107,7 +108,7 @@ export function ReceiveModal({ ingredients, onClose }: { ingredients: Ingredient
   const [rows, setRows] = useState<ReceiveRow[]>([{ ingredientId: "", qty: "", price: "" }]);
   const setRow = (i: number, patch: Partial<ReceiveRow>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const valid = rows.filter((r) => r.ingredientId && Number(r.qty) > 0);
-  const total = valid.reduce((s, r) => s + Math.round(Number(r.qty) * toSatang(Number(r.price || 0))), 0);
+  const total = valid.reduce((s, r) => s + toSatang(Number(r.price || 0)), 0);
 
   const save = useStockMutation(
     () =>
@@ -115,7 +116,7 @@ export function ReceiveModal({ ingredients, onClose }: { ingredients: Ingredient
         supplierId: supplierId || null,
         docNo: docNo.trim() || null,
         note: note.trim() || null,
-        items: valid.map((r) => ({ ingredientId: r.ingredientId, qty: Number(r.qty), unitPrice: toSatang(Number(r.price || 0)) })),
+        items: valid.map((r) => ({ ingredientId: r.ingredientId, qty: Number(r.qty), lineTotal: toSatang(Number(r.price || 0)) })),
       }),
     onClose,
   );
@@ -144,8 +145,8 @@ export function ReceiveModal({ ingredients, onClose }: { ingredients: Ingredient
           <div className="hidden grid-cols-[1fr_7rem_8rem_6rem_2.5rem] gap-2 text-xs text-muted sm:grid">
             <span>{t("วัตถุดิบ")}</span>
             <span>{t("จำนวน")}</span>
-            <span>{t("ราคา/หน่วย (บาท)")}</span>
-            <span className="text-right">{t("รวม")}</span>
+            <span>{t("ราคารวม (บาท)")}</span>
+            <span className="text-right">{t("ต่อหน่วย")}</span>
             <span />
           </div>
           {rows.map((r, i) => {
@@ -160,8 +161,10 @@ export function ReceiveModal({ ingredients, onClose }: { ingredients: Ingredient
                   <Input type="number" min={0} step="any" placeholder={t("จำนวน")} value={r.qty} onChange={(e) => setRow(i, { qty: e.target.value })} className="pr-10" />
                   <span className="pointer-events-none absolute right-2 top-2.5 text-xs text-muted">{unit}</span>
                 </div>
-                <Input type="number" min={0} step="0.01" placeholder={t("ราคา/หน่วย")} value={r.price} onChange={(e) => setRow(i, { price: e.target.value })} />
-                <span className="self-center text-right tabular-nums">{baht(Math.round(Number(r.qty || 0) * toSatang(Number(r.price || 0))))}</span>
+                <Input type="number" min={0} step="0.01" placeholder={t("ราคารวมตามบิล")} value={r.price} onChange={(e) => setRow(i, { price: e.target.value })} />
+                <span className="self-center text-right text-sm tabular-nums text-muted">
+                  {Number(r.qty) > 0 && r.price !== "" ? `${baht(Math.round(toSatang(Number(r.price)) / Number(r.qty)))}/${unit}` : "—"}
+                </span>
                 <Button type="button" variant="ghost" onClick={() => setRows(rows.filter((_, j) => j !== i))} aria-label={t("ลบแถว")} disabled={rows.length === 1}>
                   ✕
                 </Button>

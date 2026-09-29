@@ -1,6 +1,10 @@
 // English translations keyed by the Thai source string. Kept complete by test/i18n.test.ts.
 // Add new keys with: node --experimental-strip-types scripts/i18n-collect.mjs
 export const EN: Record<string, string> = {
+  "ต่อหน่วย": "Per unit",
+  "ต้องระบุราคา": "Enter a price",
+  "ราคารวม (บาท)": "Line total (฿)",
+  "ราคารวมตามบิล": "Total on the bill",
   " (ลองแล้ว {0} ครั้ง)": " (tried {0} times)",
   " (หัก GP {0})": " (minus GP {0})",
   " / ราคา +{0}": " / price +{0}",
