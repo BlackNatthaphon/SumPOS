@@ -64,6 +64,39 @@ body {
   @apply bg-bg text-fg font-sans antialiased;
 }
 
+/* A button whose request is running (lib/busy.ts, or <Button loading>): the label fades
+   out behind a spinner in the button's own text colour, and further presses are ignored. */
+button[data-busy] {
+  position: relative;
+  pointer-events: none;
+  color: transparent !important;
+}
+button[data-busy] > *:not(.sr-only) {
+  visibility: hidden;
+}
+button[data-busy]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 1.15em;
+  height: 1.15em;
+  border: 2px solid var(--busy-color, currentColor);
+  border-right-color: transparent;
+  border-radius: 9999px;
+  animation: busy-spin 0.7s linear infinite;
+}
+@keyframes busy-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  button[data-busy]::after {
+    animation-duration: 2s;
+  }
+}
+
 /* Receipt printing: only the receipt is printed, sized for 80mm thermal paper. */
 @media print {
   @page {

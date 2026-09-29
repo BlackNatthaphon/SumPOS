@@ -8,6 +8,7 @@ import { App } from "./App";
 import { APP_BASE, TENANT_SLUG } from "./lib/tenant";
 import { startOutboxSync } from "./lib/outbox";
 import { CACHE_KEY } from "./lib/cache";
+import { installBusyButtons } from "./lib/busy";
 import "./index.css";
 
 const queryClient = new QueryClient({
@@ -41,6 +42,7 @@ const persister = createSyncStoragePersister({
 });
 
 if (TENANT_SLUG) startOutboxSync();
+installBusyButtons(queryClient);
 
 if ("serviceWorker" in navigator && import.meta.env.PROD) {
   window.addEventListener("load", () => {

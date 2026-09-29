@@ -1,4 +1,14 @@
-import { useEffect, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ButtonHTMLAttributes,
+  type InputHTMLAttributes,
+  type MouseEvent,
+  type ReactNode,
+  type SelectHTMLAttributes,
+} from "react";
 import { t } from "../lib/i18n";
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
@@ -11,18 +21,45 @@ const VARIANTS: Record<Variant, string> = {
   danger: "bg-danger text-white hover:brightness-110",
 };
 
+/**
+ * Shows a spinner while `loading`, or while a Promise returned by `onClick` is pending.
+ * Buttons that start a react-query mutation get the same spinner automatically (lib/busy.ts).
+ */
 export function Button({
   variant = "primary",
   size = "md",
   className,
   loading,
   children,
+  onClick,
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: "sm" | "md" | "lg"; loading?: boolean }) {
+}: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onClick"> & {
+  variant?: Variant;
+  size?: "sm" | "md" | "lg";
+  loading?: boolean;
+  onClick?: (e: MouseEvent<HTMLButtonElement>) => unknown;
+}) {
+  const [running, setRunning] = useState(false);
+  const busy = !!loading || running;
+  const ref = useRef<HTMLButtonElement>(null);
+  // the spinner takes the button's text colour, read before it is made transparent
+  useLayoutEffect(() => {
+    if (busy && ref.current) ref.current.style.setProperty("--busy-color", getComputedStyle(ref.current).color);
+  }, [busy]);
   return (
     <button
       {...props}
-      disabled={props.disabled || loading}
+      ref={ref}
+      onClick={(e) => {
+        const result = onClick?.(e);
+        if (result instanceof Promise) {
+          setRunning(true);
+          result.finally(() => setRunning(false)).catch(() => {});
+        }
+      }}
+      disabled={props.disabled || busy}
+      data-busy={busy || undefined}
+      aria-busy={busy || undefined}
       className={cx(
         "inline-flex items-center justify-center gap-2 rounded-lg font-medium transition disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
         size === "sm" && "h-8 px-3 text-sm",
@@ -32,7 +69,8 @@ export function Button({
         className,
       )}
     >
-      {loading ? t("กำลังทำงาน…") : children}
+      {children}
+      {busy && <span className="sr-only">{t("กำลังทำงาน…")}</span>}
     </button>
   );
 }
