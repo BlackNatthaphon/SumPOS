@@ -61,6 +61,12 @@ export const salesRoutes = new Hono<AppEnv>()
         where: and(eq(schema.shifts.tenantId, tenantId), eq(schema.shifts.branchId, branchId), isNull(schema.shifts.closedAt), id ? eq(schema.shifts.id, id) : undefined),
       });
     const shift = (sale.shiftId ? await openShift(sale.shiftId) : null) ?? (await openShift(null));
+    // the device's code is already printed; in the (astronomically rare) clash it is dropped
+    const freeClaimToken = async (token: string | null) => {
+      if (!token) return null;
+      const taken = await db.query.orders.findFirst({ where: and(eq(schema.orders.tenantId, tenantId), eq(schema.orders.claimToken, token)) });
+      return taken ? null : token;
+    };
 
     const month = bkkDateKey(sale.paidAt).slice(2, 6);
     const seq = await nextCounter(c.env.DB, tenantId, `receipt:${branchId}:${month}`);
@@ -92,6 +98,7 @@ export const salesRoutes = new Hono<AppEnv>()
         promotions: sale.promotions,
         couponCode: sale.couponCode,
         customerId: customer?.id ?? null,
+        claimToken: customer ? null : await freeClaimToken(sale.claimToken),
         serviceCharge: sale.serviceCharge,
         vat: sale.vat,
         total: sale.total,

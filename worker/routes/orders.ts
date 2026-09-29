@@ -8,6 +8,7 @@ import { couponExists, normalizeCode } from "../../shared/promotions";
 import { countPromoUse, loadPromotions } from "../services/promotions";
 import { runBatch } from "../lib/batch";
 import { pushMemberPoints } from "../services/line-bot";
+import { newClaimToken } from "../../shared/line-bot";
 import { can } from "../../shared/permissions";
 import { bkkDateKey, bkkStartOfDay } from "../../shared/time";
 import type { AppEnv } from "../env";
@@ -403,6 +404,9 @@ export const orderRoutes = new Hono<AppEnv>()
     const seq = await nextCounter(c.env.DB, tenantId, `receipt:${branchId}:${month}`);
     const receiptNo = `R${month}-${String(seq).padStart(5, "0")}`;
 
+    // no member at the till: the receipt gets a QR so the customer can claim the points later
+    const claimToken = !order.customerId && (await getSettings(db, tenantId)).loyaltyEnabled ? newClaimToken() : null;
+
     await sendNewItems(db, order.id);
     await db.batch([
       db.insert(schema.payments).values({
@@ -419,7 +423,7 @@ export const orderRoutes = new Hono<AppEnv>()
       }),
       db
         .update(schema.orders)
-        .set({ status: "paid", paidAt: now, receiptNo, shiftId: shift.id })
+        .set({ status: "paid", paidAt: now, receiptNo, shiftId: shift.id, claimToken })
         .where(and(eq(schema.orders.id, order.id), eq(schema.orders.status, "open"))),
     ]);
     const promoUse = countPromoUse(db, totals.promotions);

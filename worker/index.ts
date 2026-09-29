@@ -26,6 +26,7 @@ import { promotionRoutes } from "./routes/promotions";
 import { privacyRoutes } from "./routes/privacy";
 import { runScheduled } from "./cron";
 import { googleRoutes } from "./routes/google";
+import { claimRoutes } from "./routes/claim";
 
 export { KitchenHub } from "./kitchen-hub";
 
@@ -51,6 +52,7 @@ const tenantApi = new Hono<AppEnv>()
   .route("/qr", qrRoutes)
   .route("/promotions", promotionRoutes)
   .route("/privacy", privacyRoutes)
+  .route("/claim", claimRoutes)
   .route("/line", shopLineWebhook);
 
 const app = new Hono<AppEnv>()

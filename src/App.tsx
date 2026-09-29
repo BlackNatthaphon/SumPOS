@@ -25,6 +25,7 @@ import { ExpensesPage } from "./pages/reports/ExpensesPage";
 import { CustomersPage } from "./pages/admin/CustomersPage";
 import { BranchesPage } from "./pages/admin/BranchesPage";
 import { QrOrderPage } from "./pages/qr/QrOrderPage";
+import { ClaimPage } from "./pages/qr/ClaimPage";
 import { PromotionsPage } from "./pages/admin/PromotionsPage";
 import { PrivacyPage } from "./pages/platform/PrivacyPage";
 import { BackupsPage } from "./pages/platform/BackupsPage";
@@ -78,6 +79,7 @@ export function App() {
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/t/:token" element={<QrOrderPage />} />
+      <Route path="/c/:token" element={<ClaimPage />} />
       <Route path="/privacy" element={<PrivacyPage />} />
       <Route path="/pos" element={<RequireAuth perm="pos"><FloorPage /></RequireAuth>} />
       <Route path="/pos/order/:id" element={<RequireAuth perm="pos"><OrderPage /></RequireAuth>} />

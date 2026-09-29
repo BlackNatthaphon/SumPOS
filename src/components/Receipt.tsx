@@ -2,6 +2,7 @@ import type { Order, Settings } from "../lib/types";
 import { fmtDateTime, formatMoney, PAY_LABEL } from "../lib/format";
 import { t } from "../lib/i18n";
 import { useQrDataUrl } from "./LineJoinQr";
+import { APP_BASE } from "../lib/tenant";
 
 /** "สำนักงานใหญ่" or "สาขาที่ 00001", as printed on tax documents. */
 export const taxBranchLabel = (code: string | null | undefined) => (!code || code === "00000" ? t("สำนักงานใหญ่") : t("สาขาที่ {0}", code));
@@ -99,19 +100,32 @@ export function Receipt({ order, settings }: { order: Order; settings: Settings 
       {order.taxInvoice && <div className="mt-1 text-center">{t("ออกใบกำกับภาษีเต็มรูปแล้ว เลขที่ {0}", order.taxInvoice.invoiceNo)}</div>}
       <Rule />
       <div className="text-center whitespace-pre-line">{settings.receiptFooter || t("ขอบคุณที่ใช้บริการ")}</div>
-      <JoinOnLine settings={settings} />
+      <PointsQr order={order} settings={settings} />
     </div>
   );
 }
 
-/** "Collect points on LINE" QR at the foot of the receipt, when the shop has it set up. */
-function JoinOnLine({ settings }: { settings: Settings }) {
-  const qr = useQrDataUrl(settings.loyaltyEnabled ? settings.lineAddFriendUrl : null, 160);
+/**
+ * Foot of the receipt: a bill paid without a member gets a one-time "scan to collect N points"
+ * QR; otherwise the shop's LINE (join / check points), when set up.
+ */
+function PointsQr({ order, settings }: { order: Order; settings: Settings }) {
+  const points = Math.floor(order.total / 100 / settings.loyaltyEarnBaht);
+  const claimable = settings.loyaltyEnabled && !order.customer && !!order.claimToken && points > 0;
+  const url = claimable ? `${location.origin}${APP_BASE}/c/${order.claimToken}` : settings.loyaltyEnabled ? settings.lineAddFriendUrl : null;
+  const qr = useQrDataUrl(url, 160);
   if (!qr) return null;
   return (
     <div className="mt-2 text-center">
-      <img src={qr} alt="" className="mx-auto h-24 w-24" />
-      <div>{t("สแกนสะสมแต้ม / เช็คแต้มผ่าน LINE")}</div>
+      <img src={qr} alt="" className="mx-auto h-28 w-28" />
+      {claimable ? (
+        <>
+          <div className="font-bold">{t("สแกนรับ {0} แต้ม", points)}</div>
+          <div>{t("ผ่าน LINE หรือกรอกเบอร์โทร · ภายใน 3 วัน · ใช้ได้ครั้งเดียว")}</div>
+        </>
+      ) : (
+        <div>{t("สแกนสะสมแต้ม / เช็คแต้มผ่าน LINE")}</div>
+      )}
     </div>
   );
 }

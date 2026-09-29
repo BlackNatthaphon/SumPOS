@@ -359,6 +359,8 @@ export const orders = sqliteTable(
     loyaltyDiscount: integer("loyalty_discount").notNull().default(0),
     pointsRedeemed: integer("points_redeemed").notNull().default(0),
     pointsEarned: integer("points_earned").notNull().default(0),
+    // printed as a QR on receipts paid without a member; the customer claims the points once
+    claimToken: text("claim_token"),
     createdBy: text("created_by").notNull(),
     createdAt: createdAt(),
     paidAt: integer("paid_at"),
@@ -368,6 +370,7 @@ export const orders = sqliteTable(
   (t) => [
     index("orders_branch_status_idx").on(t.tenantId, t.branchId, t.status),
     index("orders_tenant_created_idx").on(t.tenantId, t.createdAt),
+    uniqueIndex("orders_claim_idx").on(t.tenantId, t.claimToken),
   ],
 );
 

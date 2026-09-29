@@ -10,11 +10,21 @@ import { newLinkCode, parseCommand } from "../../shared/line-bot";
 import type { AppEnv, Env } from "../env";
 import { pushLine, replyLine, type WebhookEvent } from "../lib/line";
 import { findOrCreateCustomer } from "../routes/customers";
+import { claimPoints } from "./loyalty";
 
 type Settings = typeof schema.tenantSettings.$inferSelect;
 type Customer = typeof schema.customers.$inferSelect;
 
 const codeKey = (tenantId: string) => `linecode:${tenantId}`;
+const pendingKey = (tenantId: string, userId: string) => `lineclaim:${tenantId}:${userId}`;
+
+export const CLAIM_MESSAGE = {
+  not_found: "ไม่พบบิลนี้",
+  claimed: "บิลนี้รับแต้มไปแล้ว",
+  expired: "หมดเวลารับแต้มแล้ว (ภายใน 3 วันหลังชำระ)",
+  void: "บิลนี้ถูกยกเลิก",
+  disabled: "ร้านปิดระบบสะสมแต้ม",
+} as const;
 
 /** The code staff type into a chat/group to receive the shop's alerts. */
 export async function getLinkCode(env: Env, tenantId: string, renew = false) {
@@ -58,6 +68,13 @@ export async function handleShopEvents(c: Context<AppEnv>, s: Settings, events: 
   const reply = (e: WebhookEvent, text: string) => {
     if (s.lineToken && e.replyToken) replies.push(replyLine(s.lineToken, e.replyToken, text));
   };
+  /** Claims a receipt for a member and says what happened, with the new balance. */
+  const claimText = async (customerId: string, token: string) => {
+    const res = await claimPoints(db, tenantId, token, customerId);
+    if (!res.ok) return L(CLAIM_MESSAGE[res.reason]);
+    const after = await db.query.customers.findFirst({ where: eq(schema.customers.id, customerId) });
+    return L("ได้รับ +{0} แต้ม · คงเหลือ {1} แต้ม", res.earned, (after?.points ?? 0).toLocaleString("en-US"));
+  };
   const helpText = () =>
     s.loyaltyEnabled
       ? L("สะสมแต้มกับ {0}\n• พิมพ์เบอร์โทรเพื่อสมัครสมาชิก\n• พิมพ์ “แต้ม” เพื่อดูแต้มสะสม", s.shopName)
@@ -98,6 +115,17 @@ export async function handleShopEvents(c: Context<AppEnv>, s: Settings, events: 
     if (!isUser || !s.loyaltyEnabled) continue;
     const mine = await db.query.customers.findFirst({ where: and(eq(schema.customers.tenantId, tenantId), eq(schema.customers.lineUserId, id)) });
 
+    if (cmd.kind === "claim") {
+      if (!mine) {
+        // not a member yet: keep the bill for a day and give it once they register
+        await c.env.KV.put(pendingKey(tenantId, id), cmd.token, { expirationTtl: 86400 });
+        reply(e, L("พิมพ์เบอร์โทรเพื่อสมัครสมาชิก แล้วระบบจะเพิ่มแต้มจากบิลนี้ให้อัตโนมัติ"));
+        continue;
+      }
+      reply(e, await claimText(mine.id, cmd.token));
+      continue;
+    }
+
     if (cmd.kind === "phone") {
       if (mine) {
         reply(e, mine.phone === cmd.phone ? pointsText(s, mine) : L("LINE นี้สมัครไว้แล้วด้วยเบอร์ ***{0} — ติดต่อร้านหากต้องการเปลี่ยน", mine.phone.slice(-4)));
@@ -114,7 +142,13 @@ export async function handleShopEvents(c: Context<AppEnv>, s: Settings, events: 
         .update(schema.customers)
         .set({ lineUserId: id, ...(!member.name && name ? { name } : {}) })
         .where(eq(schema.customers.id, member.id));
-      reply(e, L("สมัครสมาชิก {0} เรียบร้อย ✅", s.shopName) + "\n" + pointsText(s, member) + "\n" + L("แจ้งเบอร์ {0} ตอนชำระเงินเพื่อสะสมแต้ม", cmd.phone));
+      const pending = await c.env.KV.get(pendingKey(tenantId, id));
+      if (pending) {
+        await c.env.KV.delete(pendingKey(tenantId, id));
+        reply(e, L("สมัครสมาชิก {0} เรียบร้อย ✅", s.shopName) + "\n" + (await claimText(member.id, pending)));
+      } else {
+        reply(e, L("สมัครสมาชิก {0} เรียบร้อย ✅", s.shopName) + "\n" + pointsText(s, member) + "\n" + L("แจ้งเบอร์ {0} ตอนชำระเงินเพื่อสะสมแต้ม", cmd.phone));
+      }
       continue;
     }
     if (cmd.kind === "points") {

@@ -37,6 +37,8 @@ export const saleSchema = z.object({
   couponCode: z.string().max(30).nullable().default(null),
   // member phone: points are earned when the sale syncs (redeeming needs the network)
   customerPhone: z.string().max(20).nullable().default(null),
+  // made on the device (works offline): printed as a QR so the customer can claim the points
+  claimToken: z.string().regex(/^[A-HJ-NP-Z2-9]{10}$/).nullable().default(null),
   serviceCharge: money,
   vat: money,
   total: money,

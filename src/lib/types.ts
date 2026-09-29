@@ -204,6 +204,8 @@ export interface Order extends OrderSummary {
   promoDiscount?: number;
   promotions?: AppliedPromo[];
   couponCode?: string | null;
+  /** receipt QR code for claiming points after a bill paid without a member */
+  claimToken?: string | null;
   customer?: { id: string; name: string | null; phone: string; points: number } | null;
   branch?: { name: string; address: string | null; phone: string | null; taxBranchCode: string | null } | null;
   taxInvoice?: TaxInvoice | null;

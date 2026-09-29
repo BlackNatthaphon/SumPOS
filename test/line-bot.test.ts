@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { newLinkCode, parseCommand } from "../shared/line-bot";
+import { CLAIM_TOKEN_RE, claimMessage, newClaimToken, newLinkCode, parseCommand } from "../shared/line-bot";
 
 describe("parseCommand", () => {
   it("recognises the staff alert code in any spacing/case", () => {
@@ -16,6 +16,13 @@ describe("parseCommand", () => {
   it("asks for points in Thai or English", () => {
     expect(parseCommand("แต้ม")).toEqual({ kind: "points" });
     expect(parseCommand("Points")).toEqual({ kind: "points" });
+  });
+
+  it("recognises a receipt claim message", () => {
+    const token = newClaimToken();
+    expect(token).toMatch(CLAIM_TOKEN_RE);
+    expect(parseCommand(claimMessage(token))).toEqual({ kind: "claim", token });
+    expect(parseCommand(`claim ${token.toLowerCase()}`)).toEqual({ kind: "claim", token });
   });
 
   it("falls back to help", () => {

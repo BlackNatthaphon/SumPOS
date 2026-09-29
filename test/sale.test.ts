@@ -20,6 +20,7 @@ const base: Sale = {
   promotions: [],
   couponCode: null,
   customerPhone: null,
+  claimToken: null,
   serviceCharge: 0,
   vat: 589,
   total: 9000,

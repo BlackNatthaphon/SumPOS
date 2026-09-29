@@ -3,6 +3,7 @@ import { printKitchenTickets, usePref } from "../../lib/print";
 import { Link } from "react-router";
 import { computeTotals, lineTotal } from "../../../shared/pricing";
 import { applyPromotions } from "../../../shared/promotions";
+import { newClaimToken } from "../../../shared/line-bot";
 import type { Sale, SaleItem } from "../../../shared/sale";
 import { bkkDateKey } from "../../../shared/time";
 import { useCan } from "../../lib/auth";
@@ -156,6 +157,8 @@ export function QuickSalePage() {
       promotions: promo.applied,
       couponCode: promo.applied.length && couponCode.trim() ? couponCode.trim().toUpperCase() : null,
       customerPhone: memberPhone.replace(/\D/g, "") || null,
+      // no member given: the receipt carries a QR so the customer can claim the points later
+      claimToken: settings.loyaltyEnabled && !memberPhone.replace(/\D/g, "") ? newClaimToken() : null,
       payment: { method: p.method, received, change: received !== null ? received - totals.total : null, ref: p.ref ?? null },
       live: online,
     };
@@ -308,6 +311,7 @@ export function QuickSalePage() {
     discount: s.discount,
     promoDiscount: s.promoDiscount,
     promotions: s.promotions,
+    claimToken: s.claimToken,
     serviceCharge: s.serviceCharge,
     vat: s.vat,
     total: s.total,
