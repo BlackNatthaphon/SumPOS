@@ -5,6 +5,7 @@ import { requirements, roundQty } from "../../shared/stock";
 import type { DB } from "../env";
 import { newId } from "../lib/http";
 import { runBatch } from "../lib/batch";
+import { stockOn } from "../lib/plans";
 
 type MovementType = (typeof schema.MOVEMENT_TYPES)[number];
 
@@ -117,6 +118,8 @@ const itemCols = {
  * Items are claimed with a conditional UPDATE first, so concurrent calls never double-deduct.
  */
 export async function deductOrderStock(db: DB, order: { id: string; tenantId: string; branchId: string }, userId: string) {
+  // shops without stock (switched off, or not in the plan) sell without touching ingredients
+  if (!(await stockOn(db, order.tenantId))) return [];
   const claimed = await db
     .update(schema.orderItems)
     .set({ stockDeducted: true })

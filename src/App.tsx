@@ -45,6 +45,7 @@ import { RenewalsPage } from "./pages/platform/RenewalsPage";
 import { PlansPage } from "./pages/platform/PlansPage";
 import { PaymentSettingsPage } from "./pages/platform/PaymentSettingsPage";
 import { syncShopLang, t } from "./lib/i18n";
+import { RequireFeature } from "./lib/features";
 
 export function App() {
   const { data: tenant, isLoading, error } = useTenant();
@@ -94,8 +95,8 @@ export function App() {
       <Route path="/pos/order/:id" element={<RequireAuth perm="pos"><OrderPage /></RequireAuth>} />
       <Route path="/pos/quick" element={<RequireAuth perm="pos"><QuickSalePage /></RequireAuth>} />
       <Route path="/kds" element={<RequireAuth perm="kds"><KdsPage /></RequireAuth>} />
-      <Route path="/queue" element={<RequireAuth perm="kds"><QueuePage /></RequireAuth>} />
-      <Route path="/display" element={<RequireAuth perm="pos"><DisplayPage /></RequireAuth>} />
+      <Route path="/queue" element={<RequireAuth perm="kds"><RequireFeature feature="queue"><QueuePage /></RequireFeature></RequireAuth>} />
+      <Route path="/display" element={<RequireAuth perm="pos"><RequireFeature feature="queue"><DisplayPage /></RequireFeature></RequireAuth>} />
       <Route path="/admin" element={<RequireAuth><AdminLayout /></RequireAuth>}>
         <Route index element={<Dashboard />} />
         <Route path="orders" element={<RequireAuth perm="pos"><OrdersPage /></RequireAuth>} />
@@ -106,15 +107,15 @@ export function App() {
         <Route path="users" element={<RequireAuth perm="users.manage"><UsersPage /></RequireAuth>} />
         <Route path="settings" element={<RequireAuth perm="settings.manage"><SettingsPage /></RequireAuth>} />
         <Route path="billing" element={<RequireAuth perm="billing.manage"><BillingPage /></RequireAuth>} />
-        <Route path="stock" element={<RequireAuth perm="stock.manage"><StockPage /></RequireAuth>} />
-        <Route path="recipes" element={<RequireAuth perm="stock.manage"><RecipesPage /></RequireAuth>} />
+        <Route path="stock" element={<RequireAuth perm="stock.manage"><RequireFeature feature="stock"><StockPage /></RequireFeature></RequireAuth>} />
+        <Route path="recipes" element={<RequireAuth perm="stock.manage"><RequireFeature feature="stock"><RecipesPage /></RequireFeature></RequireAuth>} />
         <Route path="reports" element={<RequireAuth perm="reports.view"><ReportsPage /></RequireAuth>} />
         <Route path="expenses" element={<RequireAuth perm="reports.view"><ExpensesPage /></RequireAuth>} />
         <Route path="customers" element={<RequireAuth perm="pos"><CustomersPage /></RequireAuth>} />
         <Route path="branches" element={<RequireAuth perm="settings.manage"><BranchesPage /></RequireAuth>} />
-        <Route path="promotions" element={<RequireAuth perm="menu.manage"><PromotionsPage /></RequireAuth>} />
-        <Route path="timeclock" element={<RequireAuth perm="users.manage"><TimeClockPage /></RequireAuth>} />
-        <Route path="queue-desk" element={<RequireAuth perm="pos"><QueueDeskPage /></RequireAuth>} />
+        <Route path="promotions" element={<RequireAuth perm="menu.manage"><RequireFeature feature="promotions"><PromotionsPage /></RequireFeature></RequireAuth>} />
+        <Route path="timeclock" element={<RequireAuth perm="users.manage"><RequireFeature feature="timeclock"><TimeClockPage /></RequireFeature></RequireAuth>} />
+        <Route path="queue-desk" element={<RequireAuth perm="pos"><RequireFeature feature="queue"><QueueDeskPage /></RequireFeature></RequireAuth>} />
       </Route>
       <Route path="*" element={<Navigate to="/admin" replace />} />
     </Routes>

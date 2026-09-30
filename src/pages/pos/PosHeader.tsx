@@ -11,11 +11,13 @@ import { Badge, Button, Empty, Modal } from "../../components/ui";
 import { t } from "../../lib/i18n";
 import { PREF_LABEL, usePref } from "../../lib/print";
 import { TimeClockButton } from "../../components/TimeClock";
+import { useFeatures } from "../../lib/features";
 
 export function PosHeader({ connected, children }: { connected: boolean; children?: ReactNode }) {
   const { data: tenant } = useTenant();
   const online = useOnline();
   const live = online && connected;
+  const features = useFeatures();
   return (
     <header className="flex h-14 shrink-0 items-center gap-3 border-b border-line bg-surface px-3">
       <Link to="/admin" className="flex min-w-0 items-center gap-2" title={t("หลังร้าน")}>
@@ -29,7 +31,7 @@ export function PosHeader({ connected, children }: { connected: boolean; childre
       <SyncBadge />
       <BranchSwitch />
       <div className="flex min-w-0 flex-1 items-center gap-2">{children}</div>
-      <TimeClockButton />
+      {features.has("timeclock") && <TimeClockButton />}
       <DeviceSettings />
       <UserMenu />
     </header>
@@ -42,6 +44,7 @@ function DeviceSettings() {
   const [kitchen, setKitchen] = usePref("printKitchen");
   const [receipt, setReceipt] = usePref("autoPrintReceipt");
   const [display, setDisplay] = usePref("customerDisplay");
+  const features = useFeatures();
   return (
     <>
       <button onClick={() => setOpen(true)} className="shrink-0 rounded-lg p-2 hover:bg-surface-2" aria-label={t("ตั้งค่าเครื่องนี้")} title={t("ตั้งค่าเครื่องนี้")}>
@@ -52,7 +55,7 @@ function DeviceSettings() {
           {([
             [kitchen, setKitchen, PREF_LABEL.printKitchen],
             [receipt, setReceipt, PREF_LABEL.autoPrintReceipt],
-            [display, setDisplay, PREF_LABEL.customerDisplay],
+            ...(features.has("queue") ? ([[display, setDisplay, PREF_LABEL.customerDisplay]] as const) : []),
           ] as const).map(([v, set, label]) => (
             <label key={label} className="flex items-center gap-3">
               <input type="checkbox" className="h-5 w-5 accent-brand" checked={v} onChange={(e) => set(e.target.checked)} />

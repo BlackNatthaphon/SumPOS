@@ -2,6 +2,7 @@ import { and, count, eq, isNull } from "drizzle-orm";
 import * as schema from "../../db/schema";
 import type { DB, TenantCtx } from "../env";
 import { fail } from "./http";
+import { isFeature, type Feature } from "../../shared/features";
 
 export const TRIAL_PLAN_ID = "plan-trial";
 
@@ -10,6 +11,24 @@ export type Plan = typeof schema.plans.$inferSelect;
 export async function tenantPlan(db: DB, tenant: Pick<TenantCtx, "planId">) {
   const plan = await db.query.plans.findFirst({ where: eq(schema.plans.id, tenant.planId ?? TRIAL_PLAN_ID) });
   return plan ?? null;
+}
+
+/** The paid features a shop's current plan includes. */
+export async function tenantFeatures(db: DB, tenant: Pick<TenantCtx, "planId">): Promise<Set<Feature>> {
+  const plan = await tenantPlan(db, tenant);
+  return new Set((plan?.features ?? []).filter(isFeature));
+}
+
+/** Same, by tenant id (for services that only have the id). */
+export async function hasFeature(db: DB, tenantId: string, feature: Feature) {
+  const t = await db.query.tenants.findFirst({ where: eq(schema.tenants.id, tenantId), columns: { planId: true } });
+  return t ? (await tenantFeatures(db, t)).has(feature) : false;
+}
+
+/** Stock is on when the plan includes it and the shop switched it on. */
+export async function stockOn(db: DB, tenantId: string) {
+  const s = await db.query.tenantSettings.findFirst({ where: eq(schema.tenantSettings.tenantId, tenantId), columns: { stockEnabled: true } });
+  return !!s?.stockEnabled && (await hasFeature(db, tenantId, "stock"));
 }
 
 /** Rejects creating another user/product/branch when the tenant's plan limit is reached. */

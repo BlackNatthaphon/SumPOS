@@ -1114,6 +1114,28 @@ export const EN: Record<string, string> = {
   "ชื่อภาษาอังกฤษ": "English name",
   "แสดงเมื่อเปลี่ยนเป็น EN — เว้นว่างได้": "Shown when the screen is in English — optional",
 
+  // ── plan features and the stock switch
+  "ขายหน้าร้าน โต๊ะ/QR PromptPay สมาชิก LINE": "POS, tables/QR, PromptPay, members, LINE",
+  "คิวและหน้าจอลูกค้า": "Queue & customer screens",
+  "ดูแพ็กเกจ / อัปเกรด": "See plans / upgrade",
+  "ต้องอัปเกรด": "Upgrade needed",
+  "ถ่ายรูปเมนูให้ AI สร้างเมนู และคำแนะนำจาก AI ในสรุปยอดทุกเช้า": "Photograph your menu and AI builds it; AI tips in the morning summary",
+  "บัตรคิวออนไลน์ จอเรียกคิว และจอแสดงบิลฝั่งลูกค้า": "Online queue numbers, queue TV and the customer-facing bill screen",
+  "บัตรสะสมดวง + การตลาด LINE": "Stamp card + LINE marketing",
+  "บัตรสะสมดวง คูปองดึงลูกค้ากลับ คูปองวันเกิด ขอรีวิว": "Stamp card, win-back and birthday coupons, review requests",
+  "ผู้ช่วย AI": "AI assistant",
+  "ฟีเจอร์ในแพ็กเกจ (ฟีเจอร์หลัก POS ใช้ได้ทุกแพ็กเกจ)": "Features in this plan (the core POS is in every plan)",
+  "ร้านที่ไม่นับสต็อกปิดไว้ได้ — เมนูสต็อก/สูตรอาหารจะถูกซ่อน และขายโดยไม่ตัดวัตถุดิบ": "Shops that don't count stock can switch it off — stock and recipe menus are hidden and sales don't deduct ingredients",
+  "ลด % หรือบาท ซื้อ X แถม Y Happy hour และคูปองโค้ด": "% or ฿ off, buy X get Y, happy hour and coupon codes",
+  "วัตถุดิบ สูตรอาหาร ตัดสต็อกอัตโนมัติ รับของ ตรวจนับ ต้นทุนและกำไรจริง": "Ingredients, recipes, automatic stock deduction, goods receiving, counts, real cost and profit",
+  "สต็อกและต้นทุน": "Stock & costing",
+  "ออกใบกำกับภาษีเต็มรูปให้ลูกค้าบริษัท": "Issue full tax invoices for company customers",
+  "เข้า-ออกงานด้วย PIN สรุปชั่วโมงรายเดือน": "Clock in/out with a PIN, monthly hours",
+  "แพ็กเกจ {0} ยังไม่มีฟีเจอร์นี้ — ข้อมูลเดิมยังอยู่ครบ อัปเกรดแล้วใช้ต่อได้ทันที": "The {0} plan doesn't include this — your data is kept, and it works again as soon as you upgrade",
+  "แพ็กเกจที่ “เปิดขาย” จะให้ร้านเลือกตอนต่ออายุ แก้ราคาแล้วไม่กระทบรายการที่ชำระไปแล้ว — ติ๊กฟีเจอร์ของแต่ละแพ็กเกจได้ มีผลกับทุกร้านในแพ็กเกจนั้นทันที": "Plans “on sale” can be chosen when renewing; price changes don't affect past payments — tick each plan's features; changes apply to every shop on that plan immediately",
+  "แพ็กเกจปัจจุบันยังไม่มีฟีเจอร์นี้ — อัปเกรดแพ็กเกจเพื่อใช้งาน": "Your plan doesn't include this feature — upgrade to use it",
+  "ใช้ระบบสต็อกวัตถุดิบ": "Track ingredient stock",
+
   // ── queue on/off
   "ติดต่อพนักงานหน้าร้านได้เลย": "Please speak to our staff",
   "ปิดรับคิว": "Close queue",

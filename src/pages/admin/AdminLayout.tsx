@@ -7,22 +7,25 @@ import { UserMenu } from "../../components/UserMenu";
 import { BranchSwitch } from "../../components/BranchSwitch";
 import { cx } from "../../components/ui";
 import { t } from "../../lib/i18n";
+import { useFeatures } from "../../lib/features";
+import type { Feature } from "../../../shared/features";
 
-const NAV: { to: string; label: string; perm?: Permission; end?: boolean }[] = [
+// `feature`: part of a paid feature (🔒 when the plan lacks it); `stock`: hidden when the shop turned stock off
+const NAV: { to: string; label: string; perm?: Permission; end?: boolean; feature?: Feature; stock?: boolean }[] = [
   { to: "/admin", label: t("ภาพรวม"), end: true },
   { to: "/admin/orders", label: t("ออเดอร์วันนี้"), perm: "pos" },
   { to: "/admin/reports", label: t("รายงาน"), perm: "reports.view" },
   { to: "/admin/expenses", label: t("ค่าใช้จ่าย"), perm: "reports.view" },
   { to: "/admin/shifts", label: t("กะ / ลิ้นชักเงินสด"), perm: "shift.manage" },
   { to: "/admin/menu", label: t("เมนูอาหาร"), perm: "menu.manage" },
-  { to: "/admin/promotions", label: t("โปรโมชัน / คูปอง"), perm: "menu.manage" },
-  { to: "/admin/stock", label: t("สต็อกวัตถุดิบ"), perm: "stock.manage" },
-  { to: "/admin/recipes", label: t("สูตรอาหาร"), perm: "stock.manage" },
+  { to: "/admin/promotions", label: t("โปรโมชัน / คูปอง"), perm: "menu.manage", feature: "promotions" },
+  { to: "/admin/stock", label: t("สต็อกวัตถุดิบ"), perm: "stock.manage", feature: "stock", stock: true },
+  { to: "/admin/recipes", label: t("สูตรอาหาร"), perm: "stock.manage", feature: "stock", stock: true },
   { to: "/admin/tables", label: t("โต๊ะ"), perm: "tables.manage" },
   { to: "/admin/channels", label: t("ช่องทางขาย"), perm: "settings.manage" },
   { to: "/admin/users", label: t("พนักงาน"), perm: "users.manage" },
-  { to: "/admin/timeclock", label: t("ลงเวลาพนักงาน"), perm: "users.manage" },
-  { to: "/admin/queue-desk", label: t("คิวหน้าร้าน"), perm: "pos" },
+  { to: "/admin/timeclock", label: t("ลงเวลาพนักงาน"), perm: "users.manage", feature: "timeclock" },
+  { to: "/admin/queue-desk", label: t("คิวหน้าร้าน"), perm: "pos", feature: "queue" },
   { to: "/admin/customers", label: t("สมาชิก"), perm: "pos" },
   { to: "/admin/branches", label: t("สาขา"), perm: "settings.manage" },
   { to: "/admin/settings", label: t("ตั้งค่าร้าน"), perm: "settings.manage" },
@@ -36,6 +39,7 @@ export function AdminLayout() {
   const { data: tenant } = useTenant();
   const { data: me } = useMe();
   const [open, setOpen] = useState(false);
+  const features = useFeatures();
   const daysLeft = tenant ? Math.ceil((tenant.paidUntil - Date.now()) / DAY) : null;
 
   const nav = (
@@ -52,10 +56,11 @@ export function AdminLayout() {
           </NavLink>
           <NavLink to="/queue" className="flex h-10 items-center justify-center rounded-lg border border-line text-sm font-medium">
             {t("จอเรียกคิว")}
+            {!features.has("queue") && " 🔒"}
           </NavLink>
         </div>
       )}
-      {NAV.filter((n) => !n.perm || can(n.perm)).map((n) => (
+      {NAV.filter((n) => (!n.perm || can(n.perm)) && !(n.stock && features.has("stock") && !features.stockOn)).map((n) => (
         <NavLink
           key={n.to}
           to={n.to}
@@ -64,6 +69,7 @@ export function AdminLayout() {
           className={({ isActive }) => cx("block rounded-lg px-3 py-2", isActive ? "bg-surface-2 font-semibold text-fg" : "text-muted hover:text-fg")}
         >
           {n.label}
+          {n.feature && !features.has(n.feature) && <span className="ml-1 text-xs" aria-label={t("ต้องอัปเกรด")}>🔒</span>}
         </NavLink>
       ))}
     </nav>

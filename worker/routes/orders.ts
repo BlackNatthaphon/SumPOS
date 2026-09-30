@@ -12,7 +12,7 @@ import { newClaimToken } from "../../shared/line-bot";
 import { can } from "../../shared/permissions";
 import { bkkDateKey, bkkStartOfDay } from "../../shared/time";
 import type { AppEnv } from "../env";
-import { requireActiveTenant, requirePerm, requireTenant, requireUser } from "../middleware";
+import { requireActiveTenant, requireFeature, requirePerm, requireTenant, requireUser } from "../middleware";
 import { body, ctx, fail, newId } from "../lib/http";
 import { nextCounter } from "../lib/counter";
 import { auditLog } from "../lib/audit";
@@ -202,7 +202,7 @@ export const orderRoutes = new Hono<AppEnv>()
   })
 
   // ── coupon (null removes it)
-  .post("/:id/coupon", async (c) => {
+  .post("/:id/coupon", requireFeature("promotions"), async (c) => {
     const { tenantId } = ctx(c);
     const { code } = await body(c, z.object({ code: z.string().trim().max(30).nullable() }));
     const db = c.var.db;
@@ -303,7 +303,7 @@ export const orderRoutes = new Hono<AppEnv>()
   })
 
   // ── full tax invoice for a paid bill
-  .post("/:id/tax-invoice", async (c) => {
+  .post("/:id/tax-invoice", requireFeature("tax_invoice"), async (c) => {
     const { tenantId, user } = ctx(c);
     const input = await body(c, taxInvoiceSchema);
     const db = c.var.db;
@@ -352,7 +352,7 @@ export const orderRoutes = new Hono<AppEnv>()
     return c.json({ ok: true });
   })
   /** Use free items from the member's stamp card on this bill (0 takes them off again). */
-  .post("/:id/stamp-reward", async (c) => {
+  .post("/:id/stamp-reward", requireFeature("loyalty_plus"), async (c) => {
     const { tenantId } = ctx(c);
     const { count } = await body(c, z.object({ count: z.number().int().min(0).max(50) }));
     const db = c.var.db;

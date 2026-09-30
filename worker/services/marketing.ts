@@ -9,6 +9,7 @@ import { DAY_MS } from "../../shared/time";
 import { promoLive } from "../../shared/promotions";
 import type { DB } from "../env";
 import { pushLine } from "../lib/line";
+import { hasFeature } from "../lib/plans";
 
 // keeps a shop inside the LINE OA free message quota even with many lapsed members
 const MAX_PER_RUN = 100;
@@ -32,6 +33,7 @@ export async function runMarketing(db: DB, now = Date.now()) {
   let sent = 0;
   for (const { tenant_settings: s } of shops) {
     if (!s.winbackEnabled && !s.birthdayEnabled) continue;
+    if (!(await hasFeature(db, s.tenantId, "loyalty_plus"))) continue;
     try {
       sent += await shopMarketing(db, s, now);
     } catch (e) {

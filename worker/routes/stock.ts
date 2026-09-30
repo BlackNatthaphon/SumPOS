@@ -5,7 +5,7 @@ import type { BatchItem } from "drizzle-orm/batch";
 import { adjustmentSchema, countSchema, ingredientImportSchema, ingredientSchema, receiptSchema, recipeSchema, supplierSchema, transferSchema } from "../../shared/schemas";
 import { roundQty, weightedAvgCost } from "../../shared/stock";
 import type { AppEnv, DB } from "../env";
-import { requirePerm, requireTenant, requireUser } from "../middleware";
+import { requireFeature, requirePerm, requireTenant, requireUser } from "../middleware";
 import { body, ctx, fail, newId } from "../lib/http";
 import { auditLog } from "../lib/audit";
 import { runBatch } from "../lib/batch";
@@ -30,7 +30,7 @@ async function levels(db: DB, branchId: string, ingredientIds: string[]) {
 }
 
 export const stockRoutes = new Hono<AppEnv>()
-  .use(requireTenant, requireUser, requirePerm("stock.manage"))
+  .use(requireTenant, requireUser, requirePerm("stock.manage"), requireFeature("stock"))
 
   // ── ingredients with on-hand quantity for the current branch
   .get("/ingredients", async (c) => {

@@ -12,6 +12,7 @@ import type { DB, Env } from "./env";
 import { pushLine, sendPlatformLine } from "./lib/line";
 import { runMarketing } from "./services/marketing";
 import { aiEnabled, salesTips } from "./lib/ai";
+import { hasFeature } from "./lib/plans";
 
 export const BACKUP_PREFIX = "backups/";
 const KEEP_BACKUP_DAYS = 30;
@@ -103,7 +104,7 @@ async function dailySummaries(db: DB, now: number, env: Env) {
     try {
       let text = await summaryText(db, shop.id, s.language, start, end);
       if (!text) continue;
-      if (s.aiTipsEnabled && aiEnabled(env)) {
+      if (s.aiTipsEnabled && aiEnabled(env) && (await hasFeature(db, shop.id, "ai"))) {
         // a failed AI call never holds back the summary itself
         const tips = await salesTips(env, s.language, await tipsFacts(db, shop.id, end)).catch((e) => (console.warn("AI tips failed", shop.id, e), ""));
         if (tips) text += `\n💡 ${translate(s.language, "คำแนะนำจาก AI")}\n${tips}`;

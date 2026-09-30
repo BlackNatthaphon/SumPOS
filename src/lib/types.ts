@@ -72,6 +72,8 @@ export interface Settings {
   /** platform features turned on by the provider (API keys) */
   features?: { slipVerify: boolean; slipSource?: "shop" | "platform" | null; ai: boolean };
   hasSlipokKey?: boolean;
+  plan?: { code: string; name: string; features: string[] };
+  stockEnabled: boolean;
   slipokBranchId?: string | null;
   lineWebhookStatus?: import("../components/LineWebhookStatus").WebhookStatus;
   lineTargets: string[];
@@ -293,6 +295,7 @@ export interface Plan {
   maxBranches: number;
   maxUsers: number;
   maxProducts: number;
+  features: string[];
   active: boolean;
   tenantCount?: number;
 }

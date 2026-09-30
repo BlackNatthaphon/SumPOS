@@ -4,7 +4,7 @@ import * as schema from "../../db/schema";
 import type { BatchItem } from "drizzle-orm/batch";
 import { categorySchema, menuImportSchema, modifierGroupSchema, productSchema } from "../../shared/schemas";
 import type { AppEnv, DB } from "../env";
-import { requirePerm, requireTenant, requireUser } from "../middleware";
+import { requireFeature, requirePerm, requireTenant, requireUser } from "../middleware";
 import { body, fail, newId } from "../lib/http";
 import { fileUrl } from "./settings";
 import { assertPlanLimit } from "../lib/plans";
@@ -218,7 +218,7 @@ export const menuRoutes = new Hono<AppEnv>()
   })
 
   /** AI: read dishes and prices from a photo of the shop's menu (goes to the import preview). */
-  .post("/scan", requirePerm("menu.manage"), async (c) => {
+  .post("/scan", requirePerm("menu.manage"), requireFeature("ai"), async (c) => {
     if (!aiEnabled(c.env)) return fail(422, "ยังไม่ได้เปิดใช้ AI");
     await rateLimit(c.env, `menu-scan:${c.var.tenant!.id}`, 20, 3600);
     const form = await c.req.formData();

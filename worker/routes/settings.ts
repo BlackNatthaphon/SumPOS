@@ -15,6 +15,7 @@ import { webhookStatusKey, type WebhookStatus } from "./line";
 import { getLinkCode } from "../services/line-bot";
 import { addFriendUrl } from "../../shared/line-bot";
 import { slipCreds, slipQuota } from "../lib/slip";
+import { tenantPlan } from "../lib/plans";
 import { z } from "zod";
 import { aiEnabled } from "../lib/ai";
 
@@ -55,6 +56,7 @@ export const settingsRoutes = new Hono<AppEnv>()
     const full = await getSettings(c.var.db, c.var.tenant!.id);
     const { lineToken, lineSecret, slipokApiKey, ...s } = full;
     const slip = slipCreds(c.env, full);
+    const plan = await tenantPlan(c.var.db, c.var.tenant!);
     const hook = await c.env.KV.get<WebhookStatus>(webhookStatusKey(c.var.tenant!.id), "json");
     return c.json({
       settings: {
@@ -69,6 +71,8 @@ export const settingsRoutes = new Hono<AppEnv>()
         lineLinkCode: lineToken ? await getLinkCode(c.env, c.var.tenant!.id) : null,
         lineAddFriendUrl: s.lineBasicId ? addFriendUrl(s.lineBasicId) : null,
         hasSlipokKey: !!slipokApiKey,
+        // what the shop's plan includes; locked features show a padlock and an upgrade offer
+        plan: { code: plan?.code ?? "trial", name: plan?.name ?? "", features: plan?.features ?? [] },
         // features switched on by keys (the shop's own SlipOK, or the platform's) — buttons hidden otherwise
         features: { slipVerify: !!slip, slipSource: slip?.source ?? null, ai: aiEnabled(c.env) },
       },

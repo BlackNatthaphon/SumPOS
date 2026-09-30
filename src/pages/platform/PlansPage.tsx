@@ -7,6 +7,7 @@ import type { Plan } from "../../lib/types";
 import { Badge, Button, ErrorText, Field, Input, Modal, PageHeader } from "../../components/ui";
 import { useAdminPlans } from "./shared";
 import { t } from "../../lib/i18n";
+import { FEATURE_INFO, FEATURES } from "../../../shared/features";
 
 export function PlansPage() {
   const { data: plans } = useAdminPlans();
@@ -14,7 +15,7 @@ export function PlansPage() {
   return (
     <>
       <PageHeader title={t("แพ็กเกจ")} actions={<Button onClick={() => setEdit("new")}>{t("เพิ่มแพ็กเกจ")}</Button>} />
-      <p className="mb-4 text-sm text-muted">{t("แพ็กเกจที่ “เปิดขาย” จะให้ร้านเลือกตอนต่ออายุ แก้ราคาแล้วไม่กระทบรายการที่ชำระไปแล้ว")}</p>
+      <p className="mb-4 text-sm text-muted">{t("แพ็กเกจที่ “เปิดขาย” จะให้ร้านเลือกตอนต่ออายุ แก้ราคาแล้วไม่กระทบรายการที่ชำระไปแล้ว — ติ๊กฟีเจอร์ของแต่ละแพ็กเกจได้ มีผลกับทุกร้านในแพ็กเกจนั้นทันที")}</p>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {plans?.map((p) => (
           <button key={p.id} onClick={() => setEdit(p)} className="rounded-xl border border-line bg-surface p-4 text-left hover:border-brand">
@@ -32,6 +33,13 @@ export function PlansPage() {
               <li>{t("เมนู")}{" "}{p.maxProducts}{" "}{t("รายการ")}</li>
               <li>{t("ใช้อยู่")}{" "}{p.tenantCount ?? 0}{" "}{t("ร้าน")}</li>
             </ul>
+            <div className="mt-3 flex flex-wrap gap-1">
+              {FEATURES.map((k) => (
+                <span key={k} className={p.features.includes(k) ? "rounded-full bg-ok/15 px-2 py-0.5 text-xs text-ok" : "rounded-full bg-surface-2 px-2 py-0.5 text-xs text-muted line-through"}>
+                  {t(FEATURE_INFO[k].name)}
+                </span>
+              ))}
+            </div>
           </button>
         ))}
       </div>
@@ -49,11 +57,12 @@ function PlanForm({ plan, onClose }: { plan: Plan | null; onClose: () => void })
     maxBranches: plan?.maxBranches ?? 1,
     maxUsers: plan?.maxUsers ?? 5,
     maxProducts: plan?.maxProducts ?? 200,
+    features: plan?.features ?? ([] as string[]),
     active: plan?.active ?? true,
   });
   const m = useMutation({
     mutationFn: () => {
-      const body = { code: f.code, name: f.name, priceMonthly: toSatang(Number(f.price || 0)), maxBranches: f.maxBranches, maxUsers: f.maxUsers, maxProducts: f.maxProducts, active: f.active };
+      const body = { code: f.code, name: f.name, priceMonthly: toSatang(Number(f.price || 0)), maxBranches: f.maxBranches, maxUsers: f.maxUsers, maxProducts: f.maxProducts, features: f.features, active: f.active };
       return plan ? api.put(`/admin/plans/${plan.id}`, body) : api.post("/admin/plans", body);
     },
     onSuccess: () => {
@@ -93,6 +102,23 @@ function PlanForm({ plan, onClose }: { plan: Plan | null; onClose: () => void })
             <Input type="number" min={1} value={f.maxProducts} onChange={num("maxProducts")} />
           </Field>
         </div>
+        <fieldset className="space-y-2">
+          <legend className="mb-1 text-sm font-medium">{t("ฟีเจอร์ในแพ็กเกจ (ฟีเจอร์หลัก POS ใช้ได้ทุกแพ็กเกจ)")}</legend>
+          {FEATURES.map((k) => (
+            <label key={k} className="flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="mt-0.5 h-4 w-4 accent-brand"
+                checked={f.features.includes(k)}
+                onChange={(e) => setF({ ...f, features: e.target.checked ? [...f.features, k] : f.features.filter((x) => x !== k) })}
+              />
+              <span>
+                <span className="font-medium">{t(FEATURE_INFO[k].name)}</span>
+                <span className="block text-xs text-muted">{t(FEATURE_INFO[k].desc)}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
         <label className="flex items-center gap-2">
           <input type="checkbox" className="h-4 w-4 accent-brand" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} />
           {t("เปิดขาย (ร้านเลือกได้ตอนต่ออายุ)")}

@@ -2,9 +2,12 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import * as schema from "../../db/schema";
 import type { AppliedPromo, Promo } from "../../shared/promotions";
 import type { DB } from "../env";
+import { hasFeature } from "../lib/plans";
 
 /** Active promotions of a shop, in the shape the shared engine expects. */
 export async function loadPromotions(db: DB, tenantId: string): Promise<Promo[]> {
+  // a plan without promotions applies none (they stay saved for an upgrade)
+  if (!(await hasFeature(db, tenantId, "promotions"))) return [];
   return db
     .select()
     .from(schema.promotions)

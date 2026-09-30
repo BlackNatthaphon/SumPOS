@@ -12,6 +12,7 @@ import { Badge, Button, cx, ErrorText, Field, Input, Modal } from "../../compone
 import { Receipt, TaxInvoiceDoc } from "../../components/Receipt";
 import { printKitchenTickets, usePref } from "../../lib/print";
 import { publishDisplay, showThanks } from "../../lib/display";
+import { useFeatures } from "../../lib/features";
 import { PosHeader } from "./PosHeader";
 import { needsOptions, ProductOptionsModal, type ItemSelection } from "./ProductOptionsModal";
 import { PayModal } from "./PayModal";
@@ -26,6 +27,7 @@ export function OrderPage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const can = useCan();
+  const features = useFeatures();
   const { data: order, error } = useOrder(id);
   const { data: menu } = useMenu();
   const { data: settings } = useSettings();
@@ -214,9 +216,11 @@ export function OrderPage() {
             <Button variant="ghost" size="sm" onClick={() => setDialog("member")}>
               {t("สมาชิก")}
             </Button>
-            <Button variant="ghost" size="sm" onClick={() => setDialog("coupon")}>
-              {order.couponCode ? t("คูปอง {0}", order.couponCode) : t("คูปอง")}
-            </Button>
+            {features.has("promotions") && (
+              <Button variant="ghost" size="sm" onClick={() => setDialog("coupon")}>
+                {order.couponCode ? t("คูปอง {0}", order.couponCode) : t("คูปอง")}
+              </Button>
+            )}
             {can("order.discount") && (
               <Button variant="ghost" size="sm" onClick={() => setDialog("discount")}>
                 {t("ส่วนลด")}
@@ -249,7 +253,7 @@ export function OrderPage() {
             </Button>
           )}
           <Button onClick={() => navigate("/pos")}>{t("กลับหน้าโต๊ะ")}</Button>
-          {order.status === "paid" && settings.vatMode !== "none" && (
+          {order.status === "paid" && settings.vatMode !== "none" && features.has("tax_invoice") && (
             <Button variant="ghost" className="col-span-2" onClick={() => setDialog("taxInvoice")}>
               {order.taxInvoice ? t("ใบกำกับภาษีเต็มรูป {0}", order.taxInvoice.invoiceNo) : t("ขอใบกำกับภาษีเต็มรูป")}
             </Button>
@@ -349,7 +353,7 @@ export function OrderPage() {
               {t("พิมพ์")}
             </Button>
             <Button onClick={() => navigate("/pos")}>{t("เสร็จสิ้น")}</Button>
-            {settings.vatMode !== "none" && (
+            {settings.vatMode !== "none" && features.has("tax_invoice") && (
               <Button variant="ghost" className="col-span-2" onClick={() => setDialog("taxInvoice")}>
                 {t("ขอใบกำกับภาษีเต็มรูป")}
               </Button>

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { FEATURES } from "./features";
 
 const money = z.number().int().min(0).max(100_000_000);
 const rateBp = z.number().int().min(0).max(10000);
@@ -56,6 +57,7 @@ export const settingsSchema = z.object({
   serviceChargeRate: rateBp,
   promptpayId: z.string().max(20).nullable(),
   stockDeductOn: z.enum(["send", "pay"]),
+  stockEnabled: z.boolean().default(true),
   qrMode: z.enum(["off", "auto", "confirm"]),
   loyaltyEnabled: z.boolean(),
   loyaltyEarnBaht: z.number().int().min(1).max(100000),
@@ -369,6 +371,7 @@ export const planSchema = z.object({
   maxBranches: z.number().int().min(1).max(1000),
   maxUsers: z.number().int().min(1).max(10000),
   maxProducts: z.number().int().min(1).max(100000),
+  features: z.array(z.enum(FEATURES)).max(20).default([]),
   active: z.boolean(),
 });
 

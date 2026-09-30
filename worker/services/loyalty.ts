@@ -5,6 +5,7 @@ import { DAY_MS } from "../../shared/time";
 import * as schema from "../../db/schema";
 import type { DB } from "../env";
 import { getSettings } from "../routes/settings";
+import { hasFeature } from "../lib/plans";
 
 type LoyaltyOrder = {
   id: string;
@@ -38,7 +39,8 @@ export async function settleLoyalty(db: DB, order: LoyaltyOrder, paidAt: number)
   const s = await getSettings(db, order.tenantId);
   const earned = s.loyaltyEnabled ? pointsFor(order.total, s.loyaltyEarnBaht) : 0;
   const used = order.stampRewardsUsed ?? 0;
-  const stamps = s.stampEnabled ? stampsEarned(s, await orderStampLines(db, order.id), used) : 0;
+  const stampsOn = s.stampEnabled && (await hasFeature(db, order.tenantId, "loyalty_plus"));
+  const stamps = stampsOn ? stampsEarned(s, await orderStampLines(db, order.id), used) : 0;
   const c = schema.customers;
   const member = await db.query.customers.findFirst({ where: eq(c.id, order.customerId) });
   if (!member) return 0;

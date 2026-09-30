@@ -8,11 +8,13 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { fmtQty } from "../stock/stockShared";
 import { t, LOCALE } from "../../lib/i18n";
+import { useFeatures } from "../../lib/features";
 
 export function Dashboard() {
   const can = useCan();
   const { data: me } = useMe();
   const { data: orders } = useTodayOrders();
+  const features = useFeatures();
 
   const paid = orders?.filter((o) => o.status === "paid") ?? [];
   const sales = paid.reduce((s, o) => s + o.total, 0);
@@ -39,7 +41,7 @@ export function Dashboard() {
           ))}
         </div>
       )}
-      {can("stock.manage") && <LowStock />}
+      {can("stock.manage") && features.stockOn && <LowStock />}
       <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {can("pos") && <QuickLink to="/pos" title={t("หน้าขาย")} desc={t("รับออเดอร์ รับชำระเงิน")} />}
         {can("kds") && <QuickLink to="/kds" title={t("จอครัว")} desc={t("ดูและอัปเดตออเดอร์ที่ต้องทำ")} />}

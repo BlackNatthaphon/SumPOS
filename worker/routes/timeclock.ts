@@ -7,7 +7,7 @@ import * as schema from "../../db/schema";
 import { rangeSchema } from "../../shared/schemas";
 import { bkkRange } from "../../shared/time";
 import type { AppEnv } from "../env";
-import { requirePerm, requireTenant, requireUser } from "../middleware";
+import { requireFeature, requirePerm, requireTenant, requireUser } from "../middleware";
 import { body, ctx, fail, newId } from "../lib/http";
 import { verifyPassword } from "../lib/crypto";
 import { rateLimit } from "../lib/rate-limit";
@@ -22,7 +22,7 @@ function range(c: Context<AppEnv>) {
 }
 
 export const timeClockRoutes = new Hono<AppEnv>()
-  .use(requireTenant, requireUser)
+  .use(requireTenant, requireUser, requireFeature("timeclock"))
 
   /** Staff who can clock in (have a PIN), and whether each one is on shift now. */
   // any signed-in device of the shop (kitchen staff clock in too)

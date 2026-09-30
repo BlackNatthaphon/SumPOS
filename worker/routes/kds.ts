@@ -4,7 +4,7 @@ import { and, asc, eq, gte, inArray, ne } from "drizzle-orm";
 import * as schema from "../../db/schema";
 import { DAY_MS } from "../../shared/time";
 import type { AppEnv } from "../env";
-import { requireActiveTenant, requirePerm, requireTenant, requireUser } from "../middleware";
+import { requireActiveTenant, requireFeature, requirePerm, requireTenant, requireUser } from "../middleware";
 import { body, ctx, fail } from "../lib/http";
 import { kitchenStub } from "../kitchen-hub";
 import { notifyKitchen } from "../services/orders";
@@ -98,7 +98,7 @@ export const kdsRoutes = new Hono<AppEnv>()
   })
 
   /** Order numbers for the customer-facing queue screen: being made and ready to collect. */
-  .get("/queue", async (c) => {
+  .get("/queue", requireFeature("queue"), async (c) => {
     const { tenantId, branchId } = ctx(c);
     const rows = await c.var.db
       .select({ orderId: schema.orders.id, orderNo: schema.orders.orderNo, status: schema.orderItems.kitchenStatus, updatedAt: schema.orderItems.updatedAt })

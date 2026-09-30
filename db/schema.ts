@@ -17,6 +17,8 @@ export const plans = sqliteTable("plans", {
   maxBranches: integer("max_branches").notNull().default(1),
   maxUsers: integer("max_users").notNull().default(5),
   maxProducts: integer("max_products").notNull().default(200),
+  // paid features included (shared/features.ts); edited on the super-admin plans page
+  features: text("features", { mode: "json" }).$type<string[]>().notNull().default([]),
   active: integer("active", { mode: "boolean" }).notNull().default(true),
 });
 
@@ -137,6 +139,8 @@ export const tenantSettings = sqliteTable("tenant_settings", {
   serviceChargeRate: integer("service_charge_rate").notNull().default(0),
   promptpayId: text("promptpay_id"),
   stockDeductOn: text("stock_deduct_on", { enum: ["send", "pay"] }).notNull().default("pay"),
+  // the shop tracks ingredient stock (off hides stock/recipes and skips deduction)
+  stockEnabled: integer("stock_enabled", { mode: "boolean" }).notNull().default(true),
   // QR self-ordering at the table: off, straight to the kitchen, or staff confirms first
   qrMode: text("qr_mode", { enum: ["off", "auto", "confirm"] }).notNull().default("auto"),
   loyaltyEnabled: integer("loyalty_enabled", { mode: "boolean" }).notNull().default(false),

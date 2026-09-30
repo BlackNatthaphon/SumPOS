@@ -8,6 +8,7 @@ import type { AppEnv } from "../env";
 import { requireTenant } from "../middleware";
 import { fail } from "../lib/http";
 import { loadMenu } from "./menu";
+import { hasFeature } from "../lib/plans";
 import { fileUrl, getSettings } from "./settings";
 
 export const siteRoutes = new Hono<AppEnv>().use(requireTenant).get("/", async (c) => {
@@ -37,7 +38,7 @@ export const siteRoutes = new Hono<AppEnv>().use(requireTenant).get("/", async (
       reviewUrl: s.reviewUrl,
       lineUrl: s.lineBasicId ? addFriendUrl(s.lineBasicId) : null,
       open: tenant.status !== "suspended" && tenant.paidUntil > Date.now(),
-      queueOpen: s.queueEnabled && tenant.status !== "suspended" && tenant.paidUntil > Date.now(),
+      queueOpen: s.queueEnabled && (await hasFeature(db, tenant.id, "queue")) && tenant.status !== "suspended" && tenant.paidUntil > Date.now(),
     },
     branches,
     menu: {

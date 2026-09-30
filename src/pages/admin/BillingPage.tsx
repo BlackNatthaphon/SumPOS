@@ -8,6 +8,7 @@ import { baht } from "../../lib/format";
 import type { Billing } from "../../lib/types";
 import { Badge, Button, Card, cx, ErrorText, PageHeader } from "../../components/ui";
 import { t, LOCALE } from "../../lib/i18n";
+import { FEATURE_INFO, FEATURES } from "../../../shared/features";
 
 const DAY = 86_400_000;
 const dateFmt = new Intl.DateTimeFormat(LOCALE, { dateStyle: "long", timeZone: "Asia/Bangkok" });
@@ -143,6 +144,14 @@ export function BillingPage() {
                 <div className="mt-1 text-sm text-muted">
                   {t("พนักงาน")}{" "}{p.maxUsers}{" "}{t("· เมนู")}{" "}{p.maxProducts} · {p.maxBranches}{" "}{t("สาขา")}
                 </div>
+                <ul className="mt-2 space-y-0.5 text-sm">
+                  <li className="text-ok">✓ {t("ขายหน้าร้าน โต๊ะ/QR PromptPay สมาชิก LINE")}</li>
+                  {FEATURES.map((k) => (
+                    <li key={k} className={p.features?.includes(k) ? "text-ok" : "text-muted line-through"}>
+                      {p.features?.includes(k) ? "✓" : "—"} {t(FEATURE_INFO[k].name)}
+                    </li>
+                  ))}
+                </ul>
               </button>
             ))}
           </div>

@@ -8,6 +8,8 @@ import type { AppEnv } from "./env";
 import { sha256 } from "./lib/crypto";
 import { fail } from "./lib/http";
 import { slugFromPath } from "./lib/tenant";
+import { tenantFeatures } from "./lib/plans";
+import type { Feature } from "../shared/features";
 
 export const SESSION_COOKIE = "sid";
 
@@ -107,7 +109,15 @@ export const requirePerm = (perm: Permission) =>
     await next();
   });
 
-export const requireSuperAdmin = createMiddleware<AppEnv>(async (c, next) => {
+/** The shop's plan must include this paid feature (402 tells the UI to offer an upgrade). */
+export const requireFeature = (feature: Feature) =>
+  createMiddleware<AppEnv>(async (c, next) => {
+    const tenant = c.get("tenant");
+    if (!tenant || !(await tenantFeatures(c.get("db"), tenant)).has(feature)) fail(402, "แพ็กเกจปัจจุบันยังไม่มีฟีเจอร์นี้ — อัปเกรดแพ็กเกจเพื่อใช้งาน");
+    await next();
+  });
+
+export const requireSuperAdmin =createMiddleware<AppEnv>(async (c, next) => {
   const user = c.get("user");
   if (!user || user.role !== "superadmin" || c.get("tenant")) fail(403, "Forbidden");
   await next();

@@ -9,11 +9,12 @@ import { phoneSchema } from "../../shared/schemas";
 import { bkkDateKey, bkkStartOfDay } from "../../shared/time";
 import { translate } from "../../shared/i18n";
 import type { AppEnv, DB } from "../env";
-import { requirePerm, requireTenant, requireUser } from "../middleware";
+import { requireFeature, requirePerm, requireTenant, requireUser } from "../middleware";
 import { body, ctx, fail, newId } from "../lib/http";
 import { nextCounter } from "../lib/counter";
 import { rateLimit } from "../lib/rate-limit";
 import { pushLine } from "../lib/line";
+import { hasFeature } from "../lib/plans";
 import { clientIp } from "./auth";
 import { fileUrl, getSettings } from "./settings";
 
@@ -68,11 +69,11 @@ export const queuePublicRoutes = new Hono<AppEnv>()
   .get("/info", async (c) => {
     const tenantId = c.var.tenant!.id;
     const s = await getSettings(c.var.db, tenantId);
-    return c.json({ shop: { name: s.shopName, logoUrl: fileUrl(s.logoKey) }, open: s.queueEnabled });
+    return c.json({ shop: { name: s.shopName, logoUrl: fileUrl(s.logoKey) }, open: s.queueEnabled && (await hasFeature(c.var.db, tenantId, "queue")) });
   })
   .post("/join", async (c) => {
     const tenantId = c.var.tenant!.id;
-    if (!(await getSettings(c.var.db, tenantId)).queueEnabled) return fail(403, "ร้านปิดรับบัตรคิวชั่วคราว");
+    if (!(await getSettings(c.var.db, tenantId)).queueEnabled || !(await hasFeature(c.var.db, tenantId, "queue"))) return fail(403, "ร้านปิดรับบัตรคิวชั่วคราว");
     await rateLimit(c.env, `queue:${clientIp(c.req.raw)}`, 5, 600);
     const input = await body(c, joinSchema);
     const branches = await c.var.db.select().from(schema.branches).where(and(eq(schema.branches.tenantId, tenantId), eq(schema.branches.active, true))).orderBy(asc(schema.branches.createdAt));
@@ -111,7 +112,7 @@ export const queuePublicRoutes = new Hono<AppEnv>()
 
 /** Staff: today's queue for the branch, call / seat / cancel, add a walk-in by hand. */
 export const queueRoutes = new Hono<AppEnv>()
-  .use(requireTenant, requireUser, requirePerm("pos"))
+  .use(requireTenant, requireUser, requirePerm("pos"), requireFeature("queue"))
   .get("/", async (c) => {
     const { tenantId, branchId } = ctx(c);
     const entries = await c.var.db

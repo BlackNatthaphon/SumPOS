@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { printKitchenTickets, usePref } from "../../lib/print";
 import { publishDisplay, showThanks, type DisplayState } from "../../lib/display";
+import { useFeatures } from "../../lib/features";
 import { Link } from "react-router";
 import { computeTotals, lineTotal } from "../../../shared/pricing";
 import { applyPromotions } from "../../../shared/promotions";
@@ -64,6 +65,7 @@ export function QuickSalePage() {
   const connected = useRealtime();
   const online = useOnline();
   const can = useCan();
+  const features = useFeatures();
   const { data: menu } = useMenu();
   const { data: settings } = useSettings();
   const { data: channels } = useChannels();
@@ -258,7 +260,9 @@ export function QuickSalePage() {
 
       <div className="space-y-1 border-t border-line p-3 text-sm">
         <div className="grid grid-cols-2 gap-2 pb-1">
-          <Input className="h-8 uppercase" placeholder={t("โค้ดคูปอง")} value={couponCode} onChange={(e) => setCouponCode(e.target.value.toUpperCase())} maxLength={30} />
+          {features.has("promotions") && (
+            <Input className="h-8 uppercase" placeholder={t("โค้ดคูปอง")} value={couponCode} onChange={(e) => setCouponCode(e.target.value.toUpperCase())} maxLength={30} />
+          )}
           {settings.loyaltyEnabled && (
             <Input className="h-8" inputMode="tel" placeholder={t("เบอร์สมาชิก (สะสมแต้ม)")} value={memberPhone} onChange={(e) => setMemberPhone(e.target.value)} maxLength={15} />
           )}

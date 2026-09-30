@@ -3,7 +3,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import type { AppEnv } from "../env";
-import { requirePerm, requireTenant, requireUser } from "../middleware";
+import { requireFeature, requirePerm, requireTenant, requireUser } from "../middleware";
 import { body, ctx } from "../lib/http";
 import { notifyKitchen } from "../services/orders";
 
@@ -27,7 +27,7 @@ const stateSchema = z
   .nullable();
 
 export const displayRoutes = new Hono<AppEnv>()
-  .use(requireTenant, requireUser, requirePerm("pos"))
+  .use(requireTenant, requireUser, requirePerm("pos"), requireFeature("queue"))
   .get("/", async (c) => {
     const { tenantId, branchId } = ctx(c);
     return c.json({ state: await c.env.KV.get(displayKey(tenantId, branchId), "json") });

@@ -92,6 +92,8 @@ export async function seedTenant(
       shopName: input.shopName,
       language: input.language,
       lineEvents: ["shift_close", "low_stock", "void", "daily_summary"],
+      // most small shops don't count stock; they switch it on in settings when they do
+      stockEnabled: false,
       updatedAt: now,
     }),
     db.insert(schema.branches).values({ id: branchId, ...t, name: L("สาขาหลัก"), createdAt: now }),

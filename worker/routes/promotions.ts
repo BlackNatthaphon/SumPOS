@@ -3,12 +3,12 @@ import { and, asc, eq } from "drizzle-orm";
 import * as schema from "../../db/schema";
 import { promotionSchema } from "../../shared/schemas";
 import type { AppEnv } from "../env";
-import { requirePerm, requireTenant, requireUser } from "../middleware";
+import { requireFeature, requirePerm, requireTenant, requireUser } from "../middleware";
 import { body, fail, newId } from "../lib/http";
 import { auditLog } from "../lib/audit";
 
 export const promotionRoutes = new Hono<AppEnv>()
-  .use(requireTenant, requireUser, requirePerm("menu.manage"))
+  .use(requireTenant, requireUser, requirePerm("menu.manage"), requireFeature("promotions"))
   .get("/", async (c) => {
     const rows = await c.var.db
       .select()

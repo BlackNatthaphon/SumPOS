@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isValidPromptPayId } from "../../../shared/promptpay";
 import { api } from "../../lib/api";
 import { useMenu, useSettings } from "../../lib/queries";
+import { Locked, useFeatures } from "../../lib/features";
 import { applyTheme } from "../../lib/theme";
 import { APP_BASE, TENANT_SLUG } from "../../lib/tenant";
 import { fmtDateTime } from "../../lib/format";
@@ -23,6 +24,7 @@ function SettingsForm({ initial }: { initial: Settings }) {
   const qc = useQueryClient();
   const [f, setF] = useState(initial);
   const [saved, setSaved] = useState(false);
+  const features = useFeatures();
   const fileRef = useRef<HTMLInputElement>(null);
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => {
     setSaved(false);
@@ -44,7 +46,7 @@ function SettingsForm({ initial }: { initial: Settings }) {
   const save = useMutation({
     mutationFn: () => {
       // only the editable fields; the rest of the settings payload is read-only info
-      const { logoUrl: _logo, lineLinkCode: _c, lineAddFriendUrl: _u, lineWebhookStatus: _w, features: _f, hasSlipokKey: _k, slipokBranchId: _b, ...rest } = f;
+      const { logoUrl: _logo, lineLinkCode: _c, lineAddFriendUrl: _u, lineWebhookStatus: _w, features: _f, hasSlipokKey: _k, slipokBranchId: _b, plan: _p, ...rest } = f;
       const nullIfEmpty = (s: string | null) => (s?.trim() ? s.trim() : null);
       return api.put("/settings", {
         ...rest,
@@ -205,13 +207,25 @@ function SettingsForm({ initial }: { initial: Settings }) {
           </Field>
         </Section>
 
-        <Section title={t("สต็อก")}>
-          <Field label={t("ตัดสต็อกวัตถุดิบเมื่อ")} hint={t("ตามสูตรที่ตั้งไว้ในหน้า “สูตรอาหาร” — ยกเลิกรายการ/บิลแล้วระบบคืนสต็อกให้")}>
-            <Select value={f.stockDeductOn} onChange={(e) => set("stockDeductOn", e.target.value as Settings["stockDeductOn"])}>
-              <option value="pay">{t("ชำระเงิน")}</option>
-              <option value="send">{t("ส่งเข้าครัว")}</option>
-            </Select>
-          </Field>
+        <Section title={t("สต็อก")} desc={t("ร้านที่ไม่นับสต็อกปิดไว้ได้ — เมนูสต็อก/สูตรอาหารจะถูกซ่อน และขายโดยไม่ตัดวัตถุดิบ")}>
+          {!features.has("stock") ? (
+            <Locked feature="stock" compact />
+          ) : (
+            <>
+              <label className="flex items-center gap-2">
+                <input type="checkbox" className="h-4 w-4 accent-brand" checked={f.stockEnabled} onChange={(e) => set("stockEnabled", e.target.checked)} />
+                {t("ใช้ระบบสต็อกวัตถุดิบ")}
+              </label>
+              {f.stockEnabled && (
+                <Field label={t("ตัดสต็อกวัตถุดิบเมื่อ")} hint={t("ตามสูตรที่ตั้งไว้ในหน้า “สูตรอาหาร” — ยกเลิกรายการ/บิลแล้วระบบคืนสต็อกให้")}>
+                  <Select value={f.stockDeductOn} onChange={(e) => set("stockDeductOn", e.target.value as Settings["stockDeductOn"])}>
+                    <option value="pay">{t("ชำระเงิน")}</option>
+                    <option value="send">{t("ส่งเข้าครัว")}</option>
+                  </Select>
+                </Field>
+              )}
+            </>
+          )}
         </Section>
 
         <Section title={t("QR สั่งอาหารที่โต๊ะ")} desc={t("พิมพ์ QR ของแต่ละโต๊ะได้ที่หน้า “โต๊ะ”")}>
@@ -248,8 +262,16 @@ function SettingsForm({ initial }: { initial: Settings }) {
             </p>
           )}
         </Section>
-        <StampSettings f={f} set={set} />
-        <MarketingSettings f={f} set={set} />
+        {features.has("loyalty_plus") ? (
+          <>
+            <StampSettings f={f} set={set} />
+            <MarketingSettings f={f} set={set} />
+          </>
+        ) : (
+          <Section title={t("บัตรสะสมดวง + การตลาด LINE")}>
+            <Locked feature="loyalty_plus" compact />
+          </Section>
+        )}
         <Section title={t("เว็บไซต์ร้าน")} desc={t("หน้าเว็บฟรีของร้านที่ {0}{1} — เมนู ราคา เวลาเปิด แผนที่ ปุ่มแอด LINE และรับบัตรคิว", location.host, APP_BASE)}>
           <label className="flex items-center gap-2">
             <input type="checkbox" className="h-4 w-4 accent-brand" checked={f.siteEnabled} onChange={(e) => set("siteEnabled", e.target.checked)} />
@@ -392,7 +414,7 @@ function MarketingSettings({ f, set }: { f: Settings; set: <K extends keyof Sett
           </Field>
         </div>
       </div>
-      {f.features?.ai && (
+      {f.features?.ai && f.plan?.features.includes("ai") && (
         <label className="flex items-center gap-2">
           <input type="checkbox" className="h-4 w-4 accent-brand" checked={f.aiTipsEnabled} onChange={(e) => set("aiTipsEnabled", e.target.checked)} />
           {t("💡 เพิ่มคำแนะนำจาก AI ในสรุปยอดทุกเช้า (จากยอดขาย 7 วันล่าสุด)")}

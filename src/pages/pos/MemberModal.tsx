@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { t } from "../../lib/i18n";
+import { useFeatures } from "../../lib/features";
 import { baht } from "../../lib/format";
 import type { Customer, Order, Settings } from "../../lib/types";
 import { Button, ErrorText, Field, Input, Modal } from "../../components/ui";
@@ -22,6 +23,7 @@ export function StampDots({ stamps, goal }: { stamps: number; goal: number }) {
 /** Attach a member to the bill by phone (creating them if new) and optionally redeem points. */
 export function MemberModal({ order, settings, onClose, onDone }: { order: Order; settings: Settings; onClose: () => void; onDone: () => void }) {
   const [phone, setPhone] = useState(order.customer?.phone ?? "");
+  const features = useFeatures();
   const [name, setName] = useState("");
   const [points, setPoints] = useState(String(order.pointsRedeemed || ""));
   const valid = /^0\d{8,9}$/.test(digits(phone));
@@ -88,7 +90,7 @@ export function MemberModal({ order, settings, onClose, onDone }: { order: Order
               {member.phone} · {t("{0} แต้ม", member.points)}
             </div>
           </div>
-          {settings.stampEnabled && (
+          {settings.stampEnabled && features.has("loyalty_plus") && (
             <div className="space-y-2 rounded-lg border border-line p-3">
               <div className="flex items-center justify-between text-sm">
                 <span className="font-medium">{t("บัตรสะสม {0}/{1}", member.stamps ?? 0, settings.stampGoal)}</span>
