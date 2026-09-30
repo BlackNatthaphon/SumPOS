@@ -150,6 +150,13 @@ export const tenantSettings = sqliteTable("tenant_settings", {
   lineBasicId: text("line_basic_id"),
   // members registered via LINE get a message with their points after each purchase
   lineMemberPush: integer("line_member_push", { mode: "boolean" }).notNull().default(true),
+  // stamp card: every eligible item is a stamp; `stampGoal` stamps = one free item
+  stampEnabled: integer("stamp_enabled", { mode: "boolean" }).notNull().default(false),
+  stampGoal: integer("stamp_goal").notNull().default(10),
+  // which items count (both empty = every item) and what the reward is called
+  stampProductIds: text("stamp_product_ids", { mode: "json" }).$type<string[]>().notNull().default([]),
+  stampCategoryIds: text("stamp_category_ids", { mode: "json" }).$type<string[]>().notNull().default([]),
+  stampRewardName: text("stamp_reward_name"),
   updatedAt: integer("updated_at").notNull(),
 });
 
@@ -369,7 +376,12 @@ export const orders = sqliteTable(
     loyaltyDiscount: integer("loyalty_discount").notNull().default(0),
     pointsRedeemed: integer("points_redeemed").notNull().default(0),
     pointsEarned: integer("points_earned").notNull().default(0),
-    // printed as a QR on receipts paid without a member; the customer claims the points once
+    // stamp card: free items used on this bill (their value) and stamps it earned
+    stampRewardsUsed: integer("stamp_rewards_used").notNull().default(0),
+    stampDiscount: integer("stamp_discount").notNull().default(0),
+    stampsEarned: integer("stamps_earned").notNull().default(0),
+    // printed as a QR on the receipt: the customer's order page (live status, collect points
+    // once when the bill had no member)
     claimToken: text("claim_token"),
     createdBy: text("created_by").notNull(),
     createdAt: createdAt(),
@@ -653,6 +665,9 @@ export const customers = sqliteTable(
     lastVisitAt: integer("last_visit_at"),
     // LINE user who registered through the shop's LINE Official Account
     lineUserId: text("line_user_id"),
+    // stamp card progress and free items earned but not used yet
+    stamps: integer("stamps").notNull().default(0),
+    stampRewards: integer("stamp_rewards").notNull().default(0),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("customers_tenant_phone_idx").on(t.tenantId, t.phone), uniqueIndex("customers_tenant_line_idx").on(t.tenantId, t.lineUserId)],

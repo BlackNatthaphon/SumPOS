@@ -44,9 +44,14 @@ export function AdminLayout() {
         </NavLink>
       )}
       {can("kds") && (
-        <NavLink to="/kds" className="mb-4 flex h-10 items-center justify-center rounded-lg border border-line font-medium">
-          {t("จอครัว (KDS)")}
-        </NavLink>
+        <div className="mb-4 grid grid-cols-2 gap-2">
+          <NavLink to="/kds" className="flex h-10 items-center justify-center rounded-lg border border-line text-sm font-medium">
+            {t("จอครัว (KDS)")}
+          </NavLink>
+          <NavLink to="/queue" className="flex h-10 items-center justify-center rounded-lg border border-line text-sm font-medium">
+            {t("จอเรียกคิว")}
+          </NavLink>
+        </div>
       )}
       {NAV.filter((n) => !n.perm || can(n.perm)).map((n) => (
         <NavLink

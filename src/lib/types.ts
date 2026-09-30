@@ -52,6 +52,11 @@ export interface Settings {
   lineLinkCode: string | null;
   lineAddFriendUrl: string | null;
   lineMemberPush: boolean;
+  stampEnabled: boolean;
+  stampGoal: number;
+  stampProductIds: string[];
+  stampCategoryIds: string[];
+  stampRewardName: string | null;
   lineWebhookStatus?: import("../components/LineWebhookStatus").WebhookStatus;
   lineTargets: string[];
   lineEvents: string[];
@@ -213,7 +218,10 @@ export interface Order extends OrderSummary {
   couponCode?: string | null;
   /** receipt QR code for claiming points after a bill paid without a member */
   claimToken?: string | null;
-  customer?: { id: string; name: string | null; phone: string; points: number } | null;
+  customer?: { id: string; name: string | null; phone: string; points: number; stamps?: number; stampRewards?: number } | null;
+  stampRewardsUsed?: number;
+  stampDiscount?: number;
+  stampsEarned?: number;
   branch?: { name: string; address: string | null; phone: string | null; taxBranchCode: string | null } | null;
   taxInvoice?: TaxInvoice | null;
   tableName: string | null;
@@ -447,5 +455,7 @@ export interface Customer {
   note: string | null;
   lastVisitAt: number | null;
   lineUserId: string | null;
+  stamps: number;
+  stampRewards: number;
   createdAt: number;
 }

@@ -26,6 +26,7 @@ import { CustomersPage } from "./pages/admin/CustomersPage";
 import { BranchesPage } from "./pages/admin/BranchesPage";
 import { QrOrderPage } from "./pages/qr/QrOrderPage";
 import { ClaimPage } from "./pages/qr/ClaimPage";
+import { QueuePage } from "./pages/kds/QueuePage";
 import { PromotionsPage } from "./pages/admin/PromotionsPage";
 import { PrivacyPage } from "./pages/platform/PrivacyPage";
 import { BackupsPage } from "./pages/platform/BackupsPage";
@@ -85,6 +86,7 @@ export function App() {
       <Route path="/pos/order/:id" element={<RequireAuth perm="pos"><OrderPage /></RequireAuth>} />
       <Route path="/pos/quick" element={<RequireAuth perm="pos"><QuickSalePage /></RequireAuth>} />
       <Route path="/kds" element={<RequireAuth perm="kds"><KdsPage /></RequireAuth>} />
+      <Route path="/queue" element={<RequireAuth perm="kds"><QueuePage /></RequireAuth>} />
       <Route path="/admin" element={<RequireAuth><AdminLayout /></RequireAuth>}>
         <Route index element={<Dashboard />} />
         <Route path="orders" element={<RequireAuth perm="pos"><OrdersPage /></RequireAuth>} />

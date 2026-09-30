@@ -9,6 +9,7 @@ import { getSettings } from "../routes/settings";
 import { notifyShop } from "../lib/line";
 import { roundQty } from "../../shared/stock";
 import { applyPromotions } from "../../shared/promotions";
+import { stampReward } from "../../shared/stamps";
 import { loadPromotions } from "./promotions";
 
 export type Order = typeof schema.orders.$inferSelect;
@@ -29,7 +30,14 @@ export async function loadOrderDetail(db: DB, tenantId: string, orderId: string)
     db.select({ name: schema.diningTables.name }).from(schema.diningTables).where(eq(schema.diningTables.id, order.tableId ?? "")),
     db.select().from(schema.channels).where(eq(schema.channels.id, order.channelId)),
     db
-      .select({ id: schema.customers.id, name: schema.customers.name, phone: schema.customers.phone, points: schema.customers.points })
+      .select({
+        id: schema.customers.id,
+        name: schema.customers.name,
+        phone: schema.customers.phone,
+        points: schema.customers.points,
+        stamps: schema.customers.stamps,
+        stampRewards: schema.customers.stampRewards,
+      })
       .from(schema.customers)
       .where(eq(schema.customers.id, order.customerId ?? "")),
     db
@@ -77,21 +85,33 @@ export async function recalcOrder(db: DB, order: Order) {
   // redeeming, give back the points that no longer fit so nobody pays points for nothing
   const promo = applyPromotions(promos, items, { now: Date.now(), couponCode: order.couponCode });
   const discount = Math.min(order.discount, subtotal - promo.total);
+  // stamp card: free items used on this bill (the cheapest eligible ones)
+  const reward = settings.stampEnabled ? stampReward(settings, items, order.stampRewardsUsed) : { used: 0, discount: 0 };
+  const stampDiscount = Math.min(reward.discount, subtotal - promo.total - discount);
   let pointsRedeemed = order.pointsRedeemed;
   const pointValue = settings.loyaltyPointValue;
-  const left = subtotal - promo.total - discount;
+  const left = subtotal - promo.total - discount - stampDiscount;
   if (pointsRedeemed * pointValue > left) pointsRedeemed = Math.floor(left / pointValue);
   const loyaltyDiscount = pointsRedeemed * pointValue;
   const totals = computeTotals({
     lineTotals: items.map((i) => i.lineTotal),
-    discount: promo.total + discount + loyaltyDiscount,
+    discount: promo.total + discount + stampDiscount + loyaltyDiscount,
     channelType: order.channelType,
     vatMode: settings.vatMode,
     vatRate: settings.vatRate,
     serviceChargeRate: settings.serviceChargeRate,
     gpRate: channel?.gpRate ?? 0,
   });
-  const stored = { ...totals, discount, promoDiscount: promo.total, promotions: promo.applied, loyaltyDiscount, pointsRedeemed };
+  const stored = {
+    ...totals,
+    discount,
+    promoDiscount: promo.total,
+    promotions: promo.applied,
+    stampDiscount,
+    stampRewardsUsed: stampDiscount ? reward.used : 0,
+    loyaltyDiscount,
+    pointsRedeemed,
+  };
   await db.update(schema.orders).set(stored).where(eq(schema.orders.id, order.id));
   return stored;
 }

@@ -3,6 +3,7 @@ import { fmtDateTime, formatMoney, PAY_LABEL } from "../lib/format";
 import { ln, lnVariant, t } from "../lib/i18n";
 import { useQrDataUrl } from "./LineJoinQr";
 import { APP_BASE } from "../lib/tenant";
+import { stampBar } from "../../shared/stamps";
 
 /** "สำนักงานใหญ่" or "สาขาที่ 00001", as printed on tax documents. */
 export const taxBranchLabel = (code: string | null | undefined) => (!code || code === "00000" ? t("สำนักงานใหญ่") : t("สาขาที่ {0}", code));
@@ -55,6 +56,7 @@ function Discounts({ order }: { order: Order }) {
     <>
       {order.promotions?.map((p) => <Row key={p.id} l={p.name} r={`-${formatMoney(p.amount)}`} />)}
       {order.discount > 0 && <Row l={t("ส่วนลด")} r={`-${formatMoney(order.discount)}`} />}
+      {!!order.stampDiscount && <Row l={t("ของฟรีจากบัตรสะสม")} r={`-${formatMoney(order.stampDiscount)}`} />}
       {!!order.loyaltyDiscount && <Row l={t("ใช้แต้ม {0} แต้ม", order.pointsRedeemed)} r={`-${formatMoney(order.loyaltyDiscount)}`} />}
     </>
   );
@@ -93,8 +95,18 @@ export function Receipt({ order, settings }: { order: Order; settings: Settings 
       {order.customer && (
         <>
           <Rule />
-          <Row l={t("สมาชิก {0}", order.customer.name ?? `***${order.customer.phone.slice(-4)}`)} r={t("+{0} แต้ม", order.pointsEarned ?? 0)} />
-          <Row l={t("แต้มคงเหลือ")} r={String(order.customer.points)} />
+          <Row
+            l={t("สมาชิก {0}", order.customer.name ?? `***${order.customer.phone.slice(-4)}`)}
+            r={settings.loyaltyEnabled ? t("+{0} แต้ม", order.pointsEarned ?? 0) : ""}
+          />
+          {settings.loyaltyEnabled && <Row l={t("แต้มคงเหลือ")} r={String(order.customer.points)} />}
+          {settings.stampEnabled && order.customer.stamps !== undefined && (
+            <>
+              <Row l={t("บัตรสะสม (+{0})", order.stampsEarned ?? 0)} r={`${order.customer.stamps}/${settings.stampGoal}`} />
+              <div className="text-center tracking-widest">{stampBar(order.customer.stamps, settings.stampGoal)}</div>
+              {!!order.customer.stampRewards && <div className="text-center font-bold">{t("🎁 มีสิทธิ์รับ{0} {1} ครั้ง", settings.stampRewardName || t("ของฟรี 1 รายการ"), order.customer.stampRewards)}</div>}
+            </>
+          )}
         </>
       )}
       {order.taxInvoice && <div className="mt-1 text-center">{t("ออกใบกำกับภาษีเต็มรูปแล้ว เลขที่ {0}", order.taxInvoice.invoiceNo)}</div>}
@@ -110,21 +122,25 @@ export function Receipt({ order, settings }: { order: Order; settings: Settings 
  * QR; otherwise the shop's LINE (join / check points), when set up.
  */
 function PointsQr({ order, settings }: { order: Order; settings: Settings }) {
-  const points = Math.floor(order.total / 100 / settings.loyaltyEarnBaht);
-  const claimable = settings.loyaltyEnabled && !order.customer && !!order.claimToken && points > 0;
-  const url = claimable ? `${location.origin}${APP_BASE}/c/${order.claimToken}` : settings.loyaltyEnabled ? settings.lineAddFriendUrl : null;
+  const rewardsOn = settings.loyaltyEnabled || settings.stampEnabled;
+  const points = settings.loyaltyEnabled ? Math.floor(order.total / 100 / settings.loyaltyEarnBaht) : 0;
+  const claimable = rewardsOn && !order.customer && !!order.claimToken && (points > 0 || settings.stampEnabled);
+  // pick-up orders still being made: the same page shows live status and "tell me when ready"
+  const trackable = !!order.claimToken && order.channelType !== "dine_in" && order.items.some((i) => i.kitchenStatus !== "served" && i.kitchenStatus !== "void");
+  const url = claimable || trackable ? `${location.origin}${APP_BASE}/c/${order.claimToken}` : rewardsOn ? settings.lineAddFriendUrl : null;
   const qr = useQrDataUrl(url, 160);
   if (!qr) return null;
   return (
     <div className="mt-2 text-center">
       <img src={qr} alt="" className="mx-auto h-28 w-28" />
+      {trackable && <div className="font-bold">{t("สแกนดูสถานะออเดอร์ · แจ้งเตือนเมื่อพร้อม")}</div>}
       {claimable ? (
         <>
-          <div className="font-bold">{t("สแกนรับ {0} แต้ม", points)}</div>
+          <div className="font-bold">{points > 0 ? t("สแกนรับ {0} แต้ม", points) : t("สแกนสะสมดวง")}</div>
           <div>{t("ผ่าน LINE หรือกรอกเบอร์โทร · ภายใน 3 วัน · ใช้ได้ครั้งเดียว")}</div>
         </>
       ) : (
-        <div>{t("สแกนสะสมแต้ม / เช็คแต้มผ่าน LINE")}</div>
+        !trackable && <div>{t("สแกนสะสมแต้ม / เช็คแต้มผ่าน LINE")}</div>
       )}
     </div>
   );

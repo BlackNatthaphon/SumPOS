@@ -6,7 +6,8 @@ import { and, eq } from "drizzle-orm";
 import * as schema from "../../db/schema";
 import { translate } from "../../shared/i18n";
 import { formatMoney } from "../../shared/money";
-import { newLinkCode, parseCommand } from "../../shared/line-bot";
+import { newLinkCode, orderStage, parseCommand } from "../../shared/line-bot";
+import { stampBar } from "../../shared/stamps";
 import type { AppEnv, Env } from "../env";
 import { pushLine, replyLine, type WebhookEvent } from "../lib/line";
 import { findOrCreateCustomer } from "../routes/customers";
@@ -48,11 +49,25 @@ async function lineDisplayName(token: string, userId: string) {
 
 function pointsText(s: Settings, c: Customer) {
   const L = (text: string, ...args: unknown[]) => translate(s.language, text, args);
-  return [
-    L("แต้มของคุณ: {0} แต้ม", c.points.toLocaleString("en-US")),
-    L("ใช้แทนเงินได้ ฿{0}", formatMoney(c.points * s.loyaltyPointValue)),
-    L("ทุก ฿{0} ได้ 1 แต้ม · มาแล้ว {1} ครั้ง", s.loyaltyEarnBaht, c.visits),
-  ].join("\n");
+  const lines: string[] = [];
+  if (s.loyaltyEnabled) {
+    lines.push(
+      L("แต้มของคุณ: {0} แต้ม", c.points.toLocaleString("en-US")),
+      L("ใช้แทนเงินได้ ฿{0}", formatMoney(c.points * s.loyaltyPointValue)),
+      L("ทุก ฿{0} ได้ 1 แต้ม · มาแล้ว {1} ครั้ง", s.loyaltyEarnBaht, c.visits),
+    );
+  }
+  if (s.stampEnabled) lines.push(stampText(s, c));
+  return lines.join("\n");
+}
+
+/** Stamp card state: "●●●●●○○○○○ 5/10 · 5 more for a free drink" (+ rewards waiting). */
+export function stampText(s: Settings, c: Pick<Customer, "stamps" | "stampRewards">) {
+  const L = (text: string, ...args: unknown[]) => translate(s.language, text, args);
+  const reward = s.stampRewardName || L("ของฟรี 1 รายการ");
+  const lines = [L("บัตรสะสม {0}/{1}", c.stamps, s.stampGoal), stampBar(c.stamps, s.stampGoal), L("อีก {0} ดวง รับ{1}", s.stampGoal - c.stamps, reward)];
+  if (c.stampRewards > 0) lines.push(L("🎁 มีสิทธิ์รับ{0} {1} ครั้ง — แจ้งพนักงานตอนสั่งได้เลย", reward, c.stampRewards));
+  return lines.join("\n");
 }
 
 /**
@@ -76,7 +91,7 @@ export async function handleShopEvents(c: Context<AppEnv>, s: Settings, events: 
     return L("ได้รับ +{0} แต้ม · คงเหลือ {1} แต้ม", res.earned, (after?.points ?? 0).toLocaleString("en-US"));
   };
   const helpText = () =>
-    s.loyaltyEnabled
+    s.loyaltyEnabled || s.stampEnabled
       ? L("สะสมแต้มกับ {0}\n• พิมพ์เบอร์โทรเพื่อสมัครสมาชิก\n• พิมพ์ “แต้ม” เพื่อดูแต้มสะสม", s.shopName)
       : null;
 
@@ -111,8 +126,25 @@ export async function handleShopEvents(c: Context<AppEnv>, s: Settings, events: 
       }
       continue;
     }
-    // members: one-to-one chats only, and only when the shop runs a points programme
-    if (!isUser || !s.loyaltyEnabled) continue;
+    // "tell me when my order is ready" — anyone, no membership needed
+    if (cmd.kind === "track" && isUser) {
+      const order = await db.query.orders.findFirst({ where: and(eq(schema.orders.tenantId, tenantId), eq(schema.orders.claimToken, cmd.token)) });
+      if (!order || order.status === "void") {
+        reply(e, L("ไม่พบออเดอร์นี้"));
+        continue;
+      }
+      const statuses = await db.select({ s: schema.orderItems.kitchenStatus }).from(schema.orderItems).where(eq(schema.orderItems.orderId, order.id));
+      const stage = orderStage(statuses.map((x) => x.s));
+      if (stage === "ready" || stage === "done") {
+        reply(e, L("✅ ออเดอร์ #{0} พร้อมรับแล้ว", order.orderNo));
+        continue;
+      }
+      await watchOrder(c.env, order.id, id);
+      reply(e, L("รับทราบ จะแจ้งทาง LINE เมื่อออเดอร์ #{0} พร้อมรับ 🔔", order.orderNo));
+      continue;
+    }
+    // members: one-to-one chats only, and only when the shop runs a points/stamp programme
+    if (!isUser || (!s.loyaltyEnabled && !s.stampEnabled)) continue;
     const mine = await db.query.customers.findFirst({ where: and(eq(schema.customers.tenantId, tenantId), eq(schema.customers.lineUserId, id)) });
 
     if (cmd.kind === "claim") {
@@ -164,6 +196,44 @@ export async function handleShopEvents(c: Context<AppEnv>, s: Settings, events: 
   return [...targets].slice(0, 10);
 }
 
+const watchKey = (orderId: string) => `linetrack:${orderId}`;
+const readySentKey = (orderId: string) => `lineready:${orderId}`;
+
+/** Remembers who asked (in LINE) to be told when an order is ready. Kept for a day. */
+async function watchOrder(env: Env, orderId: string, userId: string) {
+  const list = (await env.KV.get<string[]>(watchKey(orderId), "json")) ?? [];
+  if (!list.includes(userId)) list.push(userId);
+  await env.KV.put(watchKey(orderId), JSON.stringify(list.slice(-5)), { expirationTtl: 86400 });
+}
+
+/**
+ * Called when kitchen items become ready: once every item of the order is ready, messages
+ * everyone who asked to be told, plus the bill's member if they joined through LINE.
+ */
+export function notifyOrderReady(c: Context<AppEnv>, orderId: string) {
+  const job = (async () => {
+    const db = c.var.db;
+    const statuses = await db.select({ s: schema.orderItems.kitchenStatus }).from(schema.orderItems).where(eq(schema.orderItems.orderId, orderId));
+    if (orderStage(statuses.map((x) => x.s)) !== "ready") return;
+    if (await c.env.KV.get(readySentKey(orderId))) return;
+    await c.env.KV.put(readySentKey(orderId), "1", { expirationTtl: 86400 });
+    const order = await db.query.orders.findFirst({ where: eq(schema.orders.id, orderId) });
+    if (!order) return;
+    const s = await db.query.tenantSettings.findFirst({ where: eq(schema.tenantSettings.tenantId, order.tenantId) });
+    if (!s?.lineToken) return;
+    const to = new Set((await c.env.KV.get<string[]>(watchKey(orderId), "json")) ?? []);
+    if (order.customerId && s.lineMemberPush) {
+      const member = await db.query.customers.findFirst({ where: eq(schema.customers.id, order.customerId) });
+      if (member?.lineUserId) to.add(member.lineUserId);
+    }
+    if (!to.size) return;
+    const text = translate(s.language, "✅ ออเดอร์ #{0} พร้อมรับแล้วที่ {1}", [order.orderNo, s.shopName]);
+    const res = await pushLine(s.lineToken, [...to], text);
+    if (res.error) console.warn("order ready push failed", res.error);
+  })().catch((e) => console.warn("order ready notify error", e));
+  c.executionCtx.waitUntil(job);
+}
+
 /** After a paid bill: tell a LINE-registered member what they earned. Uses a push message. */
 export function pushMemberPoints(c: Context<AppEnv>, customerId: string | null, earned: number) {
   if (!customerId) return;
@@ -172,9 +242,13 @@ export function pushMemberPoints(c: Context<AppEnv>, customerId: string | null, 
     const member = await db.query.customers.findFirst({ where: eq(schema.customers.id, customerId) });
     if (!member?.lineUserId) return;
     const s = await db.query.tenantSettings.findFirst({ where: eq(schema.tenantSettings.tenantId, member.tenantId) });
-    if (!s?.lineToken || !s.loyaltyEnabled || !s.lineMemberPush) return;
+    if (!s?.lineToken || (!s.loyaltyEnabled && !s.stampEnabled) || !s.lineMemberPush) return;
     const L = (text: string, ...args: unknown[]) => translate(s.language, text, args);
-    const text = [L("ขอบคุณที่ใช้บริการ {0} 🙏", s.shopName), L("ได้รับ +{0} แต้ม · คงเหลือ {1} แต้ม", earned, member.points.toLocaleString("en-US"))].join("\n");
+    const text = [
+      L("ขอบคุณที่ใช้บริการ {0} 🙏", s.shopName),
+      ...(s.loyaltyEnabled ? [L("ได้รับ +{0} แต้ม · คงเหลือ {1} แต้ม", earned, member.points.toLocaleString("en-US"))] : []),
+      ...(s.stampEnabled ? [stampText(s, member)] : []),
+    ].join("\n");
     const res = await pushLine(s.lineToken, [member.lineUserId], text);
     if (res.error) console.warn("member points push failed", res.error);
   })().catch((e) => console.warn("member points push error", e));

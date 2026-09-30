@@ -66,7 +66,15 @@ export function CustomersPage() {
                     </div>
                     <div className="text-xs text-muted">{c.phone}</div>
                   </td>
-                  <td className="p-3 text-right tabular-nums">{c.points.toLocaleString()}</td>
+                  <td className="p-3 text-right tabular-nums">
+                    {c.points.toLocaleString()}
+                    {settings?.stampEnabled && (
+                      <div className="text-xs text-muted">
+                        {t("ดวง {0}/{1}", c.stamps, settings.stampGoal)}
+                        {c.stampRewards > 0 && ` · 🎁${c.stampRewards}`}
+                      </div>
+                    )}
+                  </td>
                   <td className="p-3 text-right tabular-nums">{c.visits}</td>
                   <td className="p-3 text-right tabular-nums">{baht(c.totalSpent)}</td>
                   <td className="p-3 text-muted">{c.lastVisitAt ? fmtDateTime(c.lastVisitAt) : "—"}</td>

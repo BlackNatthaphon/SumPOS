@@ -7,6 +7,7 @@
 export type BotCommand =
   | { kind: "link"; code: string }
   | { kind: "claim"; token: string }
+  | { kind: "track"; token: string }
   | { kind: "phone"; phone: string }
   | { kind: "points" }
   | { kind: "help" };
@@ -26,6 +27,21 @@ export function newClaimToken() {
 export const claimMessage = (token: string) => `รับแต้ม ${token}`;
 const CLAIM_RE = /^(?:รับแต้ม|claim)\s*([A-Za-z0-9]{10})$/i;
 
+/** Message the "notify me on LINE" button pre-fills: the bot messages when the order is ready. */
+export const trackMessage = (token: string) => `ติดตามออเดอร์ ${token}`;
+const TRACK_RE = /^(?:ติดตามออเดอร์|ติดตาม|track)\s*([A-Za-z0-9]{10})$/i;
+
+export type OrderStage = "received" | "preparing" | "ready" | "done";
+
+/** Where an order is, from its items' kitchen statuses (void items ignored). */
+export function orderStage(statuses: string[]): OrderStage {
+  const live = statuses.filter((s) => s !== "void");
+  if (!live.length || live.every((s) => s === "served")) return live.length ? "done" : "received";
+  if (live.every((s) => s === "ready" || s === "served")) return "ready";
+  if (live.some((s) => s === "preparing" || s === "ready" || s === "served")) return "preparing";
+  return "received";
+}
+
 const POINT_WORDS = ["แต้ม", "เช็คแต้ม", "เช็กแต้ม", "ดูแต้ม", "คะแนน", "สะสมแต้ม", "point", "points", "my points", "สมาชิก", "member"];
 
 export const LINK_CODE_RE = /^POS-?(\d{6})$/i;
@@ -36,6 +52,8 @@ export function parseCommand(text: string): BotCommand {
   if (link) return { kind: "link", code: `POS-${link[1]}` };
   const claim = CLAIM_RE.exec(s);
   if (claim) return { kind: "claim", token: claim[1].toUpperCase() };
+  const track = TRACK_RE.exec(s);
+  if (track) return { kind: "track", token: track[1].toUpperCase() };
   const digits = s.replace(/[\s-]/g, "");
   if (/^(\+66|66)?0?\d{8,9}$/.test(digits)) {
     const local = digits.replace(/^\+?66/, "0").replace(/^00/, "0");

@@ -8,6 +8,17 @@ import { Button, ErrorText, Field, Input, Modal } from "../../components/ui";
 
 const digits = (s: string) => s.replace(/\D/g, "");
 
+/** Filled and empty dots for a stamp card (one per stamp, up to the goal). */
+export function StampDots({ stamps, goal }: { stamps: number; goal: number }) {
+  return (
+    <span className="flex flex-wrap gap-0.5" aria-label={t("{0} จาก {1} ดวง", stamps, goal)}>
+      {Array.from({ length: goal }, (_, i) => (
+        <span key={i} className={`h-2.5 w-2.5 rounded-full ${i < stamps ? "bg-brand" : "border border-line"}`} />
+      ))}
+    </span>
+  );
+}
+
 /** Attach a member to the bill by phone (creating them if new) and optionally redeem points. */
 export function MemberModal({ order, settings, onClose, onDone }: { order: Order; settings: Settings; onClose: () => void; onDone: () => void }) {
   const [phone, setPhone] = useState(order.customer?.phone ?? "");
@@ -29,6 +40,7 @@ export function MemberModal({ order, settings, onClose, onDone }: { order: Order
     onSuccess: onDone,
   });
   const detach = useMutation({ mutationFn: () => api.del(`/orders/${order.id}/customer`), onSuccess: onDone });
+  const reward = useMutation({ mutationFn: (count: number) => api.post(`/orders/${order.id}/stamp-reward`, { count }), onSuccess: onDone });
   const redeem = useMutation({
     mutationFn: () => api.post(`/orders/${order.id}/redeem`, { points: Number(points || 0) }),
     onSuccess: () => {
@@ -38,7 +50,8 @@ export function MemberModal({ order, settings, onClose, onDone }: { order: Order
   });
 
   const member = order.customer;
-  const room = Math.max(0, order.subtotal - order.discount);
+  // what is left to pay with points after the other discounts (the server caps it too)
+  const room = Math.max(0, order.subtotal - order.discount - (order.promoDiscount ?? 0) - (order.stampDiscount ?? 0));
   const maxRedeem = member ? Math.min(member.points, Math.floor(room / settings.loyaltyPointValue)) : 0;
 
   return (
@@ -75,6 +88,31 @@ export function MemberModal({ order, settings, onClose, onDone }: { order: Order
               {member.phone} · {t("{0} แต้ม", member.points)}
             </div>
           </div>
+          {settings.stampEnabled && (
+            <div className="space-y-2 rounded-lg border border-line p-3">
+              <div className="flex items-center justify-between text-sm">
+                <span className="font-medium">{t("บัตรสะสม {0}/{1}", member.stamps ?? 0, settings.stampGoal)}</span>
+                <StampDots stamps={member.stamps ?? 0} goal={settings.stampGoal} />
+              </div>
+              {(member.stampRewards ?? 0) > 0 ? (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-sm">🎁 {t("มีสิทธิ์รับ{0} {1} ครั้ง", settings.stampRewardName || t("ของฟรี 1 รายการ"), member.stampRewards)}</span>
+                  {order.stampRewardsUsed ? (
+                    <Button size="sm" variant="ghost" loading={reward.isPending} onClick={() => reward.mutate(0)}>
+                      {t("ยกเลิกการใช้สิทธิ์")}
+                    </Button>
+                  ) : (
+                    <Button size="sm" loading={reward.isPending} onClick={() => reward.mutate(1)}>
+                      {t("ใช้สิทธิ์ของฟรี")}
+                    </Button>
+                  )}
+                </div>
+              ) : (
+                <p className="text-xs text-muted">{t("อีก {0} ดวงได้ของฟรี · บิลนี้จะได้ดวงตอนชำระเงิน", settings.stampGoal - (member.stamps ?? 0))}</p>
+              )}
+              <ErrorText error={reward.error} />
+            </div>
+          )}
           {settings.loyaltyEnabled && (
             <form
               className="space-y-2"

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CLAIM_TOKEN_RE, claimMessage, newClaimToken, newLinkCode, parseCommand } from "../shared/line-bot";
+import { CLAIM_TOKEN_RE, claimMessage, newClaimToken, newLinkCode, orderStage, parseCommand, trackMessage } from "../shared/line-bot";
 
 describe("parseCommand", () => {
   it("recognises the staff alert code in any spacing/case", () => {
@@ -23,6 +23,15 @@ describe("parseCommand", () => {
     expect(token).toMatch(CLAIM_TOKEN_RE);
     expect(parseCommand(claimMessage(token))).toEqual({ kind: "claim", token });
     expect(parseCommand(`claim ${token.toLowerCase()}`)).toEqual({ kind: "claim", token });
+  });
+
+  it("recognises order tracking and works out the order stage", () => {
+    const token = newClaimToken();
+    expect(parseCommand(trackMessage(token))).toEqual({ kind: "track", token });
+    expect(orderStage(["sent", "sent"])).toBe("received");
+    expect(orderStage(["sent", "preparing"])).toBe("preparing");
+    expect(orderStage(["ready", "served", "void"])).toBe("ready");
+    expect(orderStage(["served", "void"])).toBe("done");
   });
 
   it("falls back to help", () => {

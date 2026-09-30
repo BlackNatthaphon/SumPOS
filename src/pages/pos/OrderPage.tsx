@@ -164,6 +164,12 @@ export function OrderPage() {
           </div>
         ))}
         {order.discount > 0 && <Row l={t("ส่วนลด")} r={`-${baht(order.discount)}`} />}
+        {!!order.stampDiscount && (
+          <div className="flex justify-between text-ok">
+            <span>🎁 {settings.stampRewardName || t("ของฟรีจากบัตรสะสม")}</span>
+            <span className="tabular-nums">-{baht(order.stampDiscount)}</span>
+          </div>
+        )}
         {!!order.loyaltyDiscount && <Row l={t("ใช้แต้ม {0} แต้ม", order.pointsRedeemed)} r={`-${baht(order.loyaltyDiscount)}`} />}
         {order.serviceCharge > 0 && <Row l="Service charge" r={baht(order.serviceCharge)} />}
         {settings.vatMode === "excluded" && <Row l="VAT" r={baht(order.vat)} />}

@@ -8,6 +8,8 @@ import { requireActiveTenant, requirePerm, requireTenant, requireUser } from "..
 import { body, ctx, fail } from "../lib/http";
 import { kitchenStub } from "../kitchen-hub";
 import { notifyKitchen } from "../services/orders";
+import { notifyOrderReady } from "../services/line-bot";
+import { orderStage } from "../../shared/line-bot";
 
 const ACTIVE = ["sent", "preparing", "ready"] as const;
 const statusSchema = z.object({ status: z.enum(["preparing", "ready", "served"]) });
@@ -69,6 +71,7 @@ export const kdsRoutes = new Hono<AppEnv>()
       .returning({ orderId: schema.orderItems.orderId });
     if (!res.length) return fail(404, "ไม่พบรายการ");
     notifyKitchen(c, branchId, { type: "items", orderId: res[0].orderId });
+    if (status === "ready") notifyOrderReady(c, res[0].orderId);
     return c.json({ ok: true });
   })
 
@@ -90,5 +93,39 @@ export const kdsRoutes = new Hono<AppEnv>()
         ),
       );
     notifyKitchen(c, branchId, { type: "items", orderId });
+    if (status === "ready") notifyOrderReady(c, orderId);
     return c.json({ ok: true });
+  })
+
+  /** Order numbers for the customer-facing queue screen: being made and ready to collect. */
+  .get("/queue", async (c) => {
+    const { tenantId, branchId } = ctx(c);
+    const rows = await c.var.db
+      .select({ orderId: schema.orders.id, orderNo: schema.orders.orderNo, status: schema.orderItems.kitchenStatus, updatedAt: schema.orderItems.updatedAt })
+      .from(schema.orderItems)
+      .innerJoin(schema.orders, eq(schema.orders.id, schema.orderItems.orderId))
+      .where(
+        and(
+          eq(schema.orders.tenantId, tenantId),
+          eq(schema.orders.branchId, branchId),
+          ne(schema.orders.status, "void"),
+          // dine-in food is brought to the table; the queue is for pick-up orders
+          ne(schema.orders.channelType, "dine_in"),
+          gte(schema.orders.createdAt, Date.now() - DAY_MS),
+        ),
+      )
+      .orderBy(asc(schema.orders.createdAt));
+    const byOrder = new Map<string, { orderNo: string; statuses: string[]; at: number }>();
+    for (const r of rows) {
+      const o = byOrder.get(r.orderId) ?? { orderNo: r.orderNo, statuses: [], at: 0 };
+      o.statuses.push(r.status);
+      o.at = Math.max(o.at, r.updatedAt);
+      byOrder.set(r.orderId, o);
+    }
+    const list = [...byOrder.values()].map((o) => ({ orderNo: o.orderNo, stage: orderStage(o.statuses), at: o.at }));
+    return c.json({
+      preparing: list.filter((o) => o.stage === "received" || o.stage === "preparing").map((o) => o.orderNo),
+      // most recently ready first
+      ready: list.filter((o) => o.stage === "ready").sort((a, b) => b.at - a.at).map((o) => o.orderNo),
+    });
   });

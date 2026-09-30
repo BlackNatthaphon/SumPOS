@@ -159,8 +159,8 @@ export function QuickSalePage() {
       promotions: promo.applied,
       couponCode: promo.applied.length && couponCode.trim() ? couponCode.trim().toUpperCase() : null,
       customerPhone: memberPhone.replace(/\D/g, "") || null,
-      // no member given: the receipt carries a QR so the customer can claim the points later
-      claimToken: settings.loyaltyEnabled && !memberPhone.replace(/\D/g, "") ? newClaimToken() : null,
+      // the receipt QR: live order status, plus points/stamps to claim when no member was given
+      claimToken: newClaimToken(),
       payment: { method: p.method, received, change: received !== null ? received - totals.total : null, ref: p.ref ?? null },
       live: online,
     };

@@ -337,9 +337,9 @@ export const orderRoutes = new Hono<AppEnv>()
     const order = await loadOrder(db, tenantId, c.req.param("id"));
     assertOpen(order);
     const customer = await findOrCreateCustomer(db, tenantId, input.phone, input.name ?? null);
-    // switching member drops any points redeemed for the previous one
-    await db.update(schema.orders).set({ customerId: customer.id, pointsRedeemed: 0 }).where(eq(schema.orders.id, order.id));
-    await recalcOrder(db, { ...order, customerId: customer.id, pointsRedeemed: 0 });
+    // switching member drops any points / free items redeemed for the previous one
+    await db.update(schema.orders).set({ customerId: customer.id, pointsRedeemed: 0, stampRewardsUsed: 0 }).where(eq(schema.orders.id, order.id));
+    await recalcOrder(db, { ...order, customerId: customer.id, pointsRedeemed: 0, stampRewardsUsed: 0 });
     return c.json({ customer });
   })
   .delete("/:id/customer", async (c) => {
@@ -347,9 +347,25 @@ export const orderRoutes = new Hono<AppEnv>()
     const db = c.var.db;
     const order = await loadOrder(db, tenantId, c.req.param("id"));
     assertOpen(order);
-    await db.update(schema.orders).set({ customerId: null, pointsRedeemed: 0 }).where(eq(schema.orders.id, order.id));
-    await recalcOrder(db, { ...order, customerId: null, pointsRedeemed: 0 });
+    await db.update(schema.orders).set({ customerId: null, pointsRedeemed: 0, stampRewardsUsed: 0 }).where(eq(schema.orders.id, order.id));
+    await recalcOrder(db, { ...order, customerId: null, pointsRedeemed: 0, stampRewardsUsed: 0 });
     return c.json({ ok: true });
+  })
+  /** Use free items from the member's stamp card on this bill (0 takes them off again). */
+  .post("/:id/stamp-reward", async (c) => {
+    const { tenantId } = ctx(c);
+    const { count } = await body(c, z.object({ count: z.number().int().min(0).max(50) }));
+    const db = c.var.db;
+    const order = await loadOrder(db, tenantId, c.req.param("id"));
+    assertOpen(order);
+    const settings = await getSettings(db, tenantId);
+    if (!settings.stampEnabled) return fail(422, "ร้านยังไม่เปิดบัตรสะสม");
+    if (!order.customerId) return fail(422, "กรุณาเลือกสมาชิกก่อน");
+    const member = await db.query.customers.findFirst({ where: eq(schema.customers.id, order.customerId) });
+    if (!member || count > member.stampRewards) return fail(422, "สิทธิ์ของฟรีไม่พอ");
+    const totals = await recalcOrder(db, { ...order, stampRewardsUsed: count });
+    if (count > 0 && totals.stampRewardsUsed === 0) return fail(422, "บิลนี้ยังไม่มีรายการที่ใช้สิทธิ์ของฟรีได้");
+    return c.json({ used: totals.stampRewardsUsed, discount: totals.stampDiscount });
   })
   .post("/:id/redeem", async (c) => {
     const { tenantId } = ctx(c);
@@ -387,9 +403,10 @@ export const orderRoutes = new Hono<AppEnv>()
     if (!itemCount.length) return fail(422, "ออเดอร์ยังไม่มีรายการ");
 
     if (input.method === "delivery" && order.channelType !== "delivery") return fail(422, "ออเดอร์นี้ไม่ใช่ Delivery");
-    if (totals.pointsRedeemed > 0) {
+    if (totals.pointsRedeemed > 0 || totals.stampRewardsUsed > 0) {
       const member = await db.query.customers.findFirst({ where: eq(schema.customers.id, order.customerId ?? "") });
       if (!member || member.points < totals.pointsRedeemed) return fail(409, "แต้มไม่พอ");
+      if (member.stampRewards < totals.stampRewardsUsed) return fail(409, "สิทธิ์ของฟรีไม่พอ");
     }
     let received: number | null = null;
     let change: number | null = null;
@@ -404,8 +421,8 @@ export const orderRoutes = new Hono<AppEnv>()
     const seq = await nextCounter(c.env.DB, tenantId, `receipt:${branchId}:${month}`);
     const receiptNo = `R${month}-${String(seq).padStart(5, "0")}`;
 
-    // no member at the till: the receipt gets a QR so the customer can claim the points later
-    const claimToken = !order.customerId && (await getSettings(db, tenantId)).loyaltyEnabled ? newClaimToken() : null;
+    // the receipt QR: the customer's order page (live status; points to claim if no member)
+    const claimToken = newClaimToken();
 
     await sendNewItems(db, order.id);
     await db.batch([
@@ -430,7 +447,7 @@ export const orderRoutes = new Hono<AppEnv>()
     if (promoUse) await promoUse;
     // both settings end up here: "pay" deducts everything, "send" catches items sent just now
     alertLowStock(c, await deductOrderStock(db, order, user.id));
-    const pointsEarned = await settleLoyalty(db, { ...order, ...totals }, now);
+    const pointsEarned = await settleLoyalty(db, { ...order, ...totals, stampRewardsUsed: totals.stampRewardsUsed }, now);
     pushMemberPoints(c, order.customerId, pointsEarned);
     notifyKitchen(c, branchId, { type: "orders", orderId: order.id });
     return c.json({ receiptNo, change, pointsEarned });

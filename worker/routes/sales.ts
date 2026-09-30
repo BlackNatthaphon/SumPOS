@@ -98,7 +98,7 @@ export const salesRoutes = new Hono<AppEnv>()
         promotions: sale.promotions,
         couponCode: sale.couponCode,
         customerId: customer?.id ?? null,
-        claimToken: customer ? null : await freeClaimToken(sale.claimToken),
+        claimToken: await freeClaimToken(sale.claimToken),
         serviceCharge: sale.serviceCharge,
         vat: sale.vat,
         total: sale.total,

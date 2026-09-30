@@ -18,13 +18,14 @@ export interface PayInput {
 }
 
 type Payable = Pick<Order, "total" | "channelType" | "externalRef" | "gpAmount"> &
-  Partial<Pick<Order, "subtotal" | "discount" | "serviceCharge" | "vat" | "promotions" | "loyaltyDiscount" | "pointsRedeemed">> & { channel: { name: string } | null };
+  Partial<Pick<Order, "subtotal" | "discount" | "serviceCharge" | "vat" | "promotions" | "loyaltyDiscount" | "pointsRedeemed" | "stampDiscount">> & { channel: { name: string } | null };
 
 /** How the bill got from the item total to what is paid, so the discounts are visible. */
 function Breakdown({ order, vatMode }: { order: Payable; vatMode: Settings["vatMode"] }) {
   const rows: [string, number][] = [
     ...(order.promotions ?? []).map((p): [string, number] => [p.name, -p.amount]),
     [t("ส่วนลด"), -(order.discount ?? 0)],
+    [t("ของฟรีจากบัตรสะสม"), -(order.stampDiscount ?? 0)],
     [t("ใช้แต้ม {0} แต้ม", order.pointsRedeemed ?? 0), -(order.loyaltyDiscount ?? 0)],
     ["Service charge", order.serviceCharge ?? 0],
     ["VAT", vatMode === "excluded" ? (order.vat ?? 0) : 0],

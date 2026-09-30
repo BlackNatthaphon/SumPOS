@@ -50,6 +50,11 @@ export const settingsSchema = z.object({
   loyaltyEarnBaht: z.number().int().min(1).max(100000),
   loyaltyPointValue: z.number().int().min(1).max(100000),
   lineMemberPush: z.boolean().default(true),
+  stampEnabled: z.boolean().default(false),
+  stampGoal: z.number().int().min(2).max(100).default(10),
+  stampProductIds: z.array(z.string()).max(500).default([]),
+  stampCategoryIds: z.array(z.string()).max(100).default([]),
+  stampRewardName: z.string().trim().max(60).transform((v) => v || null).nullable().default(null),
 });
 export type SettingsInput = z.infer<typeof settingsSchema>;
 

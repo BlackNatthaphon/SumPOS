@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isValidPromptPayId } from "../../../shared/promptpay";
 import { api } from "../../lib/api";
-import { useSettings } from "../../lib/queries";
+import { useMenu, useSettings } from "../../lib/queries";
 import { applyTheme } from "../../lib/theme";
 import { APP_BASE, TENANT_SLUG } from "../../lib/tenant";
 import { fmtDateTime } from "../../lib/format";
@@ -248,6 +248,7 @@ function SettingsForm({ initial }: { initial: Settings }) {
             </p>
           )}
         </Section>
+        <StampSettings f={f} set={set} />
       </div>
 
       <div className="sticky bottom-0 mt-6 flex items-center justify-end gap-3 border-t border-line bg-bg py-3">
@@ -261,6 +262,52 @@ function SettingsForm({ initial }: { initial: Settings }) {
     <LineSettings settings={initial} />
     <PrivacySettings />
     </>
+  );
+}
+
+/** Stamp card: "collect N, get one free", counted on the chosen items. */
+function StampSettings({ f, set }: { f: Settings; set: <K extends keyof Settings>(k: K, v: Settings[K]) => void }) {
+  const { data: menu } = useMenu();
+  const toggle = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
+  const chip = (on: boolean) => cx("h-8 rounded-full px-3 text-sm", on ? "bg-brand text-brand-fg" : "border border-line");
+  return (
+    <Section title={t("บัตรสะสมดวง (Stamp card)")} desc={t("เช่น ซื้อครบ 10 แก้ว ฟรี 1 แก้ว — ลูกค้าเห็นดวงสะสมใน LINE และใบเสร็จ")}>
+      <label className="flex items-center gap-2">
+        <input type="checkbox" className="h-4 w-4 accent-brand" checked={f.stampEnabled} onChange={(e) => set("stampEnabled", e.target.checked)} />
+        {t("เปิดบัตรสะสมดวง")}
+      </label>
+      {f.stampEnabled && (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label={t("สะสมครบกี่ดวง")}>
+              <Input type="number" min={2} max={100} value={f.stampGoal} onChange={(e) => set("stampGoal", Math.max(2, Math.round(Number(e.target.value))))} />
+            </Field>
+            <Field label={t("ของรางวัล (ชื่อที่ลูกค้าเห็น)")} hint={t("ได้รายการที่ถูกที่สุดที่ร่วมรายการในบิลนั้นฟรี")}>
+              <Input value={f.stampRewardName ?? ""} onChange={(e) => set("stampRewardName", e.target.value)} placeholder={t("เครื่องดื่มฟรี 1 แก้ว")} maxLength={60} />
+            </Field>
+          </div>
+          <div className="space-y-2">
+            <div className="text-sm font-medium">{t("นับดวงจาก (ไม่เลือก = ทุกเมนู · 1 ชิ้น = 1 ดวง)")}</div>
+            <div className="flex flex-wrap gap-1.5">
+              {menu?.categories.map((c) => (
+                <button key={c.id} type="button" className={chip(f.stampCategoryIds.includes(c.id))} onClick={() => set("stampCategoryIds", toggle(f.stampCategoryIds, c.id))}>
+                  {t("หมวด")} {c.name}
+                </button>
+              ))}
+            </div>
+            <div className="flex max-h-32 flex-wrap gap-1.5 overflow-auto">
+              {menu?.products
+                .filter((p) => p.active)
+                .map((p) => (
+                  <button key={p.id} type="button" className={chip(f.stampProductIds.includes(p.id))} onClick={() => set("stampProductIds", toggle(f.stampProductIds, p.id))}>
+                    {p.name}
+                  </button>
+                ))}
+            </div>
+          </div>
+        </>
+      )}
+    </Section>
   );
 }
 

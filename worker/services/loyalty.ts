@@ -1,32 +1,61 @@
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, ne, sql } from "drizzle-orm";
 import { CLAIM_DAYS } from "../../shared/line-bot";
+import { addStamps, removeStamps, stampsEarned, type StampLine } from "../../shared/stamps";
 import { DAY_MS } from "../../shared/time";
 import * as schema from "../../db/schema";
 import type { DB } from "../env";
 import { getSettings } from "../routes/settings";
 
-type LoyaltyOrder = { id: string; tenantId: string; customerId: string | null; total: number; pointsRedeemed: number; pointsEarned: number };
+type LoyaltyOrder = {
+  id: string;
+  tenantId: string;
+  customerId: string | null;
+  total: number;
+  pointsRedeemed: number;
+  pointsEarned: number;
+  stampRewardsUsed?: number;
+  stampsEarned?: number;
+};
 
 /** Points for a paid bill: 1 point per `earnBaht` of the total, rounded down. */
 export const pointsFor = (totalSatang: number, earnBaht: number) => Math.floor(totalSatang / 100 / earnBaht);
 
-/** On payment: spend the redeemed points, add the earned ones, update visit stats. */
+/** The bill's non-void items in the shape the stamp card needs. */
+export async function orderStampLines(db: DB, orderId: string): Promise<StampLine[]> {
+  return db
+    .select({ productId: schema.orderItems.productId, categoryId: schema.products.categoryId, unitPrice: schema.orderItems.unitPrice, qty: schema.orderItems.qty })
+    .from(schema.orderItems)
+    .leftJoin(schema.products, eq(schema.products.id, schema.orderItems.productId))
+    .where(and(eq(schema.orderItems.orderId, orderId), ne(schema.orderItems.kitchenStatus, "void")));
+}
+
+/**
+ * On payment: spend redeemed points and free items, add earned points and stamps, update
+ * visit stats. Returns the points earned (stamps are stored on the order).
+ */
 export async function settleLoyalty(db: DB, order: LoyaltyOrder, paidAt: number) {
   if (!order.customerId) return 0;
   const s = await getSettings(db, order.tenantId);
   const earned = s.loyaltyEnabled ? pointsFor(order.total, s.loyaltyEarnBaht) : 0;
+  const used = order.stampRewardsUsed ?? 0;
+  const stamps = s.stampEnabled ? stampsEarned(s, await orderStampLines(db, order.id), used) : 0;
   const c = schema.customers;
+  const member = await db.query.customers.findFirst({ where: eq(c.id, order.customerId) });
+  if (!member) return 0;
+  const card = addStamps({ stamps: member.stamps, rewards: member.stampRewards }, stamps, used, s.stampGoal);
   await db.batch([
     db
       .update(c)
       .set({
         points: sql`max(0, ${c.points} - ${order.pointsRedeemed} + ${earned})`,
+        stamps: card.stamps,
+        stampRewards: card.rewards,
         visits: sql`${c.visits} + 1`,
         totalSpent: sql`${c.totalSpent} + ${order.total}`,
         lastVisitAt: paidAt,
       })
       .where(eq(c.id, order.customerId)),
-    db.update(schema.orders).set({ pointsEarned: earned }).where(eq(schema.orders.id, order.id)),
+    db.update(schema.orders).set({ pointsEarned: earned, stampsEarned: stamps }).where(eq(schema.orders.id, order.id)),
   ]);
   return earned;
 }
@@ -51,7 +80,7 @@ export async function findClaim(db: DB, tenantId: string, token: string) {
  */
 export async function claimPoints(db: DB, tenantId: string, token: string, customerId: string): Promise<ClaimResult> {
   const s = await getSettings(db, tenantId);
-  if (!s.loyaltyEnabled) return { ok: false, reason: "disabled" };
+  if (!s.loyaltyEnabled && !s.stampEnabled) return { ok: false, reason: "disabled" };
   const { order, reason } = await findClaim(db, tenantId, token);
   if (!order || reason) return { ok: false, reason: reason ?? "not_found" };
   const won = await db
@@ -68,9 +97,15 @@ export async function claimPoints(db: DB, tenantId: string, token: string, custo
 export async function reverseLoyalty(db: DB, order: LoyaltyOrder) {
   if (!order.customerId) return;
   const c = schema.customers;
+  const member = await db.query.customers.findFirst({ where: eq(c.id, order.customerId) });
+  if (!member) return;
+  const { stampGoal } = await getSettings(db, order.tenantId);
+  const card = removeStamps({ stamps: member.stamps, rewards: member.stampRewards }, order.stampsEarned ?? 0, order.stampRewardsUsed ?? 0, stampGoal);
   await db
     .update(c)
     .set({
+      stamps: card.stamps,
+      stampRewards: card.rewards,
       points: sql`max(0, ${c.points} + ${order.pointsRedeemed} - ${order.pointsEarned})`,
       visits: sql`max(0, ${c.visits} - 1)`,
       totalSpent: sql`max(0, ${c.totalSpent} - ${order.total})`,
