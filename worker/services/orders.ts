@@ -1,7 +1,7 @@
 import type { Context } from "hono";
 import { and, eq, inArray, ne } from "drizzle-orm";
 import * as schema from "../../db/schema";
-import { computeTotals, lineTotal } from "../../shared/pricing";
+import { computeTotals, lineTotal, type ChannelPricing } from "../../shared/pricing";
 import type { AppEnv, DB } from "../env";
 import { fail } from "../lib/http";
 import { kitchenStub, type KitchenEvent } from "../kitchen-hub";
@@ -145,7 +145,17 @@ export type AddItemInput = { productId: string; variantId: string | null; modifi
  * Validates a menu selection and returns the priced, snapshotted order-item fields.
  * Shared by the POS and QR self-ordering so both enforce the same rules and prices.
  */
-export async function priceItem(db: DB, tenantId: string, input: AddItemInput) {
+/** A channel's pricing for one dish: its markup/rounding and the dish's set price, if any. */
+async function channelPricing(db: DB, channelId: string, productId: string): Promise<ChannelPricing | null> {
+  const [channel, fixed] = await db.batch([
+    db.select({ priceMarkup: schema.channels.priceMarkup, priceRound: schema.channels.priceRound }).from(schema.channels).where(eq(schema.channels.id, channelId)),
+    db.select({ price: schema.channelPrices.price }).from(schema.channelPrices).where(and(eq(schema.channelPrices.channelId, channelId), eq(schema.channelPrices.productId, productId))),
+  ]);
+  if (!channel[0]) return null;
+  return { ...channel[0], prices: fixed[0] ? { [productId]: fixed[0].price } : {} };
+}
+
+export async function priceItem(db: DB, tenantId: string, input: AddItemInput, channelId?: string | null) {
   const product = await db.query.products.findFirst({
     where: and(eq(schema.products.id, input.productId), eq(schema.products.tenantId, tenantId), eq(schema.products.active, true)),
   });
@@ -179,7 +189,8 @@ export async function priceItem(db: DB, tenantId: string, input: AddItemInput) {
   }
 
   const snapshot = chosen.map((m) => ({ id: m!.id, name: m!.name, nameEn: m!.nameEn, priceDelta: m!.priceDelta }));
-  const price = lineTotal(product.price, variant?.priceDelta ?? 0, snapshot.map((m) => m.priceDelta), input.qty);
+  const pricing = channelId ? await channelPricing(db, channelId, product.id) : null;
+  const price = lineTotal(product.price, variant?.priceDelta ?? 0, snapshot.map((m) => m.priceDelta), input.qty, { pricing, productId: product.id });
   return {
     productId: product.id,
     variantId: variant?.id ?? null,

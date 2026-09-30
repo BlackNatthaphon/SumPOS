@@ -105,7 +105,7 @@ export const orderRoutes = new Hono<AppEnv>()
     assertOpen(order);
 
     const id = newId();
-    await db.insert(schema.orderItems).values({ id, tenantId, orderId: order.id, ...(await priceItem(db, tenantId, input)), updatedAt: Date.now() });
+    await db.insert(schema.orderItems).values({ id, tenantId, orderId: order.id, ...(await priceItem(db, tenantId, input, order.channelId)), updatedAt: Date.now() });
     await recalcOrder(db, order);
     return c.json({ id }, 201);
   })

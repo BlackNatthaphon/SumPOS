@@ -229,6 +229,7 @@ export const menuRoutes = new Hono<AppEnv>()
       c.var.db.delete(schema.recipeLines).where(eq(schema.recipeLines.productId, id)),
       c.var.db.delete(schema.productVariants).where(eq(schema.productVariants.productId, id)),
       c.var.db.delete(schema.productModifierGroups).where(eq(schema.productModifierGroups.productId, id)),
+      c.var.db.delete(schema.channelPrices).where(eq(schema.channelPrices.productId, id)),
       c.var.db.delete(schema.products).where(eq(schema.products.id, id)),
     ]);
     if (photo?.imageKey) c.executionCtx.waitUntil(c.env.FILES.delete(photo.imageKey));

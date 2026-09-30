@@ -409,21 +409,37 @@
       "icon": "🛵",
       "path": "/admin/channels",
       "perm": "settings.manage",
-      "title": { "th": "ช่องทางขาย (หน้าร้าน / Grab / LINE MAN)", "en": "Sales channels (walk-in / Grab / LINE MAN)" },
+      "title": { "th": "แอปเดลิเวอรี (LINE MAN / Grab) และช่องทางขาย", "en": "Delivery apps (LINE MAN / Grab) and sales channels" },
       "intro": {
-        "th": "แยกยอดขายตามช่องทาง และใส่ % GP ของแอปเดลิเวอรีเพื่อดูกำไรจริง",
-        "en": "Split sales by channel and enter each delivery app's GP % to see real profit."
+        "th": "ตั้งแต่ละแอปเป็นช่องทางขาย ใส่ % GP และราคาบนแอป แล้วรับออเดอร์จากหน้า POS ได้ในไม่กี่วินาที (ระบบยังไม่ดึงออเดอร์จากแอปเข้ามาเอง — พนักงานคีย์จากแท็บเล็ตของแอป)",
+        "en": "Set up each app as a sales channel with its GP % and app prices, then take its orders from the POS in seconds (orders aren't pulled from the apps automatically — staff key them in from the app's tablet)."
       },
       "steps": {
         "th": [
-          "เพิ่มช่องทาง เลือกประเภท: ทานที่ร้าน / กลับบ้าน / เดลิเวอรี",
-          "ใส่ % GP เช่น Grab 30% รายงานจะหักค่า GP ให้อัตโนมัติ",
-          "ปิดช่องทางที่ไม่ใช้ เพื่อไม่ให้ขึ้นในหน้าขาย"
+          "ช่องทางขาย → เพิ่มช่องทาง ประเภท “เดลิเวอรี” ตั้งชื่อตามแอป เช่น LINE MAN (ระบบใส่สีแอปให้เอง)",
+          "ใส่ % GP เช่น 30% รายงานจะหักค่า GP ให้อัตโนมัติ",
+          "ราคาบนแอป: ใส่ % ที่บวกเพิ่มจากราคาหน้าร้าน และเลือกปัดราคาขึ้น (เช่น เป็น 5 บาท)",
+          "ถ้าบางเมนูตั้งราคาบนแอปไว้ไม่ตรงสูตร กด “ราคาเมนูบนแอป” แล้วใส่ราคาเองรายเมนู",
+          "มีออเดอร์เข้า: หน้า POS → กดปุ่มแอปในหัวข้อ “🛵 ออเดอร์เดลิเวอรี” → พิมพ์เลขออเดอร์จากแอป → เลือกเมนู (ราคาบนแอปใส่ให้อัตโนมัติ) → ส่งครัว",
+          "ไรเดอร์มารับ: ชำระเงินด้วยวิธี “Delivery” (แอปเก็บเงินลูกค้าแล้ว)"
         ],
         "en": [
-          "Add a channel and pick its type: dine-in / takeaway / delivery",
-          "Enter the GP %, e.g. Grab 30%; reports deduct it automatically",
-          "Turn off channels you don't use so they disappear from the POS"
+          "Sales channels → Add channel of type “Delivery”, named after the app, e.g. LINE MAN (it gets the app's colour automatically)",
+          "Enter the GP %, e.g. 30%; reports deduct it automatically",
+          "App prices: enter the % added on top of the shop price and choose how to round up (e.g. to ฿5)",
+          "If some dishes are listed at other prices on the app, press “App menu prices” and set them one by one",
+          "When an order arrives: POS → tap the app under “🛵 Delivery orders” → type the app's order number → add dishes (app prices apply automatically) → send to kitchen",
+          "When the rider collects: pay with “Delivery” (the app already charged the customer)"
+        ]
+      },
+      "tips": {
+        "th": [
+          "ใส่เลขออเดอร์จากแอปทุกครั้ง จะกระทบยอดกับแอปได้ง่าย (หน้า รายงาน → 🛵 กระทบยอดเดลิเวอรี)",
+          "ขายด่วนก็ใช้ได้: เลือกชิปชื่อแอปด้านบน ราคาในตะกร้าจะเปลี่ยนเป็นราคาบนแอปทันที"
+        ],
+        "en": [
+          "Always enter the app's order number so reconciling with the app is easy (Reports → 🛵 Delivery reconciliation)",
+          "Quick sale works too: pick the app's chip at the top and the cart switches to app prices"
         ]
       }
     },
@@ -443,12 +459,14 @@
           "เลือกช่วงวันที่ (วันนี้ / 7 วัน / เดือนนี้ / กำหนดเอง)",
           "ดูยอดขายตามวัน ชั่วโมง เมนู หมวด ช่องทาง พนักงาน และวิธีชำระ",
           "กำไรขั้นต้น = ยอดขาย − ต้นทุนวัตถุดิบ − GP (ต้องมีสูตรอาหารจึงเห็นต้นทุน)",
+          "🛵 กระทบยอดเดลิเวอรี: ยอดที่แต่ละแอปควรโอนให้ร้าน (ยอดขาย − GP) แยกรายวันและรายบิลพร้อมเลขออเดอร์ของแอป ใช้เทียบกับรายงานการโอนเงินของแอป",
           "กด “ส่งออก CSV” เพื่อเปิดใน Excel หรือส่งให้นักบัญชี"
         ],
         "en": [
           "Choose a date range (today / 7 days / this month / custom)",
           "See sales by day, hour, dish, category, channel, staff member and payment method",
           "Gross profit = sales − ingredient cost − GP (recipes are needed to see costs)",
+          "🛵 Delivery reconciliation: what each app should pay you (sales − GP), by day and by bill with the app's order number, to check against the app's payout statement",
           "Press “Export CSV” to open it in Excel or send it to your accountant"
         ]
       },

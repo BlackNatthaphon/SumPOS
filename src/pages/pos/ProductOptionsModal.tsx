@@ -3,6 +3,7 @@ import type { ModifierGroup, Product } from "../../lib/types";
 import { baht } from "../../lib/format";
 import { Button, cx, Input, Modal } from "../../components/ui";
 import { ln, t } from "../../lib/i18n";
+import { channelUnitPrice, type ChannelPricing } from "../../../shared/pricing";
 
 export interface ItemSelection {
   productId: string;
@@ -22,8 +23,11 @@ export function ProductOptionsModal({
   onClose,
   onAdd,
   pending,
+  pricing,
 }: {
   product: Product;
+  /** the bill's channel pricing (delivery apps), so the total matches what gets charged */
+  pricing?: ChannelPricing | null;
   groups: ModifierGroup[];
   onClose: () => void;
   onAdd: (sel: ItemSelection) => void;
@@ -46,10 +50,10 @@ export function ProductOptionsModal({
     });
   };
 
-  const unit =
-    product.price +
+  const extras =
     (product.variants.find((v) => v.id === variantId)?.priceDelta ?? 0) +
     myGroups.flatMap((g) => g.modifiers).filter((m) => mods.includes(m.id)).reduce((s, m) => s + m.priceDelta, 0);
+  const unit = channelUnitPrice(pricing, product.id, product.price, extras);
 
   const unmet = myGroups.find((g) => g.modifiers.filter((m) => mods.includes(m.id)).length < g.minSelect);
 

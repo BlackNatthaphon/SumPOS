@@ -7,10 +7,11 @@ import { useOnline } from "../../lib/online";
 import { useChannels, useCurrentShift, useFloor, useTodayOrders } from "../../lib/queries";
 import { baht, CHANNEL_LABEL, minutesAgo } from "../../lib/format";
 import type { Channel, DiningTable } from "../../lib/types";
-import { Badge, Button, cx, ErrorText, Field, Input, Modal } from "../../components/ui";
+import { Button, cx, ErrorText, Field, Input, Modal } from "../../components/ui";
 import { OpenShiftModal } from "../../components/ShiftModals";
 import { PosHeader } from "./PosHeader";
 import { t } from "../../lib/i18n";
+import { DeliveryLogo, deliveryBrand } from "../../components/DeliveryLogo";
 
 export function FloorPage() {
   const connected = useRealtime();
@@ -26,6 +27,8 @@ export function FloorPage() {
   const [bills, setBills] = useState<DiningTable | null>(null);
 
   const dineIn = channels?.find((c) => c.type === "dine_in" && c.active);
+  const delivery = channels?.filter((c) => c.active && c.type === "delivery") ?? [];
+  const channelOf = (id: string) => channels?.find((c) => c.id === id);
   const create = useMutation({
     mutationFn: (body: { channelId: string; tableId?: string; customerName?: string; externalRef?: string }) =>
       api.post<{ id: string }>("/orders", body),
@@ -109,34 +112,56 @@ export function FloorPage() {
           </Button>
           <div className="grid grid-cols-2 gap-2">
             {channels
-              ?.filter((c) => c.active && c.type !== "dine_in")
+              ?.filter((c) => c.active && c.type === "takeaway")
               .map((c) => (
-                <Button
-                  key={c.id}
-                  variant={c.type === "takeaway" ? "primary" : "secondary"}
-                  size="lg"
-                  className="text-base"
-                  onClick={() => (c.type === "delivery" ? setNewFor(c) : create.mutate({ channelId: c.id }))}
-                >
+                <Button key={c.id} size="lg" className="text-base" onClick={() => create.mutate({ channelId: c.id })}>
                   {c.name}
                 </Button>
               ))}
           </div>
+          {!!delivery.length && (
+            <>
+              <h2 className="mb-2 mt-4 text-sm font-semibold text-muted">{t("🛵 ออเดอร์เดลิเวอรี")}</h2>
+              <div className="grid grid-cols-2 gap-2">
+                {delivery.map((c) => {
+                  const brand = deliveryBrand(c.name);
+                  return (
+                    <button
+                      key={c.id}
+                      onClick={() => setNewFor(c)}
+                      className="flex h-14 items-center gap-2 rounded-xl border-2 bg-surface px-3 text-left font-semibold transition hover:brightness-95"
+                      style={brand ? { borderColor: brand.bg } : undefined}
+                    >
+                      <DeliveryLogo name={c.name} className="h-8 w-8" />
+                      <span className="min-w-0 truncate">{c.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
           <h2 className="mb-2 mt-6 font-semibold">{t("ออเดอร์ที่ยังไม่ปิด (ไม่มีโต๊ะ)")}</h2>
           <ul className="space-y-2">
-            {nonTableOrders.map((o) => (
-              <li key={o.id}>
-                <button onClick={() => navigate(`/pos/order/${o.id}`)} className="flex w-full items-center justify-between rounded-lg border border-line p-3 text-left hover:border-brand">
-                  <span>
-                    <span className="font-semibold">#{o.orderNo}</span> {o.customerName}
-                    <span className="ml-2">
-                      <Badge>{CHANNEL_LABEL[o.channelType]}</Badge>
+            {nonTableOrders.map((o) => {
+              const ch = channelOf(o.channelId);
+              return (
+                <li key={o.id}>
+                  <button onClick={() => navigate(`/pos/order/${o.id}`)} className="flex w-full items-center gap-3 rounded-lg border border-line p-3 text-left hover:border-brand">
+                    {o.channelType === "delivery" && <DeliveryLogo name={ch?.name ?? ""} className="h-8 w-8" />}
+                    <span className="min-w-0 flex-1">
+                      <span className="font-semibold">#{o.orderNo}</span> {o.customerName}
+                      <span className="block truncate text-xs text-muted">
+                        {ch?.name ?? CHANNEL_LABEL[o.channelType]}
+                        {o.externalRef && ` · ${o.externalRef}`}
+                        {" · "}
+                        {minutesAgo(o.createdAt)} {t("นาที")}
+                      </span>
                     </span>
-                  </span>
-                  <span className="tabular-nums">{baht(o.total)}</span>
-                </button>
-              </li>
-            ))}
+                    <span className="tabular-nums">{baht(o.total)}</span>
+                  </button>
+                </li>
+              );
+            })}
             {nonTableOrders.length === 0 && <li className="text-sm text-muted">{t("ไม่มี")}</li>}
           </ul>
         </aside>
@@ -190,6 +215,7 @@ function DeliveryOrderModal({
 }) {
   const [name, setName] = useState("");
   const [ref, setRef] = useState("");
+  const brand = deliveryBrand(channel.name);
   return (
     <Modal open onClose={onClose} title={t("ออเดอร์ {0}", channel.name)}>
       <form
@@ -199,14 +225,18 @@ function DeliveryOrderModal({
           onCreate(name.trim() || undefined, ref.trim() || undefined);
         }}
       >
-        <Field label={t("ชื่อลูกค้า / ไรเดอร์")}>
-          <Input value={name} onChange={(e) => setName(e.target.value)} autoFocus maxLength={100} />
+        {/* the app's order number comes first: it's what the rider asks for and what reconciliation matches on */}
+        <Field label={t("เลขออเดอร์จากแอป")} hint={t("ใช้กระทบยอดกับแอปภายหลัง — พิมพ์เฉพาะตัวท้ายก็ได้")}>
+          <Input value={ref} onChange={(e) => setRef(e.target.value)} autoFocus maxLength={100} inputMode="text" className="h-12 text-lg font-semibold tracking-wide" placeholder={t("เช่น 1234")} />
         </Field>
-        <Field label={t("เลขออเดอร์จากแอป")}>
-          <Input value={ref} onChange={(e) => setRef(e.target.value)} maxLength={100} />
+        <Field label={t("ชื่อลูกค้า / ไรเดอร์ (ไม่บังคับ)")}>
+          <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} />
         </Field>
-        <Button type="submit" className="w-full" loading={pending}>
-          {t("สร้างออเดอร์")}
+        {(channel.priceMarkup || Object.keys(channel.prices ?? {}).length > 0) && (
+          <p className="rounded-lg bg-surface-2 p-2 text-sm text-muted">{t("💡 บิลนี้ใช้ราคาบน {0} อัตโนมัติ", channel.name)}</p>
+        )}
+        <Button type="submit" size="lg" className="w-full" loading={pending} style={brand ? { background: brand.bg, color: brand.fg } : undefined}>
+          {t("สร้างออเดอร์แล้วเลือกเมนู →")}
         </Button>
       </form>
     </Modal>

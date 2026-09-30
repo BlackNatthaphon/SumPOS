@@ -1,7 +1,8 @@
 import { Hono } from "hono";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import * as schema from "../../db/schema";
-import { channelSchema, tableSchema, zoneSchema } from "../../shared/schemas";
+import { channelPricesSchema, channelSchema, tableSchema, zoneSchema } from "../../shared/schemas";
+import { runBatch } from "../lib/batch";
 import type { AppEnv } from "../env";
 import { requirePerm, requireTenant, requireUser } from "../middleware";
 import { body, ctx, fail, newId } from "../lib/http";
@@ -111,12 +112,39 @@ export const floorRoutes = new Hono<AppEnv>()
 export const channelRoutes = new Hono<AppEnv>()
   .use(requireTenant, requireUser)
   .get("/", async (c) => {
-    const rows = await c.var.db
-      .select()
-      .from(schema.channels)
-      .where(eq(schema.channels.tenantId, c.var.tenant!.id))
-      .orderBy(asc(schema.channels.sort));
-    return c.json({ channels: rows });
+    const tenantId = c.var.tenant!.id;
+    const [rows, prices] = await c.var.db.batch([
+      c.var.db.select().from(schema.channels).where(eq(schema.channels.tenantId, tenantId)).orderBy(asc(schema.channels.sort)),
+      c.var.db.select().from(schema.channelPrices).where(eq(schema.channelPrices.tenantId, tenantId)),
+    ]);
+    // cached on the device, so quick sale prices delivery orders the same way offline
+    return c.json({
+      channels: rows.map((ch) => ({
+        ...ch,
+        prices: Object.fromEntries(prices.filter((p) => p.channelId === ch.id).map((p) => [p.productId, p.price])),
+      })),
+    });
+  })
+  /** Replaces the channel's set prices per dish (dishes left out follow the markup). */
+  .put("/:id/prices", requirePerm("settings.manage"), async (c) => {
+    const { prices } = await body(c, channelPricesSchema);
+    const tenantId = c.var.tenant!.id;
+    const id = c.req.param("id");
+    const db = c.var.db;
+    const channel = await db.query.channels.findFirst({ where: and(eq(schema.channels.id, id), eq(schema.channels.tenantId, tenantId)) });
+    if (!channel) return fail(404, "ไม่พบช่องทาง");
+    const ids = [...new Set(prices.map((p) => p.productId))];
+    if (ids.length) {
+      const owned = await db.select({ id: schema.products.id }).from(schema.products).where(and(eq(schema.products.tenantId, tenantId), inArray(schema.products.id, ids)));
+      if (owned.length !== ids.length) return fail(422, "เมนูไม่ถูกต้อง");
+    }
+    const unique = [...new Map(prices.map((p) => [p.productId, p.price])).entries()];
+    const inserts = [];
+    for (let i = 0; i < unique.length; i += 20) {
+      inserts.push(db.insert(schema.channelPrices).values(unique.slice(i, i + 20).map(([productId, price]) => ({ tenantId, channelId: id, productId, price }))));
+    }
+    await runBatch(db, [db.delete(schema.channelPrices).where(eq(schema.channelPrices.channelId, id)), ...inserts]);
+    return c.json({ ok: true });
   })
   .post("/", requirePerm("settings.manage"), async (c) => {
     const input = await body(c, channelSchema);

@@ -3,7 +3,8 @@ import { printKitchenTickets, usePref } from "../../lib/print";
 import { publishDisplay, showThanks, type DisplayState } from "../../lib/display";
 import { useFeatures } from "../../lib/features";
 import { Link } from "react-router";
-import { computeTotals, lineTotal } from "../../../shared/pricing";
+import { channelUnitPrice, computeTotals, lineTotal, type ChannelPricing } from "../../../shared/pricing";
+import { pricingOf } from "../../lib/channel-price";
 import { applyPromotions } from "../../../shared/promotions";
 import { newClaimToken } from "../../../shared/line-bot";
 import type { Sale, SaleItem } from "../../../shared/sale";
@@ -15,7 +16,7 @@ import { useChannels, useCurrentShift, useFloor, useMenu, useSettings } from "..
 import { useRealtime } from "../../lib/realtime";
 import { TENANT_SLUG } from "../../lib/tenant";
 import { baht } from "../../lib/format";
-import type { Menu, Order, Product } from "../../lib/types";
+import type { Channel, Menu, Order, Product } from "../../lib/types";
 import { Button, cx, Input, Modal, Select } from "../../components/ui";
 import { Receipt } from "../../components/Receipt";
 import { toSatang } from "../../../shared/money";
@@ -40,13 +41,13 @@ function nextQuickNo() {
   return `Q${String(n).padStart(3, "0")}`;
 }
 
-function buildItem(menu: Menu, sel: ItemSelection): CartItem {
+function buildItem(menu: Menu, sel: ItemSelection, pricing: ChannelPricing | null, key: string = crypto.randomUUID()): CartItem {
   const p = menu.products.find((x) => x.id === sel.productId)!;
   const v = p.variants.find((x) => x.id === sel.variantId) ?? null;
   const mods = menu.modifierGroups.flatMap((g) => g.modifiers).filter((m) => sel.modifierIds.includes(m.id));
-  const price = lineTotal(p.price, v?.priceDelta ?? 0, mods.map((m) => m.priceDelta), sel.qty);
+  const price = lineTotal(p.price, v?.priceDelta ?? 0, mods.map((m) => m.priceDelta), sel.qty, { pricing, productId: p.id });
   return {
-    key: crypto.randomUUID(),
+    key,
     productId: p.id,
     variantId: v?.id ?? null,
     name: p.name,
@@ -119,6 +120,13 @@ export function QuickSalePage() {
     return (menu?.products ?? []).filter((p) => p.active && (q ? p.name.toLowerCase().includes(q) || !!p.nameEn?.toLowerCase().includes(q) : category === "all" || p.categoryId === category));
   }, [menu, category, search]);
 
+  // delivery apps have their own prices; switching channel re-prices what's already in the cart
+  const pricing = pricingOf(channel);
+  const switchChannel = (c: Channel) => {
+    setChannelId(c.id);
+    if (menu) setCart((items) => items.map((i) => buildItem(menu, { productId: i.productId, variantId: i.variantId, modifierIds: i.modifiers.map((m) => m.id), qty: i.qty, note: i.note }, pricingOf(c), i.key)));
+  };
+
   if (!menu || !settings || !channel) {
     return <div className="p-10 text-center text-muted">{online ? t("กำลังโหลด…") : t("ยังไม่มีข้อมูลเมนูในเครื่อง — ต้องเปิดหน้านี้ตอนออนไลน์อย่างน้อยหนึ่งครั้ง")}</div>;
   }
@@ -153,7 +161,7 @@ export function QuickSalePage() {
   };
 
   const add = (sel: ItemSelection) => {
-    setCart((c) => [...c, buildItem(menu, sel)]);
+    setCart((c) => [...c, buildItem(menu, sel, pricing)]);
     setPicking(null);
   };
   const pick = (p: Product) => (needsOptions(p) ? setPicking(p) : add({ productId: p.id, variantId: null, modifierIds: [], qty: 1, note: null }));
@@ -208,7 +216,7 @@ export function QuickSalePage() {
       <div className="space-y-2 border-b border-line p-3">
         <div className="flex flex-wrap gap-1.5">
           {activeChannels.map((c) => (
-            <button key={c.id} onClick={() => setChannelId(c.id)} className={cx("h-9 rounded-full px-3 text-sm", c.id === channel.id ? "bg-brand text-brand-fg" : "border border-line")}>
+            <button key={c.id} onClick={() => switchChannel(c)} className={cx("h-9 rounded-full px-3 text-sm", c.id === channel.id ? "bg-brand text-brand-fg" : "border border-line")}>
               {c.name}
             </button>
           ))}
@@ -383,7 +391,7 @@ export function QuickSalePage() {
                 {p.imageUrl && <img src={p.imageUrl} alt="" loading="lazy" className="aspect-[4/3] w-full object-cover" />}
                 <div className={cx("p-3", p.imageUrl && "pt-2", !p.imageUrl && !!(p.soldOut || p.recommended || p.bestSellerRank) && "pt-8")}>
                   <div className="line-clamp-2 font-medium leading-tight">{ln(p)}</div>
-                  <div className="text-sm text-muted tabular-nums">{baht(p.price)}</div>
+                  <div className="text-sm text-muted tabular-nums">{baht(channelUnitPrice(pricing, p.id, p.price))}</div>
                 </div>
               </button>
             ))}
@@ -407,7 +415,7 @@ export function QuickSalePage() {
         </div>
       )}
 
-      {picking && <ProductOptionsModal product={picking} groups={menu.modifierGroups} pending={false} onClose={() => setPicking(null)} onAdd={add} />}
+      {picking && <ProductOptionsModal product={picking} groups={menu.modifierGroups} pricing={pricing} pending={false} onClose={() => setPicking(null)} onAdd={add} />}
       {paying && (
         <PayModal
           order={{

@@ -190,6 +190,62 @@ export const reportRoutes = new Hono<AppEnv>()
     });
   })
 
+  /**
+   * Delivery-app reconciliation: what each app should pay out (sales − GP) per day, with every
+   * bill and the app's order number, to tick off against the app's own statement.
+   */
+  .get("/delivery", async (c) => {
+    const { tenantId, branchId } = ctx(c);
+    const inBranch = branchFilter(c, branchId);
+    const { start, end } = range(c);
+    const o = schema.orders;
+    const rows = await c.var.db
+      .select({
+        id: o.id,
+        orderNo: o.orderNo,
+        receiptNo: o.receiptNo,
+        externalRef: o.externalRef,
+        customerName: o.customerName,
+        paidAt: o.paidAt,
+        total: o.total,
+        gp: o.gpAmount,
+        channelId: o.channelId,
+        channel: schema.channels.name,
+        gpRate: schema.channels.gpRate,
+      })
+      .from(o)
+      .leftJoin(schema.channels, eq(schema.channels.id, o.channelId))
+      .where(and(eq(o.tenantId, tenantId), inBranch(o.branchId), eq(o.status, "paid"), eq(o.channelType, "delivery"), gte(o.paidAt, start), lt(o.paidAt, end)))
+      .orderBy(asc(o.paidAt))
+      .limit(20000);
+
+    const bkkDate = (ms: number) => new Date(ms + BKK_OFFSET).toISOString().slice(0, 10);
+    const channels = new Map<string, { channelId: string; name: string; gpRate: number; count: number; sales: number; gp: number; missingRef: number; days: Map<string, { day: string; count: number; sales: number; gp: number }> }>();
+    for (const r of rows) {
+      let ch = channels.get(r.channelId);
+      if (!ch) {
+        ch = { channelId: r.channelId, name: r.channel ?? "-", gpRate: r.gpRate ?? 0, count: 0, sales: 0, gp: 0, missingRef: 0, days: new Map() };
+        channels.set(r.channelId, ch);
+      }
+      ch.count++;
+      ch.sales += r.total;
+      ch.gp += r.gp;
+      if (!r.externalRef) ch.missingRef++;
+      const day = bkkDate(r.paidAt ?? 0);
+      const d = ch.days.get(day) ?? { day, count: 0, sales: 0, gp: 0 };
+      d.count++;
+      d.sales += r.total;
+      d.gp += r.gp;
+      ch.days.set(day, d);
+    }
+    return c.json({
+      channels: [...channels.values()]
+        .sort((a, b) => b.sales - a.sales)
+        .map(({ days, ...ch }) => ({ ...ch, net: ch.sales - ch.gp, days: [...days.values()].map((d) => ({ ...d, net: d.sales - d.gp })) })),
+      orders: rows.map((r) => ({ ...r, net: r.total - r.gp })),
+    });
+  })
+
   /** Bill-level rows for export. */
   .get("/orders", async (c) => {
     const { tenantId, branchId } = ctx(c);

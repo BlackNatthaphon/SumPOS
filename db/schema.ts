@@ -352,10 +352,25 @@ export const channels = sqliteTable(
     name: text("name").notNull(),
     type: text("type", { enum: ["dine_in", "takeaway", "delivery"] }).notNull(),
     gpRate: integer("gp_rate").notNull().default(0),
+    // delivery-app menu prices: shop price + markup (basis points), rounded up to a step (satang)
+    priceMarkup: integer("price_markup").notNull().default(0),
+    priceRound: integer("price_round").notNull().default(0),
     sort: integer("sort").notNull().default(0),
     active: integer("active", { mode: "boolean" }).notNull().default(true),
   },
   (t) => [index("channels_tenant_idx").on(t.tenantId)],
+);
+
+/** A dish's set price on one channel (beats the markup), e.g. the price listed on LINE MAN. */
+export const channelPrices = sqliteTable(
+  "channel_prices",
+  {
+    tenantId: tenantId(),
+    channelId: text("channel_id").notNull(),
+    productId: text("product_id").notNull(),
+    price: integer("price").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.channelId, t.productId] }), index("channel_prices_tenant_idx").on(t.tenantId)],
 );
 
 export const shifts = sqliteTable(

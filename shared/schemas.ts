@@ -153,8 +153,14 @@ export const channelSchema = z.object({
   name: z.string().trim().min(1).max(50),
   type: z.enum(["dine_in", "takeaway", "delivery"]),
   gpRate: rateBp,
+  priceMarkup: z.number().int().min(0).max(20000).default(0),
+  priceRound: z.number().int().min(0).max(10000).default(0),
   sort: z.number().int().default(0),
   active: z.boolean().default(true),
+});
+
+export const channelPricesSchema = z.object({
+  prices: z.array(z.object({ productId: z.string(), price: money })).max(2000),
 });
 
 export const createOrderSchema = z.object({

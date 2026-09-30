@@ -179,6 +179,11 @@ export interface Channel {
   name: string;
   type: ChannelType;
   gpRate: number;
+  /** delivery-app prices: markup (basis points) and round-up step (satang) */
+  priceMarkup?: number;
+  priceRound?: number;
+  /** productId → set price on this channel */
+  prices?: Record<string, number>;
   sort: number;
   active: boolean;
 }
@@ -216,6 +221,8 @@ export interface OrderSummary {
   orderNo: string;
   receiptNo: string | null;
   channelType: ChannelType;
+  channelId: string;
+  externalRef: string | null;
   tableId: string | null;
   status: "open" | "paid" | "void";
   customerName: string | null;
@@ -225,8 +232,6 @@ export interface OrderSummary {
 }
 
 export interface Order extends OrderSummary {
-  channelId: string;
-  externalRef: string | null;
   subtotal: number;
   discount: number;
   serviceCharge: number;

@@ -5,7 +5,9 @@ import { toSatang } from "../../../shared/money";
 import { api } from "../../lib/api";
 import { useCan } from "../../lib/auth";
 import { useRealtime } from "../../lib/realtime";
-import { useFloor, useMenu, useOrder, useSettings, useTodayOrders } from "../../lib/queries";
+import { useChannels, useFloor, useMenu, useOrder, useSettings, useTodayOrders } from "../../lib/queries";
+import { pricingOf } from "../../lib/channel-price";
+import { channelUnitPrice } from "../../../shared/pricing";
 import { baht, CHANNEL_LABEL, KITCHEN_LABEL } from "../../lib/format";
 import type { Order, OrderItem, Product, Settings } from "../../lib/types";
 import { Badge, Button, cx, ErrorText, Field, Input, Modal } from "../../components/ui";
@@ -33,6 +35,10 @@ export function OrderPage() {
   const { data: order, error } = useOrder(id);
   const { data: menu } = useMenu();
   const { data: settings } = useSettings();
+  const { data: channels } = useChannels();
+  // delivery bills are priced at the app's prices
+  const channel = channels?.find((c) => c.id === order?.channelId);
+  const pricing = pricingOf(channel);
   const [category, setCategory] = useState<string | "all">("all");
   const [search, setSearch] = useState("");
   const [picking, setPicking] = useState<Product | null>(null);
@@ -322,7 +328,7 @@ export function OrderPage() {
                 )}
                 <div className="p-2">
                   <div className="line-clamp-2 font-medium leading-tight">{ln(p)}</div>
-                  <div className="text-sm text-muted tabular-nums">{baht(p.price)}</div>
+                  <div className="text-sm text-muted tabular-nums">{baht(channelUnitPrice(pricing, p.id, p.price))}</div>
                 </div>
               </button>
             ))}
@@ -349,7 +355,7 @@ export function OrderPage() {
       )}
 
       {picking && (
-        <ProductOptionsModal product={picking} groups={menu.modifierGroups} pending={addItem.isPending} onClose={() => setPicking(null)} onAdd={(s) => addItem.mutate(s)} />
+        <ProductOptionsModal product={picking} groups={menu.modifierGroups} pricing={pricing} pending={addItem.isPending} onClose={() => setPicking(null)} onAdd={(s) => addItem.mutate(s)} />
       )}
       {dialog === "pay" && (
         <PayModal

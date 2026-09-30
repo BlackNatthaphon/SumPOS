@@ -11,6 +11,7 @@ import { ColumnChart } from "../../components/ColumnChart";
 import { DateRange, PRESETS, type Range } from "../../components/DateRange";
 import { t, LOCALE } from "../../lib/i18n";
 import { useBranches } from "../../components/BranchSwitch";
+import { DeliveryRecon } from "./DeliveryRecon";
 
 interface Summary {
   totals: { orders: number; subtotal: number; discount: number; promoDiscount: number; loyaltyDiscount: number; serviceCharge: number; voidCount: number; voidAmount: number };
@@ -158,6 +159,8 @@ export function ReportsPage() {
             <Breakdown title={t("หมวดหมู่")} note={t("ยอดก่อนส่วนลดท้ายบิล")} rows={s.byCategory.map((c) => ({ label: c.name ?? t("ไม่มีหมวด"), value: c.amount, sub: t("{0} รายการ", c.qty) }))} />
             <Breakdown title={t("พนักงานรับชำระ")} rows={s.byStaff.map((x) => ({ label: x.name, value: x.amount, sub: t("{0} บิล", x.count) }))} />
           </div>
+
+          <DeliveryRecon qs={qs} fileBase={fileBase} />
 
           <Card>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
