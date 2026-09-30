@@ -19,6 +19,7 @@ import { PayModal } from "./PayModal";
 import { MemberModal } from "./MemberModal";
 import { ln, lnVariant, t } from "../../lib/i18n";
 import { highlights, MenuBadges } from "../../components/MenuBadges";
+import { confirmThen } from "../../components/Dialogs";
 
 type Dialog = null | "pay" | "discount" | "void" | "move" | "receipt" | "member" | "coupon" | "split" | "merge" | "taxInvoice" | { voidItem: OrderItem };
 
@@ -633,7 +634,7 @@ function MergeModal({ order, onClose, onDone }: { order: Order; onClose: () => v
           <li key={o.id}>
             <button
               disabled={m.isPending}
-              onClick={() => confirm(t("ย้ายทุกรายการของบิล #{0} มารวมที่บิลนี้?", o.orderNo)) && m.mutate(o.id)}
+              onClick={() => confirmThen(t("ย้ายทุกรายการของบิล #{0} มารวมที่บิลนี้?", o.orderNo), () => m.mutate(o.id))}
               className="flex w-full items-center justify-between rounded-lg border border-line p-3 text-left hover:border-brand"
             >
               <span>

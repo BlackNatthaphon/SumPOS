@@ -12,6 +12,7 @@ import { t } from "../../lib/i18n";
 import { PREF_LABEL, usePref } from "../../lib/print";
 import { TimeClockButton } from "../../components/TimeClock";
 import { useFeatures } from "../../lib/features";
+import { confirmThen } from "../../components/Dialogs";
 
 export function PosHeader({ connected, children }: { connected: boolean; children?: ReactNode }) {
   const { data: tenant } = useTenant();
@@ -105,7 +106,7 @@ function SyncBadge() {
                         size="sm"
                         variant="ghost"
                         className="text-danger"
-                        onClick={() => confirm(t("ลบบิลนี้ออกจากเครื่อง? ยอดขายนี้จะไม่ถูกบันทึกในระบบ")) && discard(e.sale.id)}
+                        onClick={() => confirmThen(t("ลบบิลนี้ออกจากเครื่อง? ยอดขายนี้จะไม่ถูกบันทึกในระบบ"), () => discard(e.sale.id), { danger: true })}
                       >
                         {t("ลบทิ้ง")}
                       </Button>

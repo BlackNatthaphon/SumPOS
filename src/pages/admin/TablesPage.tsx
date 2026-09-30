@@ -6,6 +6,7 @@ import { TableQr } from "./TableQr";
 import type { DiningTable, Zone } from "../../lib/types";
 import { Button, Card, ErrorText, Field, Input, Modal, PageHeader, Select } from "../../components/ui";
 import { t } from "../../lib/i18n";
+import { confirmThen } from "../../components/Dialogs";
 
 export function TablesPage() {
   const { data } = useFloor();
@@ -117,7 +118,7 @@ function TableForm({ table, zones, onClose }: { table: DiningTable | null; zones
         <ErrorText error={m.error} />
         <div className="flex gap-2">
           {table && (
-            <Button type="button" variant="ghost" className="text-danger" onClick={() => confirm(t("ลบโต๊ะนี้?")) && m.mutate({ method: "del", path: `/floor/tables/${table.id}` })}>
+            <Button type="button" variant="ghost" className="text-danger" onClick={() => confirmThen(t("ลบโต๊ะนี้?"), () => m.mutate({ method: "del", path: `/floor/tables/${table.id}` }), { danger: true })}>
               {t("ลบ")}
             </Button>
           )}
@@ -152,7 +153,7 @@ function ZoneForm({ zone, onClose }: { zone: Zone | null; onClose: () => void })
         <ErrorText error={m.error} />
         <div className="flex gap-2">
           {zone && (
-            <Button type="button" variant="ghost" className="text-danger" onClick={() => confirm(t("ลบโซนนี้? (โต๊ะจะไม่ถูกลบ)")) && m.mutate({ method: "del", path: `/floor/zones/${zone.id}` })}>
+            <Button type="button" variant="ghost" className="text-danger" onClick={() => confirmThen(t("ลบโซนนี้? (โต๊ะจะไม่ถูกลบ)"), () => m.mutate({ method: "del", path: `/floor/zones/${zone.id}` }), { danger: true })}>
               {t("ลบ")}
             </Button>
           )}

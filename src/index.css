@@ -97,6 +97,25 @@ button[data-busy]::after {
   }
 }
 
+/* confirm / alert dialogs (components/Dialogs.tsx) */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [role="dialog"],
+  [role="alertdialog"] {
+    animation: none !important;
+  }
+}
+
 /* Receipt printing: only the receipt is printed, sized for 80mm thermal paper. */
 @media print {
   @page {

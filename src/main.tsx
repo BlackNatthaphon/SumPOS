@@ -9,6 +9,7 @@ import { APP_BASE, TENANT_SLUG } from "./lib/tenant";
 import { startOutboxSync } from "./lib/outbox";
 import { CACHE_KEY } from "./lib/cache";
 import { installBusyButtons } from "./lib/busy";
+import { DialogHost } from "./components/Dialogs";
 import "./index.css";
 
 const queryClient = new QueryClient({
@@ -67,6 +68,7 @@ createRoot(document.getElementById("root")!).render(
     >
       <BrowserRouter basename={APP_BASE || undefined}>
         <App />
+        <DialogHost />
       </BrowserRouter>
     </PersistQueryClientProvider>
   </StrictMode>,

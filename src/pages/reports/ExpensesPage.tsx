@@ -9,6 +9,7 @@ import { csvBaht, downloadCsv } from "../../lib/csv";
 import { Badge, Button, Empty, ErrorText, Field, Input, Modal, PageHeader } from "../../components/ui";
 import { DateRange, PRESETS, type Range } from "../../components/DateRange";
 import { t, LOCALE } from "../../lib/i18n";
+import { confirmThen } from "../../components/Dialogs";
 
 interface Expense {
   id: string;
@@ -143,7 +144,7 @@ function ExpenseForm({ expense, onClose }: { expense: Expense | null; onClose: (
         <ErrorText error={save.error ?? del.error} />
         <div className="flex gap-2">
           {expense && (
-            <Button type="button" variant="ghost" className="text-danger" onClick={() => confirm(t("ลบรายการนี้?")) && del.mutate()}>
+            <Button type="button" variant="ghost" className="text-danger" onClick={() => confirmThen(t("ลบรายการนี้?"), () => del.mutate(), { danger: true })}>
               {t("ลบ")}
             </Button>
           )}

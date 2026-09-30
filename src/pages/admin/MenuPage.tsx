@@ -9,6 +9,7 @@ import { Badge, Button, cx, Empty, ErrorText, Field, Input, Modal, PageHeader, S
 import { t } from "../../lib/i18n";
 import { ImportModal, parseBaht } from "../../components/ImportModal";
 import { resizeImage } from "../../lib/image";
+import { confirmThen } from "../../components/Dialogs";
 
 type Tab = "products" | "categories" | "modifiers";
 const bahtStr = (satang: number) => String(satang / 100);
@@ -213,7 +214,7 @@ function Actions({ save, onDelete }: { save: { isPending: boolean }; onDelete?: 
   return (
     <div className="flex gap-2 pt-2">
       {onDelete && (
-        <Button type="button" variant="ghost" className="text-danger" onClick={() => confirm(t("ยืนยันการลบ?")) && onDelete()}>
+        <Button type="button" variant="ghost" className="text-danger" onClick={() => confirmThen(t("ยืนยันการลบ?"), () => onDelete(), { danger: true })}>
           {t("ลบ")}
         </Button>
       )}

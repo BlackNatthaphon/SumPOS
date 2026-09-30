@@ -7,6 +7,7 @@ import { APP_BASE } from "../../lib/tenant";
 import { useTenant } from "../../lib/auth";
 import type { DiningTable } from "../../lib/types";
 import { Button, ErrorText } from "../../components/ui";
+import { confirmThen } from "../../components/Dialogs";
 
 export const qrOrderUrl = (token: string) => `${location.origin}${APP_BASE}/t/${token}`;
 
@@ -57,7 +58,7 @@ export function TableQr({ table }: { table: DiningTable }) {
           type="button"
           variant="ghost"
           loading={gen.isPending}
-          onClick={() => confirm(t("สร้าง QR ใหม่? QR เดิมที่พิมพ์ไว้จะใช้ไม่ได้")) && gen.mutate()}
+          onClick={() => confirmThen(t("สร้าง QR ใหม่? QR เดิมที่พิมพ์ไว้จะใช้ไม่ได้"), () => gen.mutate())}
         >
           {t("สร้าง QR ใหม่")}
         </Button>

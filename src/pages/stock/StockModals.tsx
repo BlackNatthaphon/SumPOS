@@ -7,6 +7,7 @@ import type { Ingredient, Supplier } from "../../lib/types";
 import { Button, cx, ErrorText, Field, Input, Modal, Select } from "../../components/ui";
 import { fmtQty, IngredientSelect, useSuppliers } from "./stockShared";
 import { t } from "../../lib/i18n";
+import { askText, confirmThen } from "../../components/Dialogs";
 
 function useStockMutation<T>(fn: (v: T) => Promise<unknown>, onDone: () => void) {
   const qc = useQueryClient();
@@ -84,7 +85,7 @@ export function IngredientForm({ ingredient, onClose }: { ingredient: Ingredient
         <ErrorText error={save.error ?? del.error} />
         <div className="flex gap-2">
           {ingredient && (
-            <Button type="button" variant="ghost" className="text-danger" onClick={() => confirm(t("ลบวัตถุดิบนี้?")) && del.mutate(undefined)}>
+            <Button type="button" variant="ghost" className="text-danger" onClick={() => confirmThen(t("ลบวัตถุดิบนี้?"), () => del.mutate(undefined), { danger: true })}>
               {t("ลบ")}
             </Button>
           )}
@@ -206,8 +207,7 @@ function SupplierSelect({ value, onChange, suppliers }: { value: string; onChang
       value={value}
       onChange={(e) => {
         if (e.target.value === "__new") {
-          const name = prompt(t("ชื่อผู้ขายใหม่"))?.trim();
-          if (name) add.mutate(name);
+          void askText(t("ชื่อผู้ขายใหม่"), { placeholder: t("เช่น ตลาดไท, แม็คโคร"), confirmLabel: t("เพิ่ม") }).then((name) => name && add.mutate(name));
         } else onChange(e.target.value);
       }}
     >

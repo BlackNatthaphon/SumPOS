@@ -9,6 +9,7 @@ import type { AdminTenantDetail, Plan, TenantStatus } from "../../lib/types";
 import { Badge, Button, Card, ErrorText, Field, Input, Modal, Select } from "../../components/ui";
 import { fmtDate, TenantStatusBadge, useAdminPlans } from "./shared";
 import { t } from "../../lib/i18n";
+import { confirmThen } from "../../components/Dialogs";
 
 /** PDPA deletion the owner asked for: wipes the shop's data and files for good. */
 function PurgeBox({ id, slug, requestedAt }: { id: string; slug: string; requestedAt: number }) {
@@ -121,7 +122,7 @@ export function TenantDetailPage() {
               variant="danger"
               className="w-full"
               loading={setStatus.isPending}
-              onClick={() => confirm(t("ระงับร้าน \"{0}\"? ทุกคนในร้านจะถูกออกจากระบบทันที", it.name)) && setStatus.mutate("suspended")}
+              onClick={() => confirmThen(t("ระงับร้าน \"{0}\"? ทุกคนในร้านจะถูกออกจากระบบทันที", it.name), () => setStatus.mutate("suspended"), { danger: true })}
             >
               {t("ระงับร้าน")}
             </Button>

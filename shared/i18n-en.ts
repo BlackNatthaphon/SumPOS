@@ -1410,6 +1410,9 @@ export const EN: Record<string, string> = {
   "⭐ แนะนำ": "⭐ Recommended",
   "📷 เพิ่มรูปเมนู": "📷 Add photo",
   "🔥 ขายดี": "🔥 Best seller",
+  // confirm dialogs
+  "ยืนยัน": "Confirm",
+  "เช่น ตลาดไท, แม็คโคร": "e.g. Talaad Thai, Makro",
   // user guide
   "คู่มือ": "Guide",
   "ภาษาคู่มือ": "Guide language",

@@ -9,6 +9,7 @@ import { csvBaht, downloadCsv } from "../../lib/csv";
 import type { Customer } from "../../lib/types";
 import { Button, Empty, ErrorText, Field, Input, Modal, PageHeader, Select } from "../../components/ui";
 import { LineJoinCard } from "../../components/LineJoinQr";
+import { confirmThen } from "../../components/Dialogs";
 
 export function CustomersPage() {
   const [q, setQ] = useState("");
@@ -162,7 +163,7 @@ function CustomerForm({ customer, onClose }: { customer: Customer; onClose: () =
             variant="ghost"
             className="w-full text-danger"
             loading={remove.isPending}
-            onClick={() => confirm(t("ลบสมาชิกนี้และข้อมูลส่วนตัวถาวร? (บิลเก่ายังอยู่แต่ไม่ผูกกับสมาชิก)")) && remove.mutate()}
+            onClick={() => confirmThen(t("ลบสมาชิกนี้และข้อมูลส่วนตัวถาวร? (บิลเก่ายังอยู่แต่ไม่ผูกกับสมาชิก)"), () => remove.mutate(), { danger: true })}
           >
             {t("ลบสมาชิก (ตามคำขอ PDPA)")}
           </Button>

@@ -8,6 +8,7 @@ import { baht } from "../../lib/format";
 import type { Promotion } from "../../lib/types";
 import { Badge, Button, Card, cx, Empty, ErrorText, Field, Input, Modal, PageHeader, Select } from "../../components/ui";
 import { t } from "../../lib/i18n";
+import { confirmThen } from "../../components/Dialogs";
 
 const TYPE_LABEL: Record<PromoType, string> = {
   bill_percent: t("ลด % ทั้งบิล"),
@@ -245,7 +246,7 @@ function PromotionForm({ promo, onClose }: { promo: Promotion | null; onClose: (
         <ErrorText error={save.error ?? del.error} />
         <div className="flex justify-between gap-2">
           {promo ? (
-            <Button type="button" variant="ghost" className="text-danger" onClick={() => confirm(t("ลบโปรโมชันนี้?")) && del.mutate()}>
+            <Button type="button" variant="ghost" className="text-danger" onClick={() => confirmThen(t("ลบโปรโมชันนี้?"), () => del.mutate(), { danger: true })}>
               {t("ลบ")}
             </Button>
           ) : (

@@ -11,6 +11,7 @@ import { LineWebhookStatus } from "../../components/LineWebhookStatus";
 import type { Promotion, Settings } from "../../lib/types";
 import { Button, Card, cx, ErrorText, Field, Input, PageHeader, Select } from "../../components/ui";
 import { t } from "../../lib/i18n";
+import { confirmThen } from "../../components/Dialogs";
 
 const PRESETS = ["#0f766e", "#2563eb", "#7c3aed", "#db2777", "#dc2626", "#ea580c", "#ca8a04", "#16a34a", "#18181b"];
 
@@ -484,7 +485,7 @@ function SlipOkSettings() {
         <div className="flex flex-wrap items-center justify-end gap-2">
           <ErrorText error={save.error ?? remove.error} />
           {connected && (
-            <Button type="button" variant="ghost" className="text-danger" onClick={() => confirm(t("ยกเลิกการเชื่อมต่อ SlipOK?")) && remove.mutate()}>
+            <Button type="button" variant="ghost" className="text-danger" onClick={() => confirmThen(t("ยกเลิกการเชื่อมต่อ SlipOK?"), () => remove.mutate(), { danger: true })}>
               {t("ยกเลิกการเชื่อมต่อ")}
             </Button>
           )}
@@ -607,7 +608,7 @@ function LineSettings({ settings: initial }: { settings: Settings }) {
           <div className="flex flex-wrap items-center gap-3 rounded-lg bg-surface-2 p-3">
             <span className="text-sm">{t("รหัสเชื่อมต่อแจ้งเตือน")}</span>
             <code className="rounded bg-surface px-2 py-1 text-lg font-bold tracking-wider">{settings.lineLinkCode}</code>
-            <Button type="button" size="sm" variant="ghost" loading={renew.isPending} onClick={() => confirm(t("สร้างรหัสใหม่? รหัสเดิมจะใช้ไม่ได้ (ผู้รับเดิมยังได้รับแจ้งเตือนต่อ)")) && renew.mutate()}>
+            <Button type="button" size="sm" variant="ghost" loading={renew.isPending} onClick={() => confirmThen(t("สร้างรหัสใหม่? รหัสเดิมจะใช้ไม่ได้ (ผู้รับเดิมยังได้รับแจ้งเตือนต่อ)"), () => renew.mutate())}>
               {t("สร้างรหัสใหม่")}
             </Button>
           </div>
@@ -645,7 +646,7 @@ function LineSettings({ settings: initial }: { settings: Settings }) {
           <ErrorText error={save.error ?? test.error ?? clear.error} />
           {test.data && <span className="text-sm text-ok">{t("ส่งแล้ว {0} ราย", test.data.sent)}</span>}
           {(settings.hasLineToken || settings.hasLineSecret) && (
-            <Button type="button" variant="ghost" className="text-danger" onClick={() => confirm(t("ลบการเชื่อมต่อ LINE ทั้งหมด?")) && clear.mutate()}>
+            <Button type="button" variant="ghost" className="text-danger" onClick={() => confirmThen(t("ลบการเชื่อมต่อ LINE ทั้งหมด?"), () => clear.mutate(), { danger: true })}>
               {t("ยกเลิกการเชื่อมต่อ")}
             </Button>
           )}

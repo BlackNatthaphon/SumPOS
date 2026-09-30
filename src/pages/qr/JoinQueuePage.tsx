@@ -5,6 +5,7 @@ import { api } from "../../lib/api";
 import { Button, Card, ErrorText, Field, Input } from "../../components/ui";
 import { LangSwitch } from "../../components/LangSwitch";
 import { t } from "../../lib/i18n";
+import { confirmThen } from "../../components/Dialogs";
 
 interface QueueStatus {
   shop: { name: string; logoUrl: string | null };
@@ -145,7 +146,7 @@ function QueueStatusView({ token }: { token: string }) {
           )}
           {data.lineLinked && <p className="text-center text-sm text-ok">{t("เชื่อม LINE แล้ว — จะแจ้งเมื่อถึงคิว")}</p>}
           <p className="text-center text-xs text-muted">{t("ไปเดินเล่นได้ — หน้านี้อัปเดตเองและมีเสียงเมื่อถึงคิว")}</p>
-          <Button variant="ghost" className="text-danger" loading={cancel.isPending} onClick={() => confirm(t("ยกเลิกคิว?")) && cancel.mutate()}>
+          <Button variant="ghost" className="text-danger" loading={cancel.isPending} onClick={() => confirmThen(t("ยกเลิกคิว?"), () => cancel.mutate(), { danger: true })}>
             {t("ยกเลิกคิว")}
           </Button>
         </>

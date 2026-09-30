@@ -21,6 +21,13 @@ function setCurrent(btn: HTMLButtonElement | null) {
   }, 0);
 }
 
+/**
+ * For confirm dialogs: remember which button opened the dialog, then hand the spinner back
+ * to it when the user presses OK (instead of the dialog's own OK button, which disappears).
+ */
+export const currentButton = () => current;
+export const resumeButton = (btn: HTMLButtonElement | null) => setCurrent(btn);
+
 export function markBusy(btn: HTMLElement, busy: boolean) {
   if (busy) {
     btn.style.setProperty("--busy-color", getComputedStyle(btn).color);

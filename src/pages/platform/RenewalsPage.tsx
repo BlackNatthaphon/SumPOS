@@ -7,6 +7,7 @@ import type { RenewalRequest } from "../../lib/types";
 import { Button, Card, Empty, ErrorText, Input, Modal, PageHeader } from "../../components/ui";
 import { fmtDate, useAdminPlans } from "./shared";
 import { t } from "../../lib/i18n";
+import { confirmThen } from "../../components/Dialogs";
 
 export function RenewalsPage() {
   const qc = useQueryClient();
@@ -63,7 +64,7 @@ export function RenewalsPage() {
                 <Button
                   variant="ghost"
                   className="text-danger"
-                  onClick={() => confirm(t("ปฏิเสธรายการนี้?")) && review.mutate({ id: r.id, action: "reject" })}
+                  onClick={() => confirmThen(t("ปฏิเสธรายการนี้?"), () => review.mutate({ id: r.id, action: "reject" }), { danger: true })}
                 >
                   {t("ปฏิเสธ")}
                 </Button>
