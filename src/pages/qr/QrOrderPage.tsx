@@ -8,6 +8,7 @@ import { baht, KITCHEN_LABEL } from "../../lib/format";
 import type { KitchenStatus, Menu, Product } from "../../lib/types";
 import { Badge, Button, cx, ErrorText, Modal } from "../../components/ui";
 import { LangSwitch } from "../../components/LangSwitch";
+import { highlights, MenuBadges } from "../../components/MenuBadges";
 import { needsOptions, ProductOptionsModal, type ItemSelection } from "../pos/ProductOptionsModal";
 
 interface QrData {
@@ -48,6 +49,7 @@ export function QrOrderPage() {
   });
 
   const products = useMemo(() => (data?.menu.products ?? []).filter((p) => category === "all" || p.categoryId === category), [data, category]);
+  const featured = useMemo(() => highlights(data?.menu.products ?? []), [data]);
 
   if (isLoading) return <div className="p-10 text-center text-muted">{t("กำลังโหลด…")}</div>;
   if (error || !data) return <div className="p-10 text-center">{error?.message ?? t("ไม่พบข้อมูล")}</div>;
@@ -66,6 +68,7 @@ export function QrOrderPage() {
   };
   const setQty = (key: string, qty: number) =>
     setCart((c) => (qty <= 0 ? c.filter((i) => i.key !== key) : c.map((i) => (i.key === key ? { ...i, qty, lineTotal: (i.lineTotal / i.qty) * qty } : i))));
+  const choose = (p: Product) => (needsOptions(p) ? setPicking(p) : add({ productId: p.id, variantId: null, modifierIds: [], qty: 1, note: null }));
   const cartTotal = cart.reduce((s, i) => s + i.lineTotal, 0);
   const cartCount = cart.reduce((s, i) => s + i.qty, 0);
 
@@ -114,25 +117,59 @@ export function QrOrderPage() {
         ))}
       </div>
 
+      {category === "all" && featured.length > 0 && (
+        <section className="border-b border-line px-4 py-3">
+          <h2 className="mb-2 font-semibold">{t("⭐ เมนูแนะนำ & ขายดี")}</h2>
+          <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
+            {featured.map((p) => (
+              <button key={p.id} onClick={() => choose(p)} className="relative w-36 shrink-0 overflow-hidden rounded-xl border border-line bg-surface text-left">
+                <MenuBadges p={p} />
+                {p.imageUrl ? (
+                  <img src={p.imageUrl} alt="" loading="lazy" className="aspect-square w-full object-cover" />
+                ) : (
+                  <div className="flex aspect-square w-full items-center justify-center bg-surface-2 text-4xl text-muted">{ln(p).charAt(0)}</div>
+                )}
+                <div className="p-2">
+                  <div className="line-clamp-2 text-sm font-medium leading-tight">{ln(p)}</div>
+                  <div className="text-sm text-muted">{baht(p.price)}</div>
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
       <ul className="divide-y divide-line">
         {products.map((p) => (
           <li key={p.id}>
-            <button
-              onClick={() => (needsOptions(p) ? setPicking(p) : add({ productId: p.id, variantId: null, modifierIds: [], qty: 1, note: null }))}
-              className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-surface-2"
-            >
-              {p.imageUrl ? (
-                <img src={p.imageUrl} alt="" className="h-16 w-16 shrink-0 rounded-lg object-cover" />
-              ) : (
-                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-2xl text-muted">{ln(p).charAt(0)}</div>
-              )}
+            <button disabled={p.soldOut} onClick={() => choose(p)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-surface-2 disabled:opacity-60">
+              <span className={cx("relative shrink-0", p.soldOut && "grayscale")}>
+                {p.imageUrl ? (
+                  <img src={p.imageUrl} alt="" loading="lazy" className="h-20 w-20 rounded-lg object-cover" />
+                ) : (
+                  <div className="flex h-20 w-20 items-center justify-center rounded-lg bg-surface-2 text-2xl text-muted">{ln(p).charAt(0)}</div>
+                )}
+              </span>
               <span className="min-w-0 flex-1">
                 <span className="block font-medium">{ln(p)}</span>
-                <span className="text-sm text-muted">{baht(p.price)}</span>
+                {p.description && <span className="line-clamp-2 block text-sm text-muted">{p.description}</span>}
+                <span className="mt-0.5 flex flex-wrap items-center gap-1 text-sm">
+                  <span className="text-muted">{baht(p.price)}</span>
+                  {p.soldOut ? (
+                    <Badge tone="danger">{t("หมด")}</Badge>
+                  ) : (
+                    <>
+                      {p.recommended && <Badge tone="warn">{t("⭐ แนะนำ")}</Badge>}
+                      {p.bestSellerRank && <Badge tone="danger">{t("🔥 ขายดี")}</Badge>}
+                    </>
+                  )}
+                </span>
               </span>
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-xl text-brand-fg" aria-hidden>
-                +
-              </span>
+              {!p.soldOut && (
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-xl text-brand-fg" aria-hidden>
+                  +
+                </span>
+              )}
             </button>
           </li>
         ))}

@@ -118,6 +118,8 @@ export const productSchema = z.object({
   nameEn,
   sku: z.string().max(50).nullable().default(null),
   price: money,
+  description: z.string().trim().max(300).nullable().default(null),
+  recommended: z.boolean().default(false),
   sort: z.number().int().default(0),
   active: z.boolean().default(true),
   variants: z

@@ -3,8 +3,9 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, Navigate } from "react-router";
 import { api } from "../../lib/api";
 import { baht } from "../../lib/format";
-import { cx } from "../../components/ui";
+import { Badge, cx } from "../../components/ui";
 import { LangSwitch } from "../../components/LangSwitch";
+import { highlights, MenuBadges } from "../../components/MenuBadges";
 import { ln, t } from "../../lib/i18n";
 
 interface Site {
@@ -24,7 +25,7 @@ interface Site {
   branches: { id: string; name: string; address: string | null; phone: string | null }[];
   menu: {
     categories: { id: string; name: string; nameEn: string | null }[];
-    products: { id: string; categoryId: string | null; name: string; nameEn: string | null; price: number; imageUrl: string | null; variants: { name: string; nameEn: string | null; priceDelta: number }[] }[];
+    products: { id: string; categoryId: string | null; name: string; nameEn: string | null; price: number; imageUrl: string | null; description: string | null; recommended: boolean; soldOut: boolean; bestSellerRank: number | null; variants: { name: string; nameEn: string | null; priceDelta: number }[] }[];
   };
 }
 
@@ -42,6 +43,7 @@ export function ShopSitePage() {
 
   const { shop, menu } = data;
   const products = menu.products.filter((p) => category === "all" || p.categoryId === category);
+  const featured = highlights(menu.products);
   const priceLabel = (p: Site["menu"]["products"][number]) => {
     const min = p.price + Math.min(0, ...p.variants.map((v) => v.priceDelta));
     return p.variants.length > 1 ? t("เริ่ม {0}", baht(min)) : baht(p.price);
@@ -99,6 +101,28 @@ export function ShopSitePage() {
         )}
       </section>
 
+      {featured.length > 0 && (
+        <section className="mb-6 px-4">
+          <h2 className="mb-3 text-xl font-bold">{t("⭐ เมนูแนะนำ & ขายดี")}</h2>
+          <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
+            {featured.map((p) => (
+              <div key={p.id} className="relative w-40 shrink-0 overflow-hidden rounded-xl border border-line bg-surface">
+                <MenuBadges p={p} />
+                {p.imageUrl ? (
+                  <img src={p.imageUrl} alt="" loading="lazy" className="aspect-square w-full object-cover" />
+                ) : (
+                  <div className="flex aspect-square w-full items-center justify-center bg-surface-2 text-4xl text-muted">{ln(p).charAt(0)}</div>
+                )}
+                <div className="p-2">
+                  <div className="line-clamp-2 text-sm font-medium leading-tight">{ln(p)}</div>
+                  <div className="text-sm font-semibold text-brand tabular-nums">{priceLabel(p)}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       <section className="px-4">
         <h2 className="mb-3 text-xl font-bold">{t("เมนู")}</h2>
         <div className="mb-4 flex gap-2 overflow-x-auto">
@@ -110,14 +134,24 @@ export function ShopSitePage() {
         </div>
         <ul className="grid gap-3 sm:grid-cols-2">
           {products.map((p) => (
-            <li key={p.id} className="flex gap-3 rounded-xl border border-line bg-surface p-3">
+            <li key={p.id} className={cx("flex gap-3 rounded-xl border border-line bg-surface p-3", p.soldOut && "opacity-60")}>
               {p.imageUrl ? (
-                <img src={p.imageUrl} alt="" loading="lazy" className="h-20 w-20 shrink-0 rounded-lg object-cover" />
+                <img src={p.imageUrl} alt="" loading="lazy" className="h-24 w-24 shrink-0 rounded-lg object-cover" />
               ) : (
-                <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-2xl text-muted">{ln(p).charAt(0)}</div>
+                <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-2xl text-muted">{ln(p).charAt(0)}</div>
               )}
               <div className="min-w-0">
-                <div className="font-medium">{ln(p)}</div>
+                <div className="font-medium">
+                  {ln(p)}{" "}
+                  {p.soldOut ? (
+                    <Badge tone="danger">{t("หมด")}</Badge>
+                  ) : (
+                    <>
+                      {p.recommended && <Badge tone="warn">{t("⭐ แนะนำ")}</Badge>} {p.bestSellerRank && <Badge tone="danger">{t("🔥 ขายดี")}</Badge>}
+                    </>
+                  )}
+                </div>
+                {p.description && <div className="line-clamp-2 text-sm text-muted">{p.description}</div>}
                 {p.variants.length > 0 && <div className="text-xs text-muted">{p.variants.map((v) => ln(v)).join(" · ")}</div>}
                 <div className="mt-1 font-semibold text-brand tabular-nums">{priceLabel(p)}</div>
               </div>

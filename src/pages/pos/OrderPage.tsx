@@ -18,6 +18,7 @@ import { needsOptions, ProductOptionsModal, type ItemSelection } from "./Product
 import { PayModal } from "./PayModal";
 import { MemberModal } from "./MemberModal";
 import { ln, lnVariant, t } from "../../lib/i18n";
+import { highlights, MenuBadges } from "../../components/MenuBadges";
 
 type Dialog = null | "pay" | "discount" | "void" | "move" | "receipt" | "member" | "coupon" | "split" | "merge" | "taxInvoice" | { voidItem: OrderItem };
 
@@ -36,6 +37,12 @@ export function OrderPage() {
   const [picking, setPicking] = useState<Product | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [cartOpen, setCartOpen] = useState(false);
+  // "ของหมด" mode: tapping a dish flips it sold out / back on sale instead of adding it
+  const [soldOutMode, setSoldOutMode] = useState(false);
+  const soldOut = useMutation({
+    mutationFn: (p: Product) => api.put(`/menu/products/${p.id}/sold-out`, { soldOut: !p.soldOut }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["menu"] }),
+  });
 
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ["order", id] });
@@ -102,8 +109,10 @@ export function OrderPage() {
 
   const products = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return (menu?.products ?? []).filter(
-      (p) => p.active && (q ? p.name.toLowerCase().includes(q) || !!p.nameEn?.toLowerCase().includes(q) || p.sku?.toLowerCase() === q : category === "all" || p.categoryId === category),
+    const active = (menu?.products ?? []).filter((p) => p.active);
+    if (!q && category === "hot") return highlights(active);
+    return active.filter(
+      (p) => (q ? p.name.toLowerCase().includes(q) || !!p.nameEn?.toLowerCase().includes(q) || p.sku?.toLowerCase() === q : category === "all" || p.categoryId === category),
     );
   }, [menu, category, search]);
 
@@ -270,6 +279,9 @@ export function OrderPage() {
           {t("← โต๊ะ")}
         </Link>
         <Input className="max-w-xs" placeholder={t("ค้นหาเมนู / SKU")} value={search} onChange={(e) => setSearch(e.target.value)} />
+        <Button variant={soldOutMode ? "danger" : "ghost"} size="sm" onClick={() => setSoldOutMode(!soldOutMode)} title={t("แตะเมนูเพื่อสลับ หมด / มีขาย")}>
+          {soldOutMode ? t("✓ เสร็จ") : t("ของหมด")}
+        </Button>
       </PosHeader>
 
       <div className="flex min-h-0 flex-1">
@@ -278,6 +290,11 @@ export function OrderPage() {
             <CatTab active={category === "all"} onClick={() => setCategory("all")}>
               {t("ทั้งหมด")}
             </CatTab>
+            {highlights(menu.products.filter((p) => p.active)).length > 0 && (
+              <CatTab active={category === "hot"} onClick={() => setCategory("hot")}>
+                {t("⭐ เมนูเด่น")}
+              </CatTab>
+            )}
             {menu.categories.filter((c) => c.active).map((c) => (
               <CatTab key={c.id} active={category === c.id} onClick={() => setCategory(c.id)}>
                 {ln(c)}
@@ -288,12 +305,17 @@ export function OrderPage() {
             {products.map((p) => (
               <button
                 key={p.id}
-                disabled={!isOpen || addItem.isPending}
-                onClick={() => pick(p)}
-                className="flex flex-col overflow-hidden rounded-xl border border-line bg-surface text-left transition hover:border-brand disabled:opacity-60"
+                disabled={soldOutMode ? soldOut.isPending : !isOpen || addItem.isPending || p.soldOut}
+                onClick={() => (soldOutMode ? soldOut.mutate(p) : pick(p))}
+                className={cx(
+                  "relative flex flex-col overflow-hidden rounded-xl border bg-surface text-left transition hover:border-brand disabled:opacity-60",
+                  soldOutMode ? "border-dashed border-danger" : "border-line",
+                  p.soldOut && "grayscale",
+                )}
               >
+                <MenuBadges p={p} />
                 {p.imageUrl ? (
-                  <img src={p.imageUrl} alt="" className="aspect-[4/3] w-full object-cover" />
+                  <img src={p.imageUrl} alt="" loading="lazy" className="aspect-[4/3] w-full object-cover" />
                 ) : (
                   <div className="flex aspect-[4/3] w-full items-center justify-center bg-surface-2 text-3xl text-muted">{ln(p).charAt(0)}</div>
                 )}

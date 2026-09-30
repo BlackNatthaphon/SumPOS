@@ -1,9 +1,10 @@
 import { Hono } from "hono";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { z } from "zod";
+import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import * as schema from "../../db/schema";
 import type { BatchItem } from "drizzle-orm/batch";
 import { categorySchema, menuImportSchema, modifierGroupSchema, productSchema } from "../../shared/schemas";
-import type { AppEnv, DB } from "../env";
+import type { AppEnv, DB, Env } from "../env";
 import { requireFeature, requirePerm, requireTenant, requireUser } from "../middleware";
 import { body, fail, newId } from "../lib/http";
 import { fileUrl } from "./settings";
@@ -12,8 +13,39 @@ import { runBatch } from "../lib/batch";
 import { auditLog } from "../lib/audit";
 import { aiEnabled, scanMenuPhoto } from "../lib/ai";
 import { rateLimit } from "../lib/rate-limit";
+import { randomToken } from "../lib/crypto";
 
-export async function loadMenu(db: DB, tenantId: string) {
+const IMAGE_TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
+const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
+
+const BEST_SELLER_DAYS = 30;
+const BEST_SELLER_COUNT = 5;
+
+/**
+ * "🔥 ขายดี": the dishes sold most over the last 30 days, most first. Worked out from paid
+ * orders and cached for an hour (the public QR menu loads it on every scan).
+ */
+export async function bestSellers(env: Env, db: DB, tenantId: string): Promise<string[]> {
+  const key = `bestsellers:${tenantId}`;
+  const cached = await env.KV.get<string[]>(key, "json");
+  if (cached) return cached;
+  const since = Date.now() - BEST_SELLER_DAYS * 86_400_000;
+  const rows = await db
+    .select({ productId: schema.orderItems.productId, qty: sql<number>`sum(${schema.orderItems.qty})` })
+    .from(schema.orderItems)
+    .innerJoin(schema.orders, eq(schema.orders.id, schema.orderItems.orderId))
+    .where(and(eq(schema.orders.tenantId, tenantId), eq(schema.orders.status, "paid"), gte(schema.orders.createdAt, since)))
+    .groupBy(schema.orderItems.productId)
+    .orderBy(desc(sql`sum(${schema.orderItems.qty})`))
+    .limit(BEST_SELLER_COUNT);
+  const ids = rows.filter((r) => r.qty > 0).map((r) => r.productId);
+  // a shop with no sales yet re-checks sooner, so its first best sellers show up quickly
+  await env.KV.put(key, JSON.stringify(ids), { expirationTtl: ids.length ? 3600 : 600 });
+  return ids;
+}
+
+export async function loadMenu(db: DB, tenantId: string, env?: Env) {
+  const best = env ? await bestSellers(env, db, tenantId).catch(() => []) : [];
   const [categories, products, variants, groups, mods, links, promotions] = await db.batch([
     db.select().from(schema.categories).where(eq(schema.categories.tenantId, tenantId)).orderBy(asc(schema.categories.sort)),
     db.select().from(schema.products).where(eq(schema.products.tenantId, tenantId)).orderBy(asc(schema.products.sort)),
@@ -29,6 +61,8 @@ export async function loadMenu(db: DB, tenantId: string) {
     products: products.map((p) => ({
       ...p,
       imageUrl: fileUrl(p.imageKey),
+      // 1 = best seller, 2 = runner-up …; null when not in the top list
+      bestSellerRank: best.includes(p.id) ? best.indexOf(p.id) + 1 : null,
       variants: variants.filter((v) => v.productId === p.id),
       modifierGroupIds: links.filter((l) => l.productId === p.id).map((l) => l.groupId),
     })),
@@ -98,7 +132,15 @@ async function groupChildren(db: DB, tenantId: string, groupId: string, modifier
 
 export const menuRoutes = new Hono<AppEnv>()
   .use(requireTenant, requireUser)
-  .get("/", async (c) => c.json(await loadMenu(c.var.db, c.var.tenant!.id)))
+  .get("/", async (c) => c.json(await loadMenu(c.var.db, c.var.tenant!.id, c.env)))
+  /** "หมด" today / back on sale — any cashier can flip it from the POS. */
+  .put("/products/:id/sold-out", requirePerm("pos"), async (c) => {
+    const { soldOut } = await body(c, z.object({ soldOut: z.boolean() }));
+    const id = c.req.param("id");
+    await assertOwned(c.var.db, schema.products, id, c.var.tenant!.id);
+    await c.var.db.update(schema.products).set({ soldOut }).where(eq(schema.products.id, id));
+    return c.json({ ok: true });
+  })
 
   // ── categories
   .post("/categories", requirePerm("menu.manage"), async (c) => {
@@ -152,15 +194,44 @@ export const menuRoutes = new Hono<AppEnv>()
     ]);
     return c.json({ ok: true });
   })
+  /** Menu photo (the browser already resized it). Replaces the old one. */
+  .post("/products/:id/image", requirePerm("menu.manage"), async (c) => {
+    const id = c.req.param("id");
+    const tenantId = c.var.tenant!.id;
+    await assertOwned(c.var.db, schema.products, id, tenantId);
+    const form = await c.req.formData();
+    const file = form.get("file");
+    if (!(file instanceof File)) return fail(422, "ไม่พบไฟล์");
+    const ext = IMAGE_TYPES[file.type];
+    if (!ext) return fail(422, "รองรับเฉพาะ PNG, JPG, WEBP");
+    if (file.size > MAX_IMAGE_BYTES) return fail(422, "ไฟล์ต้องไม่เกิน 3MB");
+    const old = await c.var.db.select({ imageKey: schema.products.imageKey }).from(schema.products).where(eq(schema.products.id, id)).get();
+    // random suffix: served with a year-long cache, so a new photo needs a new URL
+    const key = `t/${tenantId}/menu/${id}-${randomToken(8)}.${ext}`;
+    await c.env.FILES.put(key, file.stream(), { httpMetadata: { contentType: file.type } });
+    await c.var.db.update(schema.products).set({ imageKey: key }).where(eq(schema.products.id, id));
+    if (old?.imageKey) c.executionCtx.waitUntil(c.env.FILES.delete(old.imageKey));
+    return c.json({ imageUrl: fileUrl(key) });
+  })
+  .delete("/products/:id/image", requirePerm("menu.manage"), async (c) => {
+    const id = c.req.param("id");
+    await assertOwned(c.var.db, schema.products, id, c.var.tenant!.id);
+    const old = await c.var.db.select({ imageKey: schema.products.imageKey }).from(schema.products).where(eq(schema.products.id, id)).get();
+    await c.var.db.update(schema.products).set({ imageKey: null }).where(eq(schema.products.id, id));
+    if (old?.imageKey) c.executionCtx.waitUntil(c.env.FILES.delete(old.imageKey));
+    return c.json({ ok: true });
+  })
   .delete("/products/:id", requirePerm("menu.manage"), async (c) => {
     const id = c.req.param("id");
     await assertOwned(c.var.db, schema.products, id, c.var.tenant!.id);
+    const photo = await c.var.db.select({ imageKey: schema.products.imageKey }).from(schema.products).where(eq(schema.products.id, id)).get();
     await c.var.db.batch([
       c.var.db.delete(schema.recipeLines).where(eq(schema.recipeLines.productId, id)),
       c.var.db.delete(schema.productVariants).where(eq(schema.productVariants.productId, id)),
       c.var.db.delete(schema.productModifierGroups).where(eq(schema.productModifierGroups.productId, id)),
       c.var.db.delete(schema.products).where(eq(schema.products.id, id)),
     ]);
+    if (photo?.imageKey) c.executionCtx.waitUntil(c.env.FILES.delete(photo.imageKey));
     return c.json({ ok: true });
   })
 

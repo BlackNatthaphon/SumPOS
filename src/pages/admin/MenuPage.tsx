@@ -8,6 +8,7 @@ import type { Category, ModifierGroup, Product } from "../../lib/types";
 import { Badge, Button, cx, Empty, ErrorText, Field, Input, Modal, PageHeader, Select } from "../../components/ui";
 import { t } from "../../lib/i18n";
 import { ImportModal, parseBaht } from "../../components/ImportModal";
+import { resizeImage } from "../../lib/image";
 
 type Tab = "products" | "categories" | "modifiers";
 const bahtStr = (satang: number) => String(satang / 100);
@@ -131,7 +132,9 @@ export function MenuPage() {
           empty={t("ยังไม่มีเมนู")}
           rows={menu.products.map((p) => ({
             key: p.id,
-            title: p.name,
+            image: p.imageUrl ?? undefined,
+            title: [p.recommended && "⭐", p.bestSellerRank && "🔥", p.name].filter(Boolean).join(" "),
+            tag: p.soldOut ? t("หมด") : undefined,
             sub: [p.nameEn, menu.categories.find((c) => c.id === p.categoryId)?.name ?? t("ไม่มีหมวด"), p.variants.length ? t("{0} แบบ", p.variants.length) : null].filter(Boolean).join(" · "),
             right: baht(p.price),
             inactive: !p.active,
@@ -174,15 +177,28 @@ export function MenuPage() {
   );
 }
 
-function List({ rows, empty }: { empty: string; rows: { key: string; title: string; sub?: string; right?: string; inactive?: boolean; onClick: () => void }[] }) {
+function List({
+  rows,
+  empty,
+}: {
+  empty: string;
+  rows: { key: string; image?: string; title: string; tag?: string; sub?: string; right?: string; inactive?: boolean; onClick: () => void }[];
+}) {
   if (!rows.length) return <Empty>{empty}</Empty>;
+  const thumbs = rows.some((r) => r.image);
   return (
     <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
       {rows.map((r) => (
         <li key={r.key}>
           <button onClick={r.onClick} className="flex w-full items-center justify-between gap-3 p-3 text-left hover:bg-surface-2">
-            <span className="min-w-0">
-              <span className="font-medium">{r.title}</span> {r.inactive && <Badge tone="danger">{t("ปิดขาย")}</Badge>}
+            {thumbs &&
+              (r.image ? (
+                <img src={r.image} alt="" loading="lazy" className="h-12 w-12 shrink-0 rounded-lg object-cover" />
+              ) : (
+                <span className="h-12 w-12 shrink-0 rounded-lg bg-surface-2" />
+              ))}
+            <span className="min-w-0 flex-1">
+              <span className="font-medium">{r.title}</span> {r.inactive && <Badge tone="danger">{t("ปิดขาย")}</Badge>} {r.tag && <Badge tone="warn">{r.tag}</Badge>}
               {r.sub && <span className="block truncate text-sm text-muted">{r.sub}</span>}
             </span>
             {r.right && <span className="shrink-0 tabular-nums text-muted">{r.right}</span>}
@@ -193,7 +209,7 @@ function List({ rows, empty }: { empty: string; rows: { key: string; title: stri
   );
 }
 
-function Actions({ save, onDelete }: { save: ReturnType<typeof useSave>; onDelete?: () => void }) {
+function Actions({ save, onDelete }: { save: { isPending: boolean }; onDelete?: () => void }) {
   return (
     <div className="flex gap-2 pt-2">
       {onDelete && (
@@ -216,26 +232,46 @@ function ProductForm({ product, categories, groups, onClose }: { product: Produc
     categoryId: product?.categoryId ?? categories[0]?.id ?? "",
     price: product ? bahtStr(product.price) : "",
     sku: product?.sku ?? "",
+    description: product?.description ?? "",
+    recommended: product?.recommended ?? false,
     active: product?.active ?? true,
     variants: product?.variants.map((v) => ({ id: v.id as string | undefined, name: v.name, nameEn: v.nameEn ?? "", priceDelta: bahtStr(v.priceDelta) })) ?? [],
     modifierGroupIds: product?.modifierGroupIds ?? [],
   });
 
-  const submit = () =>
-    save.mutate({
-      method: product ? "put" : "post",
-      path: product ? `/menu/products/${product.id}` : "/menu/products",
-      body: {
+  // photo: a new file waiting to upload, or "remove"; uploaded after the dish is saved (new dishes need an id)
+  const [photo, setPhoto] = useState<File | "remove" | null>(null);
+  const [preview, setPreview] = useState<string | null>(product?.imageUrl ?? null);
+  const photoRef = useRef<HTMLInputElement>(null);
+  const qc = useQueryClient();
+  const saveAll = useMutation({
+    mutationFn: async () => {
+      const body = {
         name: f.name,
         nameEn: f.nameEn.trim() || null,
+        description: f.description.trim() || null,
         categoryId: f.categoryId || null,
         price: toSatang(Number(f.price || 0)),
         sku: f.sku.trim() || null,
+        recommended: f.recommended,
         active: f.active,
         variants: f.variants.filter((v) => v.name.trim()).map((v) => ({ id: v.id, name: v.name.trim(), nameEn: v.nameEn.trim() || null, priceDelta: toSatang(Number(v.priceDelta || 0)) })),
         modifierGroupIds: f.modifierGroupIds,
-      },
-    });
+      };
+      const id = product ? (await api.put(`/menu/products/${product.id}`, body), product.id) : (await api.post<{ id: string }>("/menu/products", body)).id;
+      if (photo === "remove") await api.del(`/menu/products/${id}/image`);
+      else if (photo) {
+        const fd = new FormData();
+        fd.append("file", await resizeImage(photo));
+        await api.post(`/menu/products/${id}/image`, fd);
+      }
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["menu"] });
+      onClose();
+    },
+  });
+  const submit = () => saveAll.mutate();
 
   return (
     <Modal open onClose={onClose} title={product ? t("แก้ไขเมนู") : t("เพิ่มเมนู")} wide>
@@ -246,6 +282,48 @@ function ProductForm({ product, categories, groups, onClose }: { product: Produc
           submit();
         }}
       >
+        <div className="flex items-center gap-4">
+          {preview ? (
+            <img src={preview} alt="" className="h-24 w-24 shrink-0 rounded-xl border border-line object-cover" />
+          ) : (
+            <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-xl bg-surface-2 text-3xl text-muted">{f.name.charAt(0) || "🍽"}</div>
+          )}
+          <div className="space-y-2">
+            <input
+              ref={photoRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) {
+                  setPhoto(file);
+                  setPreview(URL.createObjectURL(file));
+                }
+                e.target.value = "";
+              }}
+            />
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="secondary" size="sm" onClick={() => photoRef.current?.click()}>
+                {preview ? t("เปลี่ยนรูป") : t("📷 เพิ่มรูปเมนู")}
+              </Button>
+              {preview && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setPhoto(product?.imageUrl ? "remove" : null);
+                    setPreview(null);
+                  }}
+                >
+                  {t("ลบรูป")}
+                </Button>
+              )}
+            </div>
+            <p className="text-xs text-muted">{t("ถ่ายจากมือถือได้เลย — ระบบย่อรูปให้อัตโนมัติ")}</p>
+          </div>
+        </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t("ชื่อเมนู")}>
             <Input required autoFocus value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
@@ -269,7 +347,17 @@ function ProductForm({ product, categories, groups, onClose }: { product: Produc
           <Field label={t("SKU / รหัส (ไม่บังคับ)")}>
             <Input value={f.sku} onChange={(e) => setF({ ...f, sku: e.target.value })} />
           </Field>
+          <Field label={t("คำอธิบายสั้นๆ (ไม่บังคับ)")} hint={t("แสดงในเมนู QR และหน้าเว็บร้าน")}>
+            <Input value={f.description} maxLength={300} onChange={(e) => setF({ ...f, description: e.target.value })} placeholder={t("เช่น เผ็ดกลาง ใช้หมูสับสด")} />
+          </Field>
         </div>
+        <label className="flex items-center gap-2 rounded-lg border border-amber-400/60 bg-amber-400/10 p-3">
+          <input type="checkbox" className="h-4 w-4 accent-brand" checked={f.recommended} onChange={(e) => setF({ ...f, recommended: e.target.checked })} />
+          <span>
+            <span className="font-medium">{t("⭐ เมนูแนะนำ")}</span>
+            <span className="block text-sm text-muted">{t("ขึ้นป้ายแนะนำและแสดงก่อนในหน้าสั่งอาหาร — ส่วน 🔥 ขายดี ระบบคำนวณให้เองจากยอดขาย 30 วัน")}</span>
+          </span>
+        </label>
 
         <fieldset>
           <legend className="mb-2 text-sm font-medium">{t("ขนาด / แบบ (เช่น ร้อน/เย็น/ปั่น) — ราคาบวกเพิ่มจากราคาหลัก")}</legend>
@@ -315,8 +403,8 @@ function ProductForm({ product, categories, groups, onClose }: { product: Produc
           <input type="checkbox" className="h-4 w-4 accent-brand" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} />
           {t("เปิดขาย")}
         </label>
-        <ErrorText error={save.error} />
-        <Actions save={save} onDelete={product ? () => save.mutate({ method: "del", path: `/menu/products/${product.id}` }) : undefined} />
+        <ErrorText error={saveAll.error ?? save.error} />
+        <Actions save={{ isPending: saveAll.isPending || save.isPending }} onDelete={product ? () => save.mutate({ method: "del", path: `/menu/products/${product.id}` }) : undefined} />
       </form>
     </Modal>
   );

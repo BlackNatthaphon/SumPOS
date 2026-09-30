@@ -17,7 +17,7 @@ export const siteRoutes = new Hono<AppEnv>().use(requireTenant).get("/", async (
   const s = await getSettings(db, tenant.id);
   if (!s.siteEnabled) return fail(404, "ร้านนี้ปิดหน้าเว็บไซต์");
   const [menu, branches] = await Promise.all([
-    loadMenu(db, tenant.id),
+    loadMenu(db, tenant.id, c.env),
     db
       .select({ id: schema.branches.id, name: schema.branches.name, address: schema.branches.address, phone: schema.branches.phone })
       .from(schema.branches)
@@ -45,7 +45,7 @@ export const siteRoutes = new Hono<AppEnv>().use(requireTenant).get("/", async (
       categories: menu.categories.filter((x) => x.active).map(({ id, name, nameEn }) => ({ id, name, nameEn })),
       products: menu.products
         .filter((p) => p.active)
-        .map((p) => ({ id: p.id, categoryId: p.categoryId, name: p.name, nameEn: p.nameEn, price: p.price, imageUrl: p.imageUrl, variants: p.variants.map((v) => ({ name: v.name, nameEn: v.nameEn, priceDelta: v.priceDelta })) })),
+        .map((p) => ({ id: p.id, categoryId: p.categoryId, name: p.name, nameEn: p.nameEn, price: p.price, imageUrl: p.imageUrl, description: p.description, recommended: p.recommended, soldOut: p.soldOut, bestSellerRank: p.bestSellerRank, variants: p.variants.map((v) => ({ name: v.name, nameEn: v.nameEn, priceDelta: v.priceDelta })) })),
     },
   });
 });

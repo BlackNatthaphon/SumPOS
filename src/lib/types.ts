@@ -123,6 +123,11 @@ export interface Product {
   sku: string | null;
   price: number;
   imageUrl: string | null;
+  description?: string | null;
+  recommended?: boolean;
+  soldOut?: boolean;
+  /** 1 = sold most in the last 30 days; null/undefined when not a best seller */
+  bestSellerRank?: number | null;
   sort: number;
   active: boolean;
   variants: Variant[];

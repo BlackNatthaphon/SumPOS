@@ -242,6 +242,12 @@ export const products = sqliteTable(
     sku: text("sku"),
     price: integer("price").notNull(),
     imageKey: text("image_key"),
+    // short line shown under the name on the QR menu and shop website
+    description: text("description"),
+    // "⭐ แนะนำ": picked by the shop, shown first to customers
+    recommended: integer("recommended", { mode: "boolean" }).notNull().default(false),
+    // ran out for today: still listed, but can't be ordered (staff flip it from the POS)
+    soldOut: integer("sold_out", { mode: "boolean" }).notNull().default(false),
     sort: integer("sort").notNull().default(0),
     active: integer("active", { mode: "boolean" }).notNull().default(true),
     createdAt: createdAt(),

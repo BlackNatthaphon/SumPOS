@@ -23,6 +23,7 @@ import { PosHeader } from "./PosHeader";
 import { PayModal, type PayInput } from "./PayModal";
 import { needsOptions, ProductOptionsModal, type ItemSelection } from "./ProductOptionsModal";
 import { ln, lnVariant, t } from "../../lib/i18n";
+import { MenuBadges } from "../../components/MenuBadges";
 
 type CartItem = SaleItem & { key: string };
 
@@ -372,9 +373,18 @@ export function QuickSalePage() {
           </div>
           <div className="grid min-h-0 flex-1 auto-rows-min grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-3 overflow-auto p-3 pb-24 lg:pb-3">
             {products.map((p) => (
-              <button key={p.id} onClick={() => pick(p)} className="rounded-xl border border-line bg-surface p-3 text-left transition hover:border-brand">
-                <div className="line-clamp-2 font-medium leading-tight">{ln(p)}</div>
-                <div className="text-sm text-muted tabular-nums">{baht(p.price)}</div>
+              <button
+                key={p.id}
+                disabled={p.soldOut}
+                onClick={() => pick(p)}
+                className={cx("relative overflow-hidden rounded-xl border border-line bg-surface text-left transition hover:border-brand disabled:opacity-60", p.soldOut && "grayscale")}
+              >
+                <MenuBadges p={p} />
+                {p.imageUrl && <img src={p.imageUrl} alt="" loading="lazy" className="aspect-[4/3] w-full object-cover" />}
+                <div className={cx("p-3", p.imageUrl && "pt-2", !p.imageUrl && !!(p.soldOut || p.recommended || p.bestSellerRank) && "pt-8")}>
+                  <div className="line-clamp-2 font-medium leading-tight">{ln(p)}</div>
+                  <div className="text-sm text-muted tabular-nums">{baht(p.price)}</div>
+                </div>
               </button>
             ))}
           </div>

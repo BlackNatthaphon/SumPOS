@@ -56,7 +56,7 @@ export const qrRoutes = new Hono<AppEnv>()
   /** Menu + what this table has ordered so far. */
   .get("/:token", async (c) => {
     const { table, settings } = await tableFor(c);
-    const menu = await loadMenu(c.var.db, c.var.tenant!.id);
+    const menu = await loadMenu(c.var.db, c.var.tenant!.id, c.env);
     const order = await openOrderFor(c, table.id);
     const now = Date.now();
     const promos = (await loadPromotions(c.var.db, c.var.tenant!.id)).filter((p) => !p.code && promoLive(p, now)).map((p) => p.name);

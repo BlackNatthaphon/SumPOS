@@ -150,6 +150,7 @@ export async function priceItem(db: DB, tenantId: string, input: AddItemInput) {
     where: and(eq(schema.products.id, input.productId), eq(schema.products.tenantId, tenantId), eq(schema.products.active, true)),
   });
   if (!product) return fail(422, "ไม่พบเมนู");
+  if (product.soldOut) return fail(422, "เมนูนี้หมดแล้ว");
 
   const [variants, links, category] = await db.batch([
     db.select().from(schema.productVariants).where(eq(schema.productVariants.productId, product.id)),
