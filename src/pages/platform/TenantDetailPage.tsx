@@ -10,6 +10,7 @@ import { Badge, Button, Card, ErrorText, Field, Input, Modal, Select } from "../
 import { fmtDate, TenantStatusBadge, useAdminPlans } from "./shared";
 import { t } from "../../lib/i18n";
 import { confirmThen } from "../../components/Dialogs";
+import { FEATURE_INFO, type Feature } from "../../../shared/features";
 
 /** PDPA deletion the owner asked for: wipes the shop's data and files for good. */
 function PurgeBox({ id, slug, requestedAt }: { id: string; slug: string; requestedAt: number }) {
@@ -68,6 +69,27 @@ export function TenantDetailPage() {
   if (!it) return null;
   const planName = (pid: string | null) => plans?.find((p) => p.id === pid)?.name ?? "—";
 
+  /** Spell out what the shop gains and loses before switching, since it applies instantly. */
+  const confirmPlanChange = (planId: string) => {
+    const from = plans?.find((p) => p.id === it.planId);
+    const to = plans?.find((p) => p.id === planId);
+    if (!to || planId === it.planId) return;
+    const names = (fs: string[]) => fs.map((f) => t(FEATURE_INFO[f as Feature]?.name ?? f)).join(", ");
+    const gained = to.features.filter((f) => !from?.features.includes(f));
+    const lost = (from?.features ?? []).filter((f) => !to.features.includes(f));
+    const lines = [
+      t("{0} → {1} ({2}/เดือน)", from?.name ?? "—", to.name, baht(to.priceMonthly)),
+      gained.length ? t("✅ ได้เพิ่ม: {0}", names(gained)) : null,
+      lost.length ? t("⛔ จะใช้ไม่ได้: {0}", names(lost)) : null,
+      t("มีผลกับร้านทันที วันหมดอายุไม่เปลี่ยน"),
+    ];
+    confirmThen(lines.filter(Boolean).join("\n"), () => setPlan.mutate(planId), {
+      title: t("เปลี่ยนแพ็กเกจร้าน \"{0}\"?", it.name),
+      confirmLabel: t("เปลี่ยนแพ็กเกจ"),
+      danger: lost.length > 0,
+    });
+  };
+
   return (
     <>
       <Link to="/platform/tenants" className="text-sm text-muted hover:text-fg">
@@ -105,7 +127,7 @@ export function TenantDetailPage() {
             <span className="text-sm text-muted">{t("ถึง")}{" "}{fmtDate(it.paidUntil)}</span>
           </div>
           <Field label={t("แพ็กเกจ")}>
-            <Select value={it.planId ?? ""} onChange={(e) => setPlan.mutate(e.target.value)} disabled={setPlan.isPending}>
+            <Select value={it.planId ?? ""} onChange={(e) => confirmPlanChange(e.target.value)} disabled={setPlan.isPending}>
               {plans?.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name} ({baht(p.priceMonthly)}{t("/เดือน)")}{!p.active && t(" — ปิดขาย")}

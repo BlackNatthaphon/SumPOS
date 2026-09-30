@@ -1413,6 +1413,12 @@ export const EN: Record<string, string> = {
   // confirm dialogs
   "ยืนยัน": "Confirm",
   "เช่น ตลาดไท, แม็คโคร": "e.g. Talaad Thai, Makro",
+  "{0} → {1} ({2}/เดือน)": "{0} → {1} ({2}/month)",
+  "มีผลกับร้านทันที วันหมดอายุไม่เปลี่ยน": "Takes effect immediately; the expiry date stays the same",
+  "เปลี่ยนแพ็กเกจ": "Change plan",
+  "เปลี่ยนแพ็กเกจร้าน \"{0}\"?": "Change the plan for \"{0}\"?",
+  "⛔ จะใช้ไม่ได้: {0}": "⛔ Will lose: {0}",
+  "✅ ได้เพิ่ม: {0}": "✅ Gains: {0}",
   // user guide
   "คู่มือ": "Guide",
   "ภาษาคู่มือ": "Guide language",
