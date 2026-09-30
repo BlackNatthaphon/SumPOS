@@ -30,6 +30,9 @@ export const tenants = sqliteTable("tenants", {
   paidUntil: integer("paid_until").notNull(),
   // PDPA: the owner asked for the shop and its data to be deleted
   deleteRequestedAt: integer("delete_requested_at"),
+  // shop that referred this one; both get a free month on its first paid renewal
+  referredBy: text("referred_by"),
+  referralRewardedAt: integer("referral_rewarded_at"),
   createdAt: createdAt(),
 });
 
@@ -157,6 +160,21 @@ export const tenantSettings = sqliteTable("tenant_settings", {
   stampProductIds: text("stamp_product_ids", { mode: "json" }).$type<string[]>().notNull().default([]),
   stampCategoryIds: text("stamp_category_ids", { mode: "json" }).$type<string[]>().notNull().default([]),
   stampRewardName: text("stamp_reward_name"),
+  // LINE marketing: coupons sent to members who stopped coming / on their birthday
+  winbackEnabled: integer("winback_enabled", { mode: "boolean" }).notNull().default(false),
+  winbackDays: integer("winback_days").notNull().default(30),
+  winbackPromotionId: text("winback_promotion_id"),
+  birthdayEnabled: integer("birthday_enabled", { mode: "boolean" }).notNull().default(false),
+  birthdayPromotionId: text("birthday_promotion_id"),
+  // Google Maps review link, sent with the thank-you message now and then
+  reviewUrl: text("review_url"),
+  // public mini-website at /s/{slug}
+  siteEnabled: integer("site_enabled", { mode: "boolean" }).notNull().default(true),
+  siteAbout: text("site_about"),
+  siteHours: text("site_hours"),
+  siteMapUrl: text("site_map_url"),
+  // AI tips added to the morning sales summary on LINE
+  aiTipsEnabled: integer("ai_tips_enabled", { mode: "boolean" }).notNull().default(false),
   updatedAt: integer("updated_at").notNull(),
 });
 
@@ -443,10 +461,12 @@ export const payments = sqliteTable(
     received: integer("received"),
     change: integer("change"),
     ref: text("ref"),
+    // bank transaction reference of a verified PromptPay slip (one slip, one payment)
+    slipRef: text("slip_ref"),
     createdBy: text("created_by").notNull(),
     createdAt: createdAt(),
   },
-  (t) => [index("payments_order_idx").on(t.orderId)],
+  (t) => [index("payments_order_idx").on(t.orderId), uniqueIndex("payments_slip_idx").on(t.tenantId, t.slipRef)],
 );
 
 // Full tax invoice (ใบกำกับภาษีเต็มรูป) issued for a paid bill on request.
@@ -649,6 +669,44 @@ export const expenses = sqliteTable(
   (t) => [index("expenses_tenant_date_idx").on(t.tenantId, t.branchId, t.date)],
 );
 
+// ───────────── Staff time clock ─────────────
+
+export const timeClock = sqliteTable(
+  "time_clock",
+  {
+    id: id(),
+    tenantId: tenantId(),
+    branchId: text("branch_id").notNull(),
+    userId: text("user_id").notNull(),
+    inAt: integer("in_at").notNull(),
+    outAt: integer("out_at"),
+  },
+  (t) => [index("time_clock_tenant_idx").on(t.tenantId, t.inAt), index("time_clock_user_idx").on(t.userId, t.inAt)],
+);
+
+// ───────────── Walk-in queue ─────────────
+
+export const queueEntries = sqliteTable(
+  "queue_entries",
+  {
+    id: id(),
+    tenantId: tenantId(),
+    branchId: text("branch_id").notNull(),
+    // "A012" style number, per branch per day
+    queueNo: text("queue_no").notNull(),
+    name: text("name").notNull(),
+    phone: text("phone"),
+    partySize: integer("party_size").notNull().default(2),
+    status: text("status", { enum: ["waiting", "called", "seated", "cancelled"] }).notNull().default("waiting"),
+    // the customer's link to their live queue page
+    token: text("token").notNull(),
+    lineUserId: text("line_user_id"),
+    createdAt: createdAt(),
+    calledAt: integer("called_at"),
+  },
+  (t) => [index("queue_branch_idx").on(t.tenantId, t.branchId, t.createdAt), uniqueIndex("queue_token_idx").on(t.token)],
+);
+
 // ───────────── Members / loyalty ─────────────
 
 export const customers = sqliteTable(
@@ -668,6 +726,10 @@ export const customers = sqliteTable(
     // stamp card progress and free items earned but not used yet
     stamps: integer("stamps").notNull().default(0),
     stampRewards: integer("stamp_rewards").notNull().default(0),
+    // "MM-DD"; the year is not needed for a birthday coupon
+    birthday: text("birthday"),
+    lastWinbackAt: integer("last_winback_at"),
+    birthdaySentYear: integer("birthday_sent_year"),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("customers_tenant_phone_idx").on(t.tenantId, t.phone), uniqueIndex("customers_tenant_line_idx").on(t.tenantId, t.lineUserId)],

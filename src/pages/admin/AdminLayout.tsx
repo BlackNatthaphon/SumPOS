@@ -21,6 +21,8 @@ const NAV: { to: string; label: string; perm?: Permission; end?: boolean }[] = [
   { to: "/admin/tables", label: t("โต๊ะ"), perm: "tables.manage" },
   { to: "/admin/channels", label: t("ช่องทางขาย"), perm: "settings.manage" },
   { to: "/admin/users", label: t("พนักงาน"), perm: "users.manage" },
+  { to: "/admin/timeclock", label: t("ลงเวลาพนักงาน"), perm: "users.manage" },
+  { to: "/admin/queue-desk", label: t("คิวหน้าร้าน"), perm: "pos" },
   { to: "/admin/customers", label: t("สมาชิก"), perm: "pos" },
   { to: "/admin/branches", label: t("สาขา"), perm: "settings.manage" },
   { to: "/admin/settings", label: t("ตั้งค่าร้าน"), perm: "settings.manage" },

@@ -61,6 +61,13 @@ export const salesRoutes = new Hono<AppEnv>()
         where: and(eq(schema.shifts.tenantId, tenantId), eq(schema.shifts.branchId, branchId), isNull(schema.shifts.closedAt), id ? eq(schema.shifts.id, id) : undefined),
       });
     const shift = (sale.shiftId ? await openShift(sale.shiftId) : null) ?? (await openShift(null));
+    // a verified slip pays one bill; a synced sale that reuses one is kept (money was taken)
+    // but loses the reference, and the reuse is logged for the owner to review
+    let slipRef = sale.payment.method === "promptpay" ? (sale.payment.slipRef ?? null) : null;
+    if (slipRef && (await db.query.payments.findFirst({ where: and(eq(schema.payments.tenantId, tenantId), eq(schema.payments.slipRef, slipRef)) }))) {
+      await auditLog(db, user, "slip.reused", { type: "order", id: sale.id }, { slipRef });
+      slipRef = null;
+    }
     // the device's code is already printed; in the (astronomically rare) clash it is dropped
     const freeClaimToken = async (token: string | null) => {
       if (!token) return null;
@@ -138,6 +145,7 @@ export const salesRoutes = new Hono<AppEnv>()
         received: sale.payment.received,
         change: sale.payment.change,
         ref: sale.payment.ref,
+        slipRef,
         createdBy: user.id,
         createdAt: sale.paidAt,
       }),

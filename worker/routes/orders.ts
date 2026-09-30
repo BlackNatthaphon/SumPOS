@@ -424,6 +424,11 @@ export const orderRoutes = new Hono<AppEnv>()
     // the receipt QR: the customer's order page (live status; points to claim if no member)
     const claimToken = newClaimToken();
 
+    const slipRef = input.method === "promptpay" ? (input.slipRef ?? null) : null;
+    if (slipRef && (await db.query.payments.findFirst({ where: and(eq(schema.payments.tenantId, tenantId), eq(schema.payments.slipRef, slipRef)) }))) {
+      return fail(409, "สลิปนี้ถูกใช้ไปแล้ว");
+    }
+
     await sendNewItems(db, order.id);
     await db.batch([
       db.insert(schema.payments).values({
@@ -435,6 +440,8 @@ export const orderRoutes = new Hono<AppEnv>()
         received,
         change,
         ref: input.ref ?? null,
+        // unique per shop: the same slip can never pay two bills
+        slipRef,
         createdBy: user.id,
         createdAt: now,
       }),

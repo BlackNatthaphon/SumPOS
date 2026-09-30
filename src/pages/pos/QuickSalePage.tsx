@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { printKitchenTickets, usePref } from "../../lib/print";
+import { publishDisplay, showThanks, type DisplayState } from "../../lib/display";
 import { Link } from "react-router";
 import { computeTotals, lineTotal } from "../../../shared/pricing";
 import { applyPromotions } from "../../../shared/promotions";
@@ -87,10 +88,18 @@ export function QuickSalePage() {
   const [printKitchen] = usePref("printKitchen");
   const [autoPrintReceipt] = usePref("autoPrintReceipt");
 
+  // customer-facing screen follows the cart (the totals are worked out further down each render)
+  const displayRef = useRef<DisplayState | null>(null);
+  useEffect(() => {
+    // while paying, the payment dialog owns the screen (PromptPay QR)
+    if (!done && !paying && displayRef.current) publishDisplay(displayRef.current);
+  });
+
   // this device's print settings: kitchen tickets, then the receipt
   const doneId = done?.id;
   useEffect(() => {
     if (!done) return;
+    showThanks(done.payment.change);
     if (printKitchen) {
       const where = done.tableId ? t("โต๊ะ {0}", floor?.tables.find((x) => x.id === done.tableId)?.name ?? "") : (done.customerName ?? t("ขายด่วน"));
       printKitchenTickets(done.orderNo, where, done.items.map((i, n) => ({ ...i, id: String(n) })));
@@ -129,6 +138,16 @@ export function QuickSalePage() {
     gpRate: channel.gpRate,
   });
   const needShift = online && !shift;
+  displayRef.current = {
+    mode: "cart",
+    orderNo: null,
+    items: cart.map((i) => ({ name: i.name + (i.variantName ? ` (${i.variantName})` : ""), nameEn: i.nameEn ? i.nameEn + (i.variantNameEn ? ` (${i.variantNameEn})` : "") : null, qty: i.qty, lineTotal: i.lineTotal })),
+    subtotal,
+    discount: promo.total + staffDiscount,
+    total: totals.total,
+    promptpay: null,
+    change: null,
+  };
 
   const add = (sel: ItemSelection) => {
     setCart((c) => [...c, buildItem(menu, sel)]);
@@ -161,7 +180,7 @@ export function QuickSalePage() {
       customerPhone: memberPhone.replace(/\D/g, "") || null,
       // the receipt QR: live order status, plus points/stamps to claim when no member was given
       claimToken: newClaimToken(),
-      payment: { method: p.method, received, change: received !== null ? received - totals.total : null, ref: p.ref ?? null },
+      payment: { method: p.method, received, change: received !== null ? received - totals.total : null, ref: p.ref ?? null, slipRef: p.slipRef ?? null },
       live: online,
     };
     await enqueue(sale);

@@ -50,7 +50,7 @@ export function printKitchenTickets(orderNo: string, where: string, items: Ticke
 
 // ───────────── per-device preferences (this tablet/PC only) ─────────────
 
-export type DevicePref = "printKitchen" | "autoPrintReceipt" | "kdsAutoPrint";
+export type DevicePref = "printKitchen" | "autoPrintReceipt" | "kdsAutoPrint" | "customerDisplay";
 
 export function readPref(key: DevicePref) {
   try {
@@ -77,4 +77,5 @@ export const PREF_LABEL: Record<DevicePref, string> = {
   printKitchen: t("พิมพ์ใบสั่งเข้าครัวเมื่อกด “ส่งครัว”"),
   autoPrintReceipt: t("พิมพ์ใบเสร็จอัตโนมัติหลังรับเงิน"),
   kdsAutoPrint: t("พิมพ์ใบสั่งอัตโนมัติเมื่อมีออเดอร์ใหม่"),
+  customerDisplay: t("ส่งบิลขึ้นจอลูกค้า (เปิด /display บนแท็บเล็ตที่หันหาลูกค้า)"),
 };

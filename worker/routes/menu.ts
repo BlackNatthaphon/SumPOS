@@ -10,6 +10,8 @@ import { fileUrl } from "./settings";
 import { assertPlanLimit } from "../lib/plans";
 import { runBatch } from "../lib/batch";
 import { auditLog } from "../lib/audit";
+import { aiEnabled, scanMenuPhoto } from "../lib/ai";
+import { rateLimit } from "../lib/rate-limit";
 
 export async function loadMenu(db: DB, tenantId: string) {
   const [categories, products, variants, groups, mods, links, promotions] = await db.batch([
@@ -213,6 +215,24 @@ export const menuRoutes = new Hono<AppEnv>()
     for (let i = 0; i < statements.length; i += 90) await runBatch(db, statements.slice(i, i + 90));
     await auditLog(db, c.var.user, "menu.import", undefined, { created, updated });
     return c.json({ created, updated });
+  })
+
+  /** AI: read dishes and prices from a photo of the shop's menu (goes to the import preview). */
+  .post("/scan", requirePerm("menu.manage"), async (c) => {
+    if (!aiEnabled(c.env)) return fail(422, "ยังไม่ได้เปิดใช้ AI");
+    await rateLimit(c.env, `menu-scan:${c.var.tenant!.id}`, 20, 3600);
+    const form = await c.req.formData();
+    const file = form.get("photo");
+    if (!(file instanceof File) || !["image/png", "image/jpeg", "image/webp"].includes(file.type)) return fail(422, "รองรับเฉพาะ PNG, JPG, WEBP");
+    if (file.size > 5 * 1024 * 1024) return fail(422, "ไฟล์ต้องไม่เกิน 5MB");
+    try {
+      const items = await scanMenuPhoto(c.env, await file.arrayBuffer(), file.type);
+      await auditLog(c.var.db, c.var.user, "menu.scan", undefined, { items: items.length });
+      return c.json({ items });
+    } catch (e) {
+      console.warn("menu scan failed", e);
+      return fail(422, "อ่านรูปเมนูไม่สำเร็จ — ลองถ่ายให้ตรงและชัดขึ้น");
+    }
   })
 
   // ── modifier groups

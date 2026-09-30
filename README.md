@@ -111,12 +111,25 @@ pnpm exec wrangler secret put GOOGLE_CLIENT_SECRET
 
 เครื่อง dev: คัดลอก `.dev.vars.example` เป็น `.dev.vars` แล้วใส่ค่าเดียวกัน
 
+## ฟีเจอร์ที่ใช้บริการภายนอก (เปิดเมื่อใส่ secret — ไม่ใส่ก็ใช้ระบบได้ปกติ ปุ่มจะถูกซ่อน)
+
+| ฟีเจอร์ | Secret | ค่าใช้จ่าย |
+|---|---|---|
+| ตรวจสลิป PromptPay อัตโนมัติ | `SLIPOK_API_KEY`, `SLIPOK_BRANCH_ID` (จาก slipok.com) | คิดต่อสลิปตามแพ็กเกจ SlipOK |
+| ถ่ายรูปเมนู → สร้างเมนูด้วย AI, คำแนะนำ AI ในสรุปยอดเช้า | `ANTHROPIC_API_KEY` (console.anthropic.com) | ประมาณ 1–2 บาทต่อรูป, สตางค์ต่อสรุป |
+
+```bash
+pnpm.cmd exec wrangler secret put SLIPOK_API_KEY
+pnpm.cmd exec wrangler secret put SLIPOK_BRANCH_ID
+pnpm.cmd exec wrangler secret put ANTHROPIC_API_KEY
+```
+
 ## งานตามเวลา (Cron)
 
 | เวลาไทย | งาน |
 |---|---|
 | 06:00 | สำรองฐานข้อมูลทั้งหมดไป R2 (`backups/YYYY-MM-DD.jsonl.gz`, เก็บ 30 วัน) + ส่งสรุปยอดเมื่อวานทาง LINE ให้ร้านที่เปิดไว้ |
-| 09:00 | เตือนร้านที่แพ็กเกจจะหมดใน 7/3/1 วัน และวันที่หมด (LINE ของร้าน + LINE ของ Super-admin) |
+| 09:00 | เตือนร้านที่แพ็กเกจจะหมดใน 7/3/1 วัน และวันที่หมด (LINE ของร้าน + LINE ของ Super-admin), ส่งคูปองดึงลูกค้าที่หายไป / คูปองวันเกิดทาง LINE |
 
 กู้คืนข้อมูล: ดาวน์โหลดไฟล์จากหน้า `/platform/backups` แล้ว
 

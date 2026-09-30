@@ -18,6 +18,8 @@ export const signupSchema = z.object({
   email: z.email().trim().toLowerCase(),
   password: z.string().min(8).max(200),
   language: z.enum(["th", "en"]).default("th"),
+  // slug of the shop that invited this one (referral)
+  ref: z.string().trim().toLowerCase().max(40).optional(),
 });
 
 export const loginSchema = z.object({
@@ -29,6 +31,15 @@ export const pinLoginSchema = z.object({
   userId: z.string().min(1),
   pin: z.string().regex(/^\d{4,6}$/),
 });
+
+const optionalUrl = z
+  .string()
+  .trim()
+  .max(500)
+  .refine((v) => !v || /^https:\/\/\S+$/.test(v), "ลิงก์ต้องขึ้นต้นด้วย https://")
+  .transform((v) => v || null)
+  .nullable()
+  .default(null);
 
 export const settingsSchema = z.object({
   shopName: z.string().trim().min(1).max(100),
@@ -55,6 +66,17 @@ export const settingsSchema = z.object({
   stampProductIds: z.array(z.string()).max(500).default([]),
   stampCategoryIds: z.array(z.string()).max(100).default([]),
   stampRewardName: z.string().trim().max(60).transform((v) => v || null).nullable().default(null),
+  winbackEnabled: z.boolean().default(false),
+  winbackDays: z.number().int().min(7).max(365).default(30),
+  winbackPromotionId: z.string().nullable().default(null),
+  birthdayEnabled: z.boolean().default(false),
+  birthdayPromotionId: z.string().nullable().default(null),
+  reviewUrl: optionalUrl,
+  siteEnabled: z.boolean().default(true),
+  siteAbout: z.string().trim().max(1000).transform((v) => v || null).nullable().default(null),
+  siteHours: z.string().trim().max(300).transform((v) => v || null).nullable().default(null),
+  siteMapUrl: optionalUrl,
+  aiTipsEnabled: z.boolean().default(false),
 });
 export type SettingsInput = z.infer<typeof settingsSchema>;
 
@@ -149,6 +171,8 @@ export const payOrderSchema = z.object({
   method: z.enum(["cash", "promptpay", "delivery"]),
   received: money.optional(),
   ref: z.string().max(100).optional(),
+  // bank reference of a slip checked with /slip/verify (a slip pays one bill only)
+  slipRef: z.string().max(64).optional(),
 });
 
 // ───────────── Stock ─────────────
@@ -304,10 +328,17 @@ export const phoneSchema = z
   .transform((s) => s.replace(/\D/g, ""))
   .pipe(z.string().regex(/^0\d{8,9}$/, "เบอร์โทรไม่ถูกต้อง"));
 
+export const birthdaySchema = z
+  .string()
+  .regex(/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, "วันเกิดไม่ถูกต้อง")
+  .nullable()
+  .default(null);
+
 export const customerSchema = z.object({
   phone: phoneSchema,
   name: z.string().trim().max(100).nullable().default(null),
   note: z.string().max(500).nullable().default(null),
+  birthday: birthdaySchema,
 });
 
 // ───────────── Accounting ─────────────

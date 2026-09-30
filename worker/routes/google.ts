@@ -20,7 +20,7 @@ import { tenantApiPath, tenantAppPath } from "../lib/tenant";
 import { auditLog } from "../lib/audit";
 import { rateLimit } from "../lib/rate-limit";
 import { clientIp } from "./auth";
-import { seedTenant } from "./platform";
+import { referrerId, seedTenant } from "./platform";
 
 const STATE_COOKIE = "g_state";
 const CALLBACK_PATH = "/api/platform/google/callback";
@@ -158,7 +158,7 @@ export const googleRoutes = new Hono<AppEnv>()
   })
 
   .post("/signup", async (c) => {
-    const input = await body(c, signupSchema.pick({ shopName: true, slug: true, language: true }).extend({ ticket: z.string().min(10) }));
+    const input = await body(c, signupSchema.pick({ shopName: true, slug: true, language: true, ref: true }).extend({ ticket: z.string().min(10) }));
     const raw = await c.env.KV.get(`gsignup:${input.ticket}`);
     if (!raw) return fail(422, "หมดเวลายืนยันตัวตน กรุณากดเข้าสู่ระบบด้วย Google อีกครั้ง");
     const p = JSON.parse(raw) as GoogleProfile;
@@ -174,6 +174,7 @@ export const googleRoutes = new Hono<AppEnv>()
       // Google-only account; the owner can still set a password later
       passwordHash: null,
       language: input.language,
+      referredBy: await referrerId(db, input.ref),
     });
     await c.env.KV.delete(`gsignup:${input.ticket}`);
     const session = await createSession(db, { userId: ownerId, tenantId, branchId });

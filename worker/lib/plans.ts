@@ -1,4 +1,4 @@
-import { and, count, eq } from "drizzle-orm";
+import { and, count, eq, isNull } from "drizzle-orm";
 import * as schema from "../../db/schema";
 import type { DB, TenantCtx } from "../env";
 import { fail } from "./http";
@@ -44,6 +44,30 @@ export function addMonths(ts: number, months: number) {
   const lastDay = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
   d.setUTCDate(Math.min(day, lastDay));
   return d.getTime();
+}
+
+export const REFERRAL_MONTHS = 1;
+
+/**
+ * After a shop's first paid renewal: if another shop referred it, both get a free month.
+ * Runs once per referred shop (guarded by referral_rewarded_at).
+ */
+export async function rewardReferral(db: DB, tenantId: string, now = Date.now()) {
+  const t = await db.query.tenants.findFirst({ where: eq(schema.tenants.id, tenantId) });
+  if (!t?.referredBy || t.referralRewardedAt) return null;
+  const won = await db
+    .update(schema.tenants)
+    .set({ referralRewardedAt: now })
+    .where(and(eq(schema.tenants.id, t.id), isNull(schema.tenants.referralRewardedAt)))
+    .returning({ id: schema.tenants.id });
+  if (!won.length) return null;
+  const referrer = await db.query.tenants.findFirst({ where: eq(schema.tenants.id, t.referredBy) });
+  const extend = (paidUntil: number) => addMonths(Math.max(paidUntil, now), REFERRAL_MONTHS);
+  await db.batch([
+    db.update(schema.tenants).set({ paidUntil: extend(t.paidUntil) }).where(eq(schema.tenants.id, t.id)),
+    ...(referrer && referrer.status !== "suspended" ? [db.update(schema.tenants).set({ paidUntil: extend(referrer.paidUntil) }).where(eq(schema.tenants.id, referrer.id))] : []),
+  ]);
+  return { referrerId: referrer?.id ?? null };
 }
 
 /** A renewal starts when the current period ends, or now if it already lapsed. */

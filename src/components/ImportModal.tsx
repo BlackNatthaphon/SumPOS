@@ -25,7 +25,10 @@ export function ImportModal<Row>({
   templateName,
   onClose,
   onDone,
+  initialText = "",
 }: {
+  /** pre-filled rows (e.g. read from a menu photo by AI), in the template's column order */
+  initialText?: string;
   title: string;
   columns: ImportColumn[];
   /** a record keyed by column key → the API row, or an error message */
@@ -35,7 +38,7 @@ export function ImportModal<Row>({
   onClose: () => void;
   onDone: () => void;
 }) {
-  const [text, setText] = useState("");
+  const [text, setText] = useState(initialText);
   const table = text.trim() ? parseTable(text) : [];
 
   // find each column by its Thai label or English key; no header row → template order

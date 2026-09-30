@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { API_BASE } from "./tenant";
 
@@ -6,9 +6,12 @@ import { API_BASE } from "./tenant";
  * Keeps a WebSocket to the branch's KitchenHub and invalidates order/KDS queries when
  * anything changes, so every POS and kitchen screen stays in sync. Reconnects with backoff.
  */
-export function useRealtime() {
+export function useRealtime(onEvent?: (event: { type: string; orderId?: string; state?: unknown }) => void) {
   const qc = useQueryClient();
   const [connected, setConnected] = useState(false);
+  // latest callback without reconnecting when it changes
+  const handler = useRef(onEvent);
+  handler.current = onEvent;
 
   useEffect(() => {
     let ws: WebSocket | null = null;
@@ -31,7 +34,10 @@ export function useRealtime() {
       };
       ws.onmessage = (e) => {
         if (e.data === "pong") return;
-        const event = JSON.parse(e.data) as { type: string; orderId?: string };
+        const event = JSON.parse(e.data) as { type: string; orderId?: string; state?: unknown };
+        handler.current?.(event);
+        // the customer screen's own events change nothing else
+        if (event.type === "display") return;
         qc.invalidateQueries({ queryKey: ["kds"] });
         qc.invalidateQueries({ queryKey: ["floor"] });
         qc.invalidateQueries({ queryKey: ["orders"] });

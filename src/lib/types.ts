@@ -57,6 +57,19 @@ export interface Settings {
   stampProductIds: string[];
   stampCategoryIds: string[];
   stampRewardName: string | null;
+  winbackEnabled: boolean;
+  winbackDays: number;
+  winbackPromotionId: string | null;
+  birthdayEnabled: boolean;
+  birthdayPromotionId: string | null;
+  reviewUrl: string | null;
+  siteEnabled: boolean;
+  siteAbout: string | null;
+  siteHours: string | null;
+  siteMapUrl: string | null;
+  aiTipsEnabled: boolean;
+  /** platform features turned on by the provider (API keys) */
+  features?: { slipVerify: boolean; ai: boolean };
   lineWebhookStatus?: import("../components/LineWebhookStatus").WebhookStatus;
   lineTargets: string[];
   lineEvents: string[];
@@ -320,6 +333,7 @@ export interface Billing {
   plans: Plan[];
   history: Subscription[];
   payment: PlatformPayment;
+  referral?: { url: string; shops: { name: string; rewardedAt: number | null; createdAt: number }[] };
 }
 
 export interface AdminTenantRow {
@@ -457,5 +471,6 @@ export interface Customer {
   lineUserId: string | null;
   stamps: number;
   stampRewards: number;
+  birthday: string | null;
   createdAt: number;
 }

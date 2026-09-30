@@ -32,6 +32,7 @@ export const platformRoutes = new Hono<AppEnv>()
     const { tenantId, ownerId, branchId } = await seedTenant(db, {
       ...input,
       passwordHash: await hashPassword(input.password),
+      referredBy: await referrerId(db, input.ref),
     });
 
     const token = await createSession(db, { userId: ownerId, tenantId, branchId });
@@ -39,9 +40,16 @@ export const platformRoutes = new Hono<AppEnv>()
     return c.json({ redirect: `${tenantAppPath(input.slug)}/admin` }, 201);
   });
 
+/** The inviting shop's id from its slug (referral link ?ref=slug), if it exists. */
+export async function referrerId(db: DB, ref: string | undefined) {
+  if (!ref) return null;
+  const t = await db.query.tenants.findFirst({ where: eq(schema.tenants.slug, ref) });
+  return t?.id ?? null;
+}
+
 export async function seedTenant(
   db: DB,
-  input: { shopName: string; slug: string; name: string; email: string; passwordHash: string | null; language: Lang },
+  input: { shopName: string; slug: string; name: string; email: string; passwordHash: string | null; language: Lang; referredBy?: string | null },
 ) {
   const now = Date.now();
   const tenantId = newId();
@@ -66,6 +74,7 @@ export async function seedTenant(
       status: "trial",
       planId: TRIAL_PLAN_ID,
       paidUntil: now + TRIAL_DAYS * DAY,
+      referredBy: input.referredBy ?? null,
       createdAt: now,
     }),
     db.insert(schema.subscriptions).values({

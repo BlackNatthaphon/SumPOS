@@ -17,7 +17,7 @@ import { rateLimit } from "../lib/rate-limit";
 import { auditLog } from "../lib/audit";
 import { clearSessionCookie, createSession, IMPERSONATION_TTL_MS, setSessionCookie } from "../lib/session";
 import { ADMIN_API_PATH, tenantApiPath, tenantAppPath } from "../lib/tenant";
-import { renewalPeriod } from "../lib/plans";
+import { REFERRAL_MONTHS, renewalPeriod, rewardReferral } from "../lib/plans";
 import { getPlatformPayment, savePlatformPayment } from "../lib/platform-settings";
 import { clientIp, DUMMY_HASH } from "./auth";
 import { subscriptionCols } from "./billing";
@@ -39,6 +39,12 @@ function applyRenewal(db: DB, tenant: { id: string; status: string }, planId: st
     .update(schema.tenants)
     .set({ paidUntil: endsAt, planId, status: tenant.status === "suspended" ? "suspended" : "active" })
     .where(eq(schema.tenants.id, tenant.id));
+}
+
+/** First paid renewal of a referred shop: a free month for it and for the shop that invited it. */
+async function referralBonus(db: DB, adminId: string, tenantId: string) {
+  const res = await rewardReferral(db, tenantId);
+  if (res) await adminAudit(db, adminId, tenantId, "referral.reward", { referrerId: res.referrerId, months: REFERRAL_MONTHS });
 }
 
 const authRoutes = new Hono<AppEnv>()
@@ -276,6 +282,7 @@ const protectedRoutes = new Hono<AppEnv>()
       applyRenewal(db, tenant, plan.id, period.endsAt),
       adminAudit(db, admin.id, tenant.id, "admin.tenant.extend", { planId: plan.id, months: input.months, amount: input.amount }),
     ]);
+    if (input.amount > 0) await referralBonus(db, admin.id, tenant.id);
     return c.json({ paidUntil: period.endsAt });
   })
 
@@ -384,6 +391,7 @@ const protectedRoutes = new Hono<AppEnv>()
       adminAudit(db, admin.id, tenant.id, "admin.renewal.approve", { subscriptionId: sub.id, months: sub.months, amount: sub.amount }),
     ]);
     if (!updated.length) return fail(409, "รายการนี้ถูกตรวจสอบไปแล้ว");
+    if (sub.amount > 0) await referralBonus(db, admin.id, tenant.id);
     return c.json({ paidUntil: period.endsAt });
   })
 

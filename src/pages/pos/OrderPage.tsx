@@ -11,6 +11,7 @@ import type { Order, OrderItem, Product, Settings } from "../../lib/types";
 import { Badge, Button, cx, ErrorText, Field, Input, Modal } from "../../components/ui";
 import { Receipt, TaxInvoiceDoc } from "../../components/Receipt";
 import { printKitchenTickets, usePref } from "../../lib/print";
+import { publishDisplay, showThanks } from "../../lib/display";
 import { PosHeader } from "./PosHeader";
 import { needsOptions, ProductOptionsModal, type ItemSelection } from "./ProductOptionsModal";
 import { PayModal } from "./PayModal";
@@ -65,6 +66,28 @@ export function OrderPage() {
       if (printKitchen && order && fresh.length) printKitchenTickets(order.orderNo, whereLabel(order), fresh);
     },
   });
+
+  // customer-facing screen follows the bill while it is open, then says thank you
+  useEffect(() => {
+    if (!order) return;
+    if (order.status === "paid") {
+      showThanks(order.payments[0]?.change ?? null);
+      return;
+    }
+    // while paying, the payment dialog owns the screen (PromptPay QR)
+    if (order.status !== "open" || dialog === "pay") return;
+    const items = order.items.filter((i) => i.kitchenStatus !== "void");
+    publishDisplay({
+      mode: "cart",
+      orderNo: order.orderNo,
+      items: items.map((i) => ({ name: i.name + (i.variantName ? ` (${i.variantName})` : ""), nameEn: i.nameEn ? i.nameEn + (i.variantNameEn ? ` (${i.variantNameEn})` : "") : null, qty: i.qty, lineTotal: i.lineTotal })),
+      subtotal: order.subtotal,
+      discount: order.discount + (order.promoDiscount ?? 0) + (order.stampDiscount ?? 0) + (order.loyaltyDiscount ?? 0),
+      total: order.total,
+      promptpay: null,
+      change: null,
+    });
+  }, [order, dialog]);
 
   // print the receipt as soon as the payment is done, if this device is set to
   const printed = useRef(false);

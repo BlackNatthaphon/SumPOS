@@ -8,6 +8,8 @@ export type BotCommand =
   | { kind: "link"; code: string }
   | { kind: "claim"; token: string }
   | { kind: "track"; token: string }
+  | { kind: "birthday"; mmdd: string }
+  | { kind: "queue"; token: string }
   | { kind: "phone"; phone: string }
   | { kind: "points" }
   | { kind: "help" };
@@ -31,7 +33,11 @@ const CLAIM_RE = /^(?:รับแต้ม|claim)\s*([A-Za-z0-9]{10})$/i;
 export const trackMessage = (token: string) => `ติดตามออเดอร์ ${token}`;
 const TRACK_RE = /^(?:ติดตามออเดอร์|ติดตาม|track)\s*([A-Za-z0-9]{10})$/i;
 
-export type OrderStage = "received" | "preparing" | "ready" | "done";
+/** Message the queue page's LINE button pre-fills: the bot messages when it is their turn. */
+export const queueMessage = (token: string) => `คิว ${token}`;
+const QUEUE_RE = /^(?:คิว|queue)\s*([A-Za-z0-9]{10})$/i;
+
+export type OrderStage ="received" | "preparing" | "ready" | "done";
 
 /** Where an order is, from its items' kitchen statuses (void items ignored). */
 export function orderStage(statuses: string[]): OrderStage {
@@ -54,6 +60,10 @@ export function parseCommand(text: string): BotCommand {
   if (claim) return { kind: "claim", token: claim[1].toUpperCase() };
   const track = TRACK_RE.exec(s);
   if (track) return { kind: "track", token: track[1].toUpperCase() };
+  const queue = QUEUE_RE.exec(s);
+  if (queue) return { kind: "queue", token: queue[1].toUpperCase() };
+  const bday = parseBirthday(s);
+  if (bday) return { kind: "birthday", mmdd: bday };
   const digits = s.replace(/[\s-]/g, "");
   if (/^(\+66|66)?0?\d{8,9}$/.test(digits)) {
     const local = digits.replace(/^\+?66/, "0").replace(/^00/, "0");
@@ -61,6 +71,17 @@ export function parseCommand(text: string): BotCommand {
   }
   if (POINT_WORDS.includes(s.toLowerCase())) return { kind: "points" };
   return { kind: "help" };
+}
+
+/** "วันเกิด 15/8", "15/08", "birthday 15-08-1995" → "08-15" (day/month, Thai order). */
+export function parseBirthday(text: string): string | null {
+  const m = /^(?:วันเกิด|birthday|bd)?\s*(\d{1,2})\s*[/\-.]\s*(\d{1,2})(?:\s*[/\-.]\s*\d{2,4})?$/i.exec(text.trim());
+  if (!m) return null;
+  const day = Number(m[1]);
+  const month = Number(m[2]);
+  const days = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  if (month < 1 || month > 12 || day < 1 || day > days[month - 1]) return null;
+  return `${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
 /** A fresh 6-digit alert link code. */

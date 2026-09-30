@@ -50,6 +50,7 @@ export const saleSchema = z.object({
     received: money.nullable(),
     change: money.nullable(),
     ref: z.string().max(100).nullable(),
+    slipRef: z.string().max(64).nullable().optional(),
   }),
   // true when synced right away (the kitchen should still cook it)
   live: z.boolean(),

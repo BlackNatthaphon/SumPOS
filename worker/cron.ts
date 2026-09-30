@@ -1,6 +1,7 @@
 // Scheduled jobs (Cron Triggers, see wrangler.jsonc):
 //   "0 23 * * *"  06:00 Bangkok — database backup to R2 + yesterday's sales summary on LINE
-//   "0 2 * * *"   09:00 Bangkok — subscription expiry reminders (shop + platform owner)
+//   "0 2 * * *"   09:00 Bangkok — subscription expiry reminders (shop + platform owner),
+//                 LINE win-back and birthday coupons
 import { drizzle } from "drizzle-orm/d1";
 import { and, desc, eq, gte, isNotNull, lt, ne, sql } from "drizzle-orm";
 import * as schema from "../db/schema";
@@ -9,6 +10,8 @@ import { formatMoney } from "../shared/money";
 import { bkkIsoDate, bkkStartOfDay, DAY_MS } from "../shared/time";
 import type { DB, Env } from "./env";
 import { pushLine, sendPlatformLine } from "./lib/line";
+import { runMarketing } from "./services/marketing";
+import { aiEnabled, salesTips } from "./lib/ai";
 
 export const BACKUP_PREFIX = "backups/";
 const KEEP_BACKUP_DAYS = 30;
@@ -19,11 +22,13 @@ const PAGE = 1000;
 export async function runScheduled(env: Env, cron: string, now = Date.now()) {
   const db = drizzle(env.DB, { schema });
   if (cron === "0 2 * * *") {
-    await expiryReminders(db, env, now);
+    const results = await Promise.allSettled([expiryReminders(db, env, now), runMarketing(db, now)]);
+    const failed = results.find((r) => r.status === "rejected");
+    if (failed) throw (failed as PromiseRejectedResult).reason;
     return;
   }
   // run both even if one fails; report the first error so the cron shows as failed
-  const results = await Promise.allSettled([backupDatabase(env, now), dailySummaries(db, now)]);
+  const results = await Promise.allSettled([backupDatabase(env, now), dailySummaries(db, now, env)]);
   const failed = results.find((r) => r.status === "rejected");
   if (failed) throw (failed as PromiseRejectedResult).reason;
 }
@@ -82,7 +87,7 @@ export async function backupDatabase(env: Env, now = Date.now()) {
 
 // ───────────── Daily sales summary ─────────────
 
-async function dailySummaries(db: DB, now: number) {
+async function dailySummaries(db: DB, now: number, env: Env) {
   const end = bkkStartOfDay(now);
   const start = end - DAY_MS;
   const shops = await db
@@ -96,8 +101,13 @@ async function dailySummaries(db: DB, now: number) {
     if (!s.lineToken || !s.lineTargets.length || !s.lineEvents.includes("daily_summary")) continue;
     if (shop.paidUntil < start) continue;
     try {
-      const text = await summaryText(db, shop.id, s.language, start, end);
+      let text = await summaryText(db, shop.id, s.language, start, end);
       if (!text) continue;
+      if (s.aiTipsEnabled && aiEnabled(env)) {
+        // a failed AI call never holds back the summary itself
+        const tips = await salesTips(env, s.language, await tipsFacts(db, shop.id, end)).catch((e) => (console.warn("AI tips failed", shop.id, e), ""));
+        if (tips) text += `\n💡 ${translate(s.language, "คำแนะนำจาก AI")}\n${tips}`;
+      }
       const res = await pushLine(s.lineToken, s.lineTargets, `[${s.shopName}] ${text}`);
       if (res.error) console.warn("daily summary LINE failed", shop.id, res.error);
     } catch (e) {
@@ -146,6 +156,40 @@ export async function summaryText(db: DB, tenantId: string, lang: "th" | "en", s
     ...(top.length ? [L("ขายดี: {0}", top.map((x) => `${x.name} ×${x.qty}`).join(", "))] : []),
   ];
   return lines.join("\n");
+}
+
+/** Last 7 days in plain text for the AI: sales per weekday, best/worst sellers, low stock. */
+async function tipsFacts(db: DB, tenantId: string, end: number) {
+  const start = end - 7 * DAY_MS;
+  const o = schema.orders;
+  const paid = and(eq(o.tenantId, tenantId), eq(o.status, "paid"), gte(o.paidAt, start), lt(o.paidAt, end));
+  const bkkDay = sql<string>`strftime('%Y-%m-%d %w', (${o.paidAt} + ${7 * 3600 * 1000}) / 1000, 'unixepoch')`;
+  const bkkHour = sql<string>`strftime('%H', (${o.paidAt} + ${7 * 3600 * 1000}) / 1000, 'unixepoch')`;
+  const [days, hours, items, low] = await db.batch([
+    db.select({ day: bkkDay, n: sql<number>`count(*)`, total: sql<number>`sum(${o.total})` }).from(o).where(paid).groupBy(bkkDay),
+    db.select({ hour: bkkHour, n: sql<number>`count(*)` }).from(o).where(paid).groupBy(bkkHour),
+    db
+      .select({ name: schema.orderItems.name, qty: sql<number>`sum(${schema.orderItems.qty})`, amount: sql<number>`sum(${schema.orderItems.lineTotal})` })
+      .from(schema.orderItems)
+      .innerJoin(o, eq(o.id, schema.orderItems.orderId))
+      .where(and(paid, ne(schema.orderItems.kitchenStatus, "void")))
+      .groupBy(schema.orderItems.productId)
+      .orderBy(desc(sql`sum(${schema.orderItems.qty})`)),
+    db
+      .select({ name: schema.ingredients.name, qty: schema.stockLevels.qty, min: schema.ingredients.minLevel, unit: schema.ingredients.unit })
+      .from(schema.ingredients)
+      .innerJoin(schema.stockLevels, eq(schema.stockLevels.ingredientId, schema.ingredients.id))
+      .where(and(eq(schema.ingredients.tenantId, tenantId), sql`${schema.stockLevels.qty} <= ${schema.ingredients.minLevel} * 1.5`, sql`${schema.ingredients.minLevel} > 0`)),
+  ]);
+  const weekday = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const baht = (s: unknown) => Math.round(Number(s ?? 0) / 100);
+  return [
+    "Sales per day (date weekday: bills, baht): " + days.map((d) => `${d.day.slice(5, 10)} ${weekday[Number(d.day.slice(11))]}: ${d.n}, ${baht(d.total)}`).join("; "),
+    "Bills per hour: " + hours.map((h) => `${h.hour}h ${h.n}`).join(", "),
+    "Top items (qty, baht): " + items.slice(0, 5).map((i) => `${i.name} ${i.qty}, ${baht(i.amount)}`).join("; "),
+    "Slowest items: " + items.slice(-3).map((i) => `${i.name} ${i.qty}`).join("; "),
+    low.length ? "Stock near/below minimum: " + low.map((l) => `${l.name} ${Math.round(l.qty)}/${l.min} ${l.unit}`).join("; ") : "Stock: fine",
+  ].join("\n");
 }
 
 // ───────────── Expiry reminders ─────────────

@@ -10,6 +10,7 @@ import { BranchSwitch } from "../../components/BranchSwitch";
 import { Badge, Button, Empty, Modal } from "../../components/ui";
 import { t } from "../../lib/i18n";
 import { PREF_LABEL, usePref } from "../../lib/print";
+import { TimeClockButton } from "../../components/TimeClock";
 
 export function PosHeader({ connected, children }: { connected: boolean; children?: ReactNode }) {
   const { data: tenant } = useTenant();
@@ -28,6 +29,7 @@ export function PosHeader({ connected, children }: { connected: boolean; childre
       <SyncBadge />
       <BranchSwitch />
       <div className="flex min-w-0 flex-1 items-center gap-2">{children}</div>
+      <TimeClockButton />
       <DeviceSettings />
       <UserMenu />
     </header>
@@ -39,6 +41,7 @@ function DeviceSettings() {
   const [open, setOpen] = useState(false);
   const [kitchen, setKitchen] = usePref("printKitchen");
   const [receipt, setReceipt] = usePref("autoPrintReceipt");
+  const [display, setDisplay] = usePref("customerDisplay");
   return (
     <>
       <button onClick={() => setOpen(true)} className="shrink-0 rounded-lg p-2 hover:bg-surface-2" aria-label={t("ตั้งค่าเครื่องนี้")} title={t("ตั้งค่าเครื่องนี้")}>
@@ -49,6 +52,7 @@ function DeviceSettings() {
           {([
             [kitchen, setKitchen, PREF_LABEL.printKitchen],
             [receipt, setReceipt, PREF_LABEL.autoPrintReceipt],
+            [display, setDisplay, PREF_LABEL.customerDisplay],
           ] as const).map(([v, set, label]) => (
             <label key={label} className="flex items-center gap-3">
               <input type="checkbox" className="h-5 w-5 accent-brand" checked={v} onChange={(e) => set(e.target.checked)} />

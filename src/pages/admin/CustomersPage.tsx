@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
-import { t } from "../../lib/i18n";
+import { LOCALE, t } from "../../lib/i18n";
 import { useCan } from "../../lib/auth";
 import { useSettings } from "../../lib/queries";
 import { baht, fmtDateTime } from "../../lib/format";
 import { csvBaht, downloadCsv } from "../../lib/csv";
 import type { Customer } from "../../lib/types";
-import { Button, Empty, ErrorText, Field, Input, Modal, PageHeader } from "../../components/ui";
+import { Button, Empty, ErrorText, Field, Input, Modal, PageHeader, Select } from "../../components/ui";
 import { LineJoinCard } from "../../components/LineJoinQr";
 
 export function CustomersPage() {
@@ -92,14 +92,22 @@ export function CustomersPage() {
 function CustomerForm({ customer, onClose }: { customer: Customer; onClose: () => void }) {
   const qc = useQueryClient();
   const can = useCan();
-  const [f, setF] = useState({ phone: customer.phone, name: customer.name ?? "", note: customer.note ?? "" });
+  const [f, setF] = useState({
+    phone: customer.phone,
+    name: customer.name ?? "",
+    note: customer.note ?? "",
+    // "MM-DD" stored; edited as day / month
+    bdDay: customer.birthday ? String(Number(customer.birthday.slice(3))) : "",
+    bdMonth: customer.birthday ? String(Number(customer.birthday.slice(0, 2))) : "",
+  });
+  const birthday = f.bdDay && f.bdMonth ? `${f.bdMonth.padStart(2, "0")}-${f.bdDay.padStart(2, "0")}` : null;
   const [delta, setDelta] = useState("");
   const done = () => {
     qc.invalidateQueries({ queryKey: ["customers"] });
     onClose();
   };
   const save = useMutation({
-    mutationFn: () => api.put(`/customers/${customer.id}`, { phone: f.phone, name: f.name.trim() || null, note: f.note.trim() || null }),
+    mutationFn: () => api.put(`/customers/${customer.id}`, { phone: f.phone, name: f.name.trim() || null, note: f.note.trim() || null, birthday }),
     onSuccess: done,
   });
   const adjust = useMutation({ mutationFn: () => api.post(`/customers/${customer.id}/points`, { delta: Number(delta) }), onSuccess: done });
@@ -121,6 +129,19 @@ function CustomerForm({ customer, onClose }: { customer: Customer; onClose: () =
         </Field>
         <Field label={t("หมายเหตุ")}>
           <Input value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder={t("เช่น แพ้ถั่ว")} />
+        </Field>
+        <Field label={t("วันเกิด (วัน / เดือน)")}>
+          <div className="flex gap-2">
+            <Input type="number" min={1} max={31} placeholder={t("วัน")} value={f.bdDay} onChange={(e) => setF({ ...f, bdDay: e.target.value })} />
+            <Select value={f.bdMonth} onChange={(e) => setF({ ...f, bdMonth: e.target.value })}>
+              <option value="">{t("— เดือน —")}</option>
+              {Array.from({ length: 12 }, (_, i) => (
+                <option key={i} value={i + 1}>
+                  {new Intl.DateTimeFormat(LOCALE, { month: "long", timeZone: "UTC" }).format(Date.UTC(2000, i, 1))}
+                </option>
+              ))}
+            </Select>
+          </div>
         </Field>
         <ErrorText error={save.error} />
         <Button type="submit" className="w-full" loading={save.isPending}>

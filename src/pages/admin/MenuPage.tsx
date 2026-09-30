@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toSatang } from "../../../shared/money";
 import { api } from "../../lib/api";
-import { useMenu } from "../../lib/queries";
+import { useMenu, useSettings } from "../../lib/queries";
 import { baht } from "../../lib/format";
 import type { Category, ModifierGroup, Product } from "../../lib/types";
 import { Badge, Button, cx, Empty, ErrorText, Field, Input, Modal, PageHeader, Select } from "../../components/ui";
@@ -30,7 +30,19 @@ export function MenuPage() {
   const [editProduct, setEditProduct] = useState<Product | "new" | null>(null);
   const [editCategory, setEditCategory] = useState<Category | "new" | null>(null);
   const [editGroup, setEditGroup] = useState<ModifierGroup | "new" | null>(null);
-  const [importing, setImporting] = useState(false);
+  // false = closed; a string opens the import preview with those rows (from the AI photo scan)
+  const [importing, setImporting] = useState<string | false>(false);
+  const { data: settings } = useSettings();
+  const photoRef = useRef<HTMLInputElement>(null);
+  const scan = useMutation({
+    mutationFn: (file: File) => {
+      const fd = new FormData();
+      fd.append("photo", file);
+      return api.post<{ items: { category: string | null; name: string; nameEn: string | null; price: number }[] }>("/menu/scan", fd);
+    },
+    // tab-separated in the template's column order: category, name, English name, price
+    onSuccess: (r) => setImporting(r.items.map((i) => [i.category ?? "", i.name, i.nameEn ?? "", String(i.price)].join("\t")).join("\n")),
+  });
   const qc = useQueryClient();
 
   const addLabel = { products: t("เพิ่มเมนู"), categories: t("เพิ่มหมวดหมู่"), modifiers: t("เพิ่มกลุ่มตัวเลือก") }[tab];
@@ -42,15 +54,35 @@ export function MenuPage() {
         title={t("เมนูอาหาร")}
         actions={
           <>
-            <Button variant="secondary" onClick={() => setImporting(true)}>
+            {settings?.features?.ai && (
+              <>
+                <input
+                  ref={photoRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) scan.mutate(f);
+                    e.target.value = "";
+                  }}
+                />
+                <Button variant="secondary" loading={scan.isPending} onClick={() => photoRef.current?.click()}>
+                  {t("📷 อ่านเมนูจากรูป (AI)")}
+                </Button>
+              </>
+            )}
+            <Button variant="secondary" onClick={() => setImporting("")}>
               {t("นำเข้าจาก Excel")}
             </Button>
             <Button onClick={onAdd}>{addLabel}</Button>
           </>
         }
       />
-      {importing && (
+      <ErrorText error={scan.error} />
+      {importing !== false && (
         <ImportModal
+          initialText={importing}
           title={t("นำเข้าเมนูจาก Excel / CSV")}
           templateName="menu-template.csv"
           endpoint="/menu/import"

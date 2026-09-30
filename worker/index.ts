@@ -27,6 +27,11 @@ import { privacyRoutes } from "./routes/privacy";
 import { runScheduled } from "./cron";
 import { googleRoutes } from "./routes/google";
 import { claimRoutes } from "./routes/claim";
+import { timeClockRoutes } from "./routes/timeclock";
+import { displayRoutes } from "./routes/display";
+import { queuePublicRoutes, queueRoutes } from "./routes/queue";
+import { siteRoutes } from "./routes/site";
+import { slipRoutes } from "./routes/slip";
 
 export { KitchenHub } from "./kitchen-hub";
 
@@ -53,6 +58,12 @@ const tenantApi = new Hono<AppEnv>()
   .route("/promotions", promotionRoutes)
   .route("/privacy", privacyRoutes)
   .route("/claim", claimRoutes)
+  .route("/timeclock", timeClockRoutes)
+  .route("/display", displayRoutes)
+  .route("/queue-public", queuePublicRoutes)
+  .route("/queue", queueRoutes)
+  .route("/site", siteRoutes)
+  .route("/slip", slipRoutes)
   .route("/line", shopLineWebhook);
 
 const app = new Hono<AppEnv>()

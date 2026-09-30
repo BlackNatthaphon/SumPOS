@@ -7,7 +7,7 @@ import { applyTheme } from "../../lib/theme";
 import { APP_BASE, TENANT_SLUG } from "../../lib/tenant";
 import { fmtDateTime } from "../../lib/format";
 import { LineWebhookStatus } from "../../components/LineWebhookStatus";
-import type { Settings } from "../../lib/types";
+import type { Promotion, Settings } from "../../lib/types";
 import { Button, Card, cx, ErrorText, Field, Input, PageHeader, Select } from "../../components/ui";
 import { t } from "../../lib/i18n";
 
@@ -44,7 +44,7 @@ function SettingsForm({ initial }: { initial: Settings }) {
   const save = useMutation({
     mutationFn: () => {
       // only the editable fields; the rest of the settings payload is read-only info
-      const { logoUrl: _logo, lineLinkCode: _c, lineAddFriendUrl: _u, lineWebhookStatus: _w, ...rest } = f;
+      const { logoUrl: _logo, lineLinkCode: _c, lineAddFriendUrl: _u, lineWebhookStatus: _w, features: _f, ...rest } = f;
       const nullIfEmpty = (s: string | null) => (s?.trim() ? s.trim() : null);
       return api.put("/settings", {
         ...rest,
@@ -249,6 +249,41 @@ function SettingsForm({ initial }: { initial: Settings }) {
           )}
         </Section>
         <StampSettings f={f} set={set} />
+        <MarketingSettings f={f} set={set} />
+        <Section title={t("เว็บไซต์ร้าน")} desc={t("หน้าเว็บฟรีของร้านที่ {0}{1} — เมนู ราคา เวลาเปิด แผนที่ ปุ่มแอด LINE และรับบัตรคิว", location.host, APP_BASE)}>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" className="h-4 w-4 accent-brand" checked={f.siteEnabled} onChange={(e) => set("siteEnabled", e.target.checked)} />
+            {t("เปิดหน้าเว็บไซต์ร้าน")}
+          </label>
+          <Field label={t("แนะนำร้าน")}>
+            <textarea
+              rows={3}
+              maxLength={1000}
+              value={f.siteAbout ?? ""}
+              onChange={(e) => set("siteAbout", e.target.value)}
+              placeholder={t("เช่น คาเฟ่เล็กๆ กาแฟคั่วเอง ขนมโฮมเมด")}
+              className="w-full rounded-lg border border-line bg-surface px-3 py-2"
+            />
+          </Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label={t("เวลาเปิด-ปิด")}>
+              <textarea
+                rows={2}
+                maxLength={300}
+                value={f.siteHours ?? ""}
+                onChange={(e) => set("siteHours", e.target.value)}
+                placeholder={t("ทุกวัน 08:00–18:00 (หยุดวันจันทร์)")}
+                className="w-full rounded-lg border border-line bg-surface px-3 py-2"
+              />
+            </Field>
+            <Field label={t("ลิงก์ Google Maps")}>
+              <Input type="url" value={f.siteMapUrl ?? ""} onChange={(e) => set("siteMapUrl", e.target.value)} placeholder="https://maps.app.goo.gl/…" />
+            </Field>
+          </div>
+          <a href={`${APP_BASE}/`} target="_blank" rel="noreferrer" className="text-sm text-brand underline">
+            {t("เปิดดูหน้าเว็บไซต์ร้าน ↗")}
+          </a>
+        </Section>
       </div>
 
       <div className="sticky bottom-0 mt-6 flex items-center justify-end gap-3 border-t border-line bg-bg py-3">
@@ -307,6 +342,60 @@ function StampSettings({ f, set }: { f: Settings; set: <K extends keyof Settings
           </div>
         </>
       )}
+    </Section>
+  );
+}
+
+/** Automatic LINE coupons (win-back, birthday) and the review request. */
+function MarketingSettings({ f, set }: { f: Settings; set: <K extends keyof Settings>(k: K, v: Settings[K]) => void }) {
+  const { data: promos } = useQuery({ queryKey: ["promotions"], queryFn: () => api.get<{ promotions: Promotion[] }>("/promotions").then((r) => r.promotions) });
+  const coupons = (promos ?? []).filter((p) => p.code && p.active);
+  const CouponSelect = ({ value, onChange }: { value: string | null; onChange: (v: string | null) => void }) => (
+    <Select value={value ?? ""} onChange={(e) => onChange(e.target.value || null)}>
+      <option value="">{t("— เลือกคูปอง —")}</option>
+      {coupons.map((p) => (
+        <option key={p.id} value={p.id}>
+          {p.code} · {p.name}
+        </option>
+      ))}
+    </Select>
+  );
+  return (
+    <Section title={t("การตลาดอัตโนมัติผ่าน LINE")} desc={t("ส่งคูปองให้สมาชิกที่สมัครผ่าน LINE อัตโนมัติทุกเช้า 9 โมง — สร้างคูปอง (โปรโมชันที่มีโค้ด) ได้ที่หน้า “โปรโมชัน / คูปอง”")}>
+      {!coupons.length && <p className="rounded-lg bg-warn/15 p-2 text-sm">{t("ยังไม่มีคูปอง — สร้างโปรโมชันที่มีโค้ดก่อน เช่น COMEBACK ลด 20 บาท")}</p>}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-2">
+          <label className="flex items-center gap-2 font-medium">
+            <input type="checkbox" className="h-4 w-4 accent-brand" checked={f.winbackEnabled} onChange={(e) => set("winbackEnabled", e.target.checked)} />
+            {t("ดึงลูกค้าที่หายไปกลับมา")}
+          </label>
+          <Field label={t("ไม่ได้มาเกิน (วัน)")}>
+            <Input type="number" min={7} max={365} disabled={!f.winbackEnabled} value={f.winbackDays} onChange={(e) => set("winbackDays", Math.max(7, Math.round(Number(e.target.value))))} />
+          </Field>
+          <Field label={t("คูปองที่ส่ง")}>
+            <CouponSelect value={f.winbackPromotionId} onChange={(v) => set("winbackPromotionId", v)} />
+          </Field>
+        </div>
+        <div className="space-y-2">
+          <label className="flex items-center gap-2 font-medium">
+            <input type="checkbox" className="h-4 w-4 accent-brand" checked={f.birthdayEnabled} onChange={(e) => set("birthdayEnabled", e.target.checked)} />
+            {t("ของขวัญวันเกิด")}
+          </label>
+          <p className="text-xs text-muted">{t("บอทจะถามวันเกิดตอนสมัคร — ส่งคูปองเช้าวันเกิด ปีละครั้ง")}</p>
+          <Field label={t("คูปองที่ส่ง")}>
+            <CouponSelect value={f.birthdayPromotionId} onChange={(v) => set("birthdayPromotionId", v)} />
+          </Field>
+        </div>
+      </div>
+      {f.features?.ai && (
+        <label className="flex items-center gap-2">
+          <input type="checkbox" className="h-4 w-4 accent-brand" checked={f.aiTipsEnabled} onChange={(e) => set("aiTipsEnabled", e.target.checked)} />
+          {t("💡 เพิ่มคำแนะนำจาก AI ในสรุปยอดทุกเช้า (จากยอดขาย 7 วันล่าสุด)")}
+        </label>
+      )}
+      <Field label={t("ลิงก์รีวิว Google Maps (ไม่บังคับ)")} hint={t("แนบไปกับข้อความขอบคุณหลังชำระเงิน ครั้งแรกและทุกครั้งที่ 5 — ช่วยให้ร้านติดอันดับ Google")}>
+        <Input type="url" value={f.reviewUrl ?? ""} onChange={(e) => set("reviewUrl", e.target.value)} placeholder="https://g.page/r/…/review" />
+      </Field>
     </Section>
   );
 }

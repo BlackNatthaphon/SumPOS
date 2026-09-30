@@ -1,7 +1,11 @@
 import { DurableObject } from "cloudflare:workers";
 import type { Env } from "./env";
 
-export type KitchenEvent = { type: "orders"; orderId?: string } | { type: "items"; orderId: string };
+export type KitchenEvent =
+  | { type: "orders"; orderId?: string }
+  | { type: "items"; orderId: string }
+  // what the customer-facing screen shows (sent by the POS device driving it)
+  | { type: "display"; state: unknown };
 
 /**
  * One instance per tenant branch. POS/KDS screens hold a WebSocket here and refetch

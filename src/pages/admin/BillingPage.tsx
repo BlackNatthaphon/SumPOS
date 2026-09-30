@@ -13,6 +13,43 @@ const DAY = 86_400_000;
 const dateFmt = new Intl.DateTimeFormat(LOCALE, { dateStyle: "long", timeZone: "Asia/Bangkok" });
 const SUB_STATUS = { pending: [t("รอตรวจสอบ"), "warn"], approved: [t("สำเร็จ"), "ok"], rejected: [t("ไม่ผ่าน"), "danger"] } as const;
 
+/** "Invite a shop": both get a free month when the invited shop makes its first payment. */
+function ReferralCard({ referral }: { referral: NonNullable<Billing["referral"]> }) {
+  const [copied, setCopied] = useState(false);
+  const rewarded = referral.shops.filter((s) => s.rewardedAt).length;
+  return (
+    <Card className="mb-6 space-y-3 border-brand/40 bg-brand/5">
+      <div>
+        <div className="font-semibold">{t("🎁 ชวนร้านเพื่อนมาใช้ รับฟรี 1 เดือนทั้งสองร้าน")}</div>
+        <p className="text-sm text-muted">{t("ส่งลิงก์นี้ให้ร้านอื่น เมื่อร้านนั้นต่ออายุแบบชำระเงินครั้งแรก ทั้งคุณและร้านนั้นได้ใช้ฟรีเพิ่ม 1 เดือน")}</p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <code className="min-w-0 flex-1 truncate rounded-lg bg-surface px-3 py-2 text-sm">{referral.url}</code>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={async () => {
+            await navigator.clipboard?.writeText(referral.url).catch(() => {});
+            setCopied(true);
+            setTimeout(() => setCopied(false), 2000);
+          }}
+        >
+          {copied ? t("คัดลอกแล้ว ✓") : t("คัดลอกลิงก์")}
+        </Button>
+        <a
+          className="inline-flex h-8 items-center rounded-lg bg-[#06c755] px-3 text-sm font-medium text-white"
+          href={`https://line.me/R/msg/text/?${encodeURIComponent(t("ลองใช้ระบบ POS ร้านอาหารตัวนี้ดู ใช้ง่ายมาก ทดลองฟรี 14 วัน 👉 {0}", referral.url))}`}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {t("แชร์ทาง LINE")}
+        </a>
+      </div>
+      <p className="text-sm">{t("ชวนแล้ว {0} ร้าน · ได้รับฟรีแล้ว {1} เดือน", referral.shops.length, rewarded)}</p>
+    </Card>
+  );
+}
+
 export function BillingPage() {
   const qc = useQueryClient();
   const { data: b } = useQuery({ queryKey: ["billing"], queryFn: () => api.get<Billing>("/billing") });
@@ -53,6 +90,7 @@ export function BillingPage() {
   return (
     <>
       <PageHeader title={t("แพ็กเกจ / ต่ออายุ")} />
+      {b.referral && <ReferralCard referral={b.referral} />}
 
       <Card className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>

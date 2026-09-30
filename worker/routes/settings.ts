@@ -14,6 +14,8 @@ import { googleEnabled } from "./google";
 import { webhookStatusKey, type WebhookStatus } from "./line";
 import { getLinkCode } from "../services/line-bot";
 import { addFriendUrl } from "../../shared/line-bot";
+import { slipEnabled } from "../lib/slip";
+import { aiEnabled } from "../lib/ai";
 
 const LOGO_TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
 const MAX_LOGO_BYTES = 2 * 1024 * 1024;
@@ -63,6 +65,8 @@ export const settingsRoutes = new Hono<AppEnv>()
         // staff type this into LINE to receive alerts (customers chatting never do)
         lineLinkCode: lineToken ? await getLinkCode(c.env, c.var.tenant!.id) : null,
         lineAddFriendUrl: s.lineBasicId ? addFriendUrl(s.lineBasicId) : null,
+        // platform features switched on by secrets (buttons hidden otherwise)
+        features: { slipVerify: slipEnabled(c.env), ai: aiEnabled(c.env) },
       },
     });
   })

@@ -34,6 +34,12 @@ describe("parseCommand", () => {
     expect(orderStage(["served", "void"])).toBe("done");
   });
 
+  it("reads a birthday as day/month", () => {
+    expect(parseCommand("วันเกิด 15/8")).toEqual({ kind: "birthday", mmdd: "08-15" });
+    expect(parseCommand("29-02-1996")).toEqual({ kind: "birthday", mmdd: "02-29" });
+    expect(parseCommand("31/04")).toEqual({ kind: "help" });
+  });
+
   it("falls back to help", () => {
     expect(parseCommand("สวัสดีครับ")).toEqual({ kind: "help" });
     expect(parseCommand("12345")).toEqual({ kind: "help" });

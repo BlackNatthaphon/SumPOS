@@ -36,7 +36,7 @@ export const billingRoutes = new Hono<AppEnv>()
   .get("/", async (c) => {
     const tenant = c.var.tenant!;
     const db = c.var.db;
-    const [plan, plans, history, payment] = await Promise.all([
+    const [plan, plans, history, payment, referred] = await Promise.all([
       tenantPlan(db, tenant),
       db.select().from(schema.plans).where(eq(schema.plans.active, true)).orderBy(asc(schema.plans.priceMonthly)),
       db
@@ -46,8 +46,22 @@ export const billingRoutes = new Hono<AppEnv>()
         .orderBy(desc(schema.subscriptions.createdAt))
         .limit(24),
       getPlatformPayment(db),
+      db
+        .select({ name: schema.tenants.name, rewardedAt: schema.tenants.referralRewardedAt, createdAt: schema.tenants.createdAt })
+        .from(schema.tenants)
+        .where(eq(schema.tenants.referredBy, tenant.id))
+        .orderBy(desc(schema.tenants.createdAt)),
     ]);
-    return c.json({ status: tenant.status, paidUntil: tenant.paidUntil, plan, plans, history, payment });
+    return c.json({
+      status: tenant.status,
+      paidUntil: tenant.paidUntil,
+      plan,
+      plans,
+      history,
+      payment,
+      // "invite a shop": both get a free month when the invited shop first pays
+      referral: { url: `${new URL(c.req.url).origin}/?ref=${tenant.slug}`, shops: referred },
+    });
   })
 
   .post("/renew", async (c) => {

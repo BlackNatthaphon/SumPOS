@@ -143,6 +143,17 @@ export async function handleShopEvents(c: Context<AppEnv>, s: Settings, events: 
       reply(e, L("รับทราบ จะแจ้งทาง LINE เมื่อออเดอร์ #{0} พร้อมรับ 🔔", order.orderNo));
       continue;
     }
+    // "tell me when it's my turn" for the walk-in queue
+    if (cmd.kind === "queue" && isUser) {
+      const entry = await db.query.queueEntries.findFirst({ where: and(eq(schema.queueEntries.tenantId, tenantId), eq(schema.queueEntries.token, cmd.token)) });
+      if (!entry || entry.status === "cancelled" || entry.status === "seated") {
+        reply(e, L("ไม่พบคิวนี้ หรือคิวจบไปแล้ว"));
+        continue;
+      }
+      await db.update(schema.queueEntries).set({ lineUserId: id }).where(eq(schema.queueEntries.id, entry.id));
+      reply(e, entry.status === "called" ? L("📣 ถึงคิว {0} แล้ว เชิญที่หน้าร้านได้เลย", entry.queueNo) : L("รับทราบ คิว {0} — จะแจ้งทาง LINE เมื่อถึงคิว 🔔", entry.queueNo));
+      continue;
+    }
     // members: one-to-one chats only, and only when the shop runs a points/stamp programme
     if (!isUser || (!s.loyaltyEnabled && !s.stampEnabled)) continue;
     const mine = await db.query.customers.findFirst({ where: and(eq(schema.customers.tenantId, tenantId), eq(schema.customers.lineUserId, id)) });
@@ -175,12 +186,24 @@ export async function handleShopEvents(c: Context<AppEnv>, s: Settings, events: 
         .set({ lineUserId: id, ...(!member.name && name ? { name } : {}) })
         .where(eq(schema.customers.id, member.id));
       const pending = await c.env.KV.get(pendingKey(tenantId, id));
+      // a birthday gift needs the date — ask once, right after joining
+      const askBirthday = s.birthdayEnabled && !member.birthday ? "\n" + L("🎂 พิมพ์วันเกิด (วัน/เดือน เช่น 15/08) เพื่อรับของขวัญเดือนเกิด") : "";
       if (pending) {
         await c.env.KV.delete(pendingKey(tenantId, id));
-        reply(e, L("สมัครสมาชิก {0} เรียบร้อย ✅", s.shopName) + "\n" + (await claimText(member.id, pending)));
+        reply(e, L("สมัครสมาชิก {0} เรียบร้อย ✅", s.shopName) + "\n" + (await claimText(member.id, pending)) + askBirthday);
       } else {
-        reply(e, L("สมัครสมาชิก {0} เรียบร้อย ✅", s.shopName) + "\n" + pointsText(s, member) + "\n" + L("แจ้งเบอร์ {0} ตอนชำระเงินเพื่อสะสมแต้ม", cmd.phone));
+        reply(e, L("สมัครสมาชิก {0} เรียบร้อย ✅", s.shopName) + "\n" + pointsText(s, member) + "\n" + L("แจ้งเบอร์ {0} ตอนชำระเงินเพื่อสะสมแต้ม", cmd.phone) + askBirthday);
       }
+      continue;
+    }
+    if (cmd.kind === "birthday") {
+      if (!mine) {
+        reply(e, L("ยังไม่ได้เป็นสมาชิก — พิมพ์เบอร์โทรเพื่อสมัคร"));
+        continue;
+      }
+      await db.update(schema.customers).set({ birthday: cmd.mmdd }).where(eq(schema.customers.id, mine.id));
+      const [mm, dd] = cmd.mmdd.split("-").map(Number);
+      reply(e, L("บันทึกวันเกิด {0}/{1} แล้ว 🎂 รอรับของขวัญเดือนเกิดนะ", dd, mm));
       continue;
     }
     if (cmd.kind === "points") {
@@ -248,6 +271,8 @@ export function pushMemberPoints(c: Context<AppEnv>, customerId: string | null, 
       L("ขอบคุณที่ใช้บริการ {0} 🙏", s.shopName),
       ...(s.loyaltyEnabled ? [L("ได้รับ +{0} แต้ม · คงเหลือ {1} แต้ม", earned, member.points.toLocaleString("en-US"))] : []),
       ...(s.stampEnabled ? [stampText(s, member)] : []),
+      // ask for a review on the first visit and every 5th after that (not every time)
+      ...(s.reviewUrl && (member.visits === 1 || member.visits % 5 === 0) ? [L("ชอบร้านเราไหม? ช่วยรีวิวให้หน่อยนะ ⭐ {0}", s.reviewUrl)] : []),
     ].join("\n");
     const res = await pushLine(s.lineToken, [member.lineUserId], text);
     if (res.error) console.warn("member points push failed", res.error);

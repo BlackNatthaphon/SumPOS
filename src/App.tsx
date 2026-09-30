@@ -27,6 +27,11 @@ import { BranchesPage } from "./pages/admin/BranchesPage";
 import { QrOrderPage } from "./pages/qr/QrOrderPage";
 import { ClaimPage } from "./pages/qr/ClaimPage";
 import { QueuePage } from "./pages/kds/QueuePage";
+import { DisplayPage } from "./pages/pos/DisplayPage";
+import { TimeClockPage } from "./pages/admin/TimeClockPage";
+import { QueueDeskPage } from "./pages/admin/QueueDeskPage";
+import { JoinQueuePage } from "./pages/qr/JoinQueuePage";
+import { ShopSitePage } from "./pages/qr/ShopSitePage";
 import { PromotionsPage } from "./pages/admin/PromotionsPage";
 import { PrivacyPage } from "./pages/platform/PrivacyPage";
 import { BackupsPage } from "./pages/platform/BackupsPage";
@@ -78,6 +83,9 @@ export function App() {
 
   return (
     <Routes>
+      <Route path="/" element={<ShopSitePage />} />
+      <Route path="/q" element={<JoinQueuePage />} />
+      <Route path="/q/:token" element={<JoinQueuePage />} />
       <Route path="/login" element={<Login />} />
       <Route path="/t/:token" element={<QrOrderPage />} />
       <Route path="/c/:token" element={<ClaimPage />} />
@@ -87,6 +95,7 @@ export function App() {
       <Route path="/pos/quick" element={<RequireAuth perm="pos"><QuickSalePage /></RequireAuth>} />
       <Route path="/kds" element={<RequireAuth perm="kds"><KdsPage /></RequireAuth>} />
       <Route path="/queue" element={<RequireAuth perm="kds"><QueuePage /></RequireAuth>} />
+      <Route path="/display" element={<RequireAuth perm="pos"><DisplayPage /></RequireAuth>} />
       <Route path="/admin" element={<RequireAuth><AdminLayout /></RequireAuth>}>
         <Route index element={<Dashboard />} />
         <Route path="orders" element={<RequireAuth perm="pos"><OrdersPage /></RequireAuth>} />
@@ -104,6 +113,8 @@ export function App() {
         <Route path="customers" element={<RequireAuth perm="pos"><CustomersPage /></RequireAuth>} />
         <Route path="branches" element={<RequireAuth perm="settings.manage"><BranchesPage /></RequireAuth>} />
         <Route path="promotions" element={<RequireAuth perm="menu.manage"><PromotionsPage /></RequireAuth>} />
+        <Route path="timeclock" element={<RequireAuth perm="users.manage"><TimeClockPage /></RequireAuth>} />
+        <Route path="queue-desk" element={<RequireAuth perm="pos"><QueueDeskPage /></RequireAuth>} />
       </Route>
       <Route path="*" element={<Navigate to="/admin" replace />} />
     </Routes>

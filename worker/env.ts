@@ -14,6 +14,11 @@ export interface Env {
   /** Google sign-in (secrets); the button is hidden when unset */
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
+  /** AI features (menu photo, sales tips); hidden when unset */
+  ANTHROPIC_API_KEY?: string;
+  /** PromptPay slip verification (SlipOK); hidden when unset */
+  SLIPOK_API_KEY?: string;
+  SLIPOK_BRANCH_ID?: string;
 }
 
 export type DB = DrizzleD1Database<typeof schema>;

@@ -20,10 +20,31 @@ const FEATURES = [
   [t("ร้านของคุณ แบรนด์ของคุณ"), t("เปลี่ยนโลโก้ สีธีม ชื่อร้าน ได้เอง")],
 ];
 
+const REF_KEY = "pos-ref";
+
+/** ?ref=shop from an invite link, kept across the Google sign-in round trip. */
+function rememberReferral(ref: string | null) {
+  if (!ref) return;
+  try {
+    localStorage.setItem(REF_KEY, ref.toLowerCase().slice(0, 40));
+  } catch {
+    // storage unavailable: the referral is only kept for this page view
+  }
+}
+
+function referralCode() {
+  try {
+    return localStorage.getItem(REF_KEY) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9-]/g, "");
 
 export function Landing() {
   const [params] = useSearchParams();
+  rememberReferral(params.get("ref"));
   const ticket = params.get("google");
   const error = params.get("error");
 
@@ -82,7 +103,7 @@ function EmailSignup() {
   const { data: google } = useQuery({ queryKey: ["google-config"], queryFn: () => api.get<{ enabled: boolean }>("/platform/google/config") });
 
   const signup = useMutation({
-    mutationFn: () => api.post<{ redirect: string }>("/platform/signup", { ...form, language: LANG }),
+    mutationFn: () => api.post<{ redirect: string }>("/platform/signup", { ...form, language: LANG, ref: referralCode() }),
     onSuccess: (r) => location.assign(r.redirect),
   });
   const submit = (e: FormEvent) => {
@@ -137,7 +158,7 @@ function GoogleSignup({ ticket }: { ticket: string }) {
       api.get<{ profile: { email: string; name: string } | null; shops: { slug: string; name: string }[] }>(`/platform/google/profile?ticket=${encodeURIComponent(ticket)}`),
   });
   const signup = useMutation({
-    mutationFn: () => api.post<{ redirect: string }>("/platform/google/signup", { ticket, shopName, slug, language: LANG }),
+    mutationFn: () => api.post<{ redirect: string }>("/platform/google/signup", { ticket, shopName, slug, language: LANG, ref: referralCode() }),
     onSuccess: (r) => location.assign(r.redirect),
   });
 
