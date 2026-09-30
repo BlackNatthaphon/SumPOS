@@ -30,6 +30,7 @@ const NAV: { to: string; label: string; perm?: Permission; end?: boolean; featur
   { to: "/admin/branches", label: t("สาขา"), perm: "settings.manage" },
   { to: "/admin/settings", label: t("ตั้งค่าร้าน"), perm: "settings.manage" },
   { to: "/admin/billing", label: t("แพ็กเกจ / ต่ออายุ"), perm: "billing.manage" },
+  { to: "/admin/guide", label: t("📖 คู่มือการใช้งาน") },
 ];
 
 const DAY = 86_400_000;
@@ -118,6 +119,9 @@ export function AdminLayout() {
             ☰
           </button>
           <div className="flex-1" />
+          <NavLink to="/admin/guide" className="rounded-lg px-2 py-1 text-sm text-muted hover:bg-surface-2 hover:text-fg" title={t("📖 คู่มือการใช้งาน")}>
+            📖 <span className="hidden sm:inline">{t("คู่มือ")}</span>
+          </NavLink>
           <BranchSwitch />
           <UserMenu />
         </header>

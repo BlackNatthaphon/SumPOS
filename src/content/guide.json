@@ -1,0 +1,775 @@
+{
+  "ui": {
+    "langName": { "th": "ไทย", "en": "English" },
+    "search": { "th": "ค้นหา เช่น แต้ม, สลิป, ของหมด", "en": "Search, e.g. points, slip, sold out" },
+    "noResults": { "th": "ไม่พบหัวข้อที่ค้นหา", "en": "No matching topics" },
+    "locked": { "th": "ต้องอัปเกรดแพ็กเกจ", "en": "Upgrade needed" },
+    "tips": { "th": "เคล็ดลับ", "en": "Tips" },
+    "go": { "th": "ไปที่หน้านี้ →", "en": "Go to this page →" },
+    "plans": { "th": "ดูแพ็กเกจ →", "en": "See plans →" }
+  },
+  "groups": [
+    { "id": "start", "title": { "th": "เริ่มต้นใช้งาน", "en": "Getting started" } },
+    { "id": "front", "title": { "th": "หน้าร้าน (ขายของ)", "en": "Front of house (selling)" } },
+    { "id": "back", "title": { "th": "หลังบ้าน (จัดการร้าน)", "en": "Back office (running the shop)" } },
+    { "id": "customers", "title": { "th": "ลูกค้า & การตลาด", "en": "Customers & marketing" } },
+    { "id": "setup", "title": { "th": "ตั้งค่า & บัญชี", "en": "Setup & account" } }
+  ],
+  "topics": [
+    {
+      "id": "first-day",
+      "group": "start",
+      "icon": "🚀",
+      "path": "/admin",
+      "title": { "th": "เปิดร้านวันแรก ทำอะไรบ้าง", "en": "Your first day: what to set up" },
+      "intro": {
+        "th": "ทำตามลำดับนี้ครั้งเดียว ร้านก็พร้อมขาย (หน้า “ภาพรวม” มีเช็กลิสต์ให้ติ๊กตามด้วย)",
+        "en": "Do these once, in this order, and the shop is ready to sell (the Overview page has the same checklist)."
+      },
+      "steps": {
+        "th": [
+          "ตั้งค่าร้าน → ใส่ชื่อร้าน โลโก้ สีธีม และ PromptPay ID เพื่อรับเงินผ่าน QR",
+          "เมนูอาหาร → สร้างหมวดหมู่ แล้วเพิ่มเมนูพร้อมราคาและรูป (นำเข้าจาก Excel หรือถ่ายรูปป้ายเมนูให้ AI อ่านก็ได้)",
+          "โต๊ะ → เพิ่มโซนและโต๊ะ (ร้านขายกลับบ้านอย่างเดียวข้ามได้)",
+          "พนักงาน → เพิ่มพนักงานพร้อม PIN 4–6 หลักไว้สลับคนที่หน้าร้าน",
+          "เปิดหน้าขาย (POS) → กด “เปิดกะ” ใส่เงินทอนตั้งต้น แล้วเริ่มขายได้เลย"
+        ],
+        "en": [
+          "Shop settings → add the shop name, logo, theme colour and PromptPay ID to take QR payments",
+          "Menu → create categories, then add dishes with prices and photos (import from Excel, or photograph your menu board for the AI to read)",
+          "Tables → add zones and tables (skip this if you only do takeaway)",
+          "Staff → add staff with a 4–6 digit PIN for switching users at the counter",
+          "Open the POS → press “Open shift”, enter the starting cash, and start selling"
+        ]
+      },
+      "tips": {
+        "th": ["เปิดบนแท็บเล็ตแล้วกด “เพิ่มไปยังหน้าจอหลัก” จะใช้งานเหมือนแอป และขายด่วนได้แม้เน็ตหลุด"],
+        "en": ["On a tablet, use “Add to Home Screen”: it then works like an app, and Quick sale keeps working when the internet drops"]
+      }
+    },
+    {
+      "id": "pos",
+      "group": "front",
+      "icon": "🧾",
+      "path": "/pos",
+      "perm": "pos",
+      "title": { "th": "หน้าขาย (POS) — รับออเดอร์โต๊ะ / กลับบ้าน / เดลิเวอรี", "en": "POS: dine-in, takeaway and delivery orders" },
+      "intro": {
+        "th": "หน้าหลักของแคชเชียร์ แสดงผังโต๊ะ บิลที่ยังเปิดอยู่ และปุ่มสร้างออเดอร์ใหม่",
+        "en": "The cashier's main screen: the floor plan, open bills, and buttons to start new orders."
+      },
+      "steps": {
+        "th": [
+          "ทานที่ร้าน: แตะโต๊ะว่าง → เลือกเมนู (เมนูที่มีขนาด/ตัวเลือกจะเด้งให้เลือก) → กด “ส่งครัว”",
+          "กลับบ้าน / เดลิเวอรี: เลือกช่องทางด้านบน → ใส่ชื่อลูกค้าหรือเลขออเดอร์จากแอป → “สร้างออเดอร์”",
+          "เพิ่มหรือลดจำนวนในตะกร้าด้านขวา ถ้าต้องยกเลิกรายการที่ส่งครัวแล้วต้องใส่เหตุผล",
+          "เก็บเงิน: กด “ชำระเงิน” → เลือกเงินสด (ระบบคำนวณเงินทอน), PromptPay (ขึ้น QR ตามยอด) หรือแบ่งจ่ายหลายวิธี",
+          "หลังจ่าย กด “พิมพ์ใบเสร็จ” ใบเสร็จมี QR ให้ลูกค้าสแกนสะสมแต้มและติดตามออเดอร์"
+        ],
+        "en": [
+          "Dine-in: tap a free table → pick dishes (dishes with sizes/options ask for them) → press “Send to kitchen”",
+          "Takeaway / delivery: choose the channel at the top → enter the customer name or the app's order number → “Create order”",
+          "Change quantities in the cart on the right; voiding an item already sent to the kitchen needs a reason",
+          "Take payment: press “Pay” → cash (change is worked out), PromptPay (a QR for the exact amount) or split across methods",
+          "After paying, press “Print receipt”; the receipt QR lets the customer collect points and follow the order"
+        ]
+      },
+      "tips": {
+        "th": [
+          "ปุ่มในบิล: ย้ายโต๊ะ, แยกบิล, รวมบิล, ส่วนลด, ใส่เบอร์สมาชิก, ใช้คูปอง, ขอใบกำกับภาษี",
+          "แท็บ “⭐ เมนูเด่น” รวมเมนูแนะนำและขายดีไว้กดได้เร็ว",
+          "ของหมด: กดปุ่ม “ของหมด” แล้วแตะเมนูนั้น ลูกค้าจะสั่งไม่ได้ทั้งที่ร้านและผ่าน QR แตะอีกครั้งเพื่อเปิดขาย",
+          "โต๊ะที่ขึ้น “QR รอยืนยัน” คือโต๊ะที่ลูกค้าสั่งเองผ่าน QR และรอพนักงานกดส่งครัว"
+        ],
+        "en": [
+          "Bill buttons: move table, split bill, merge bills, discount, member phone, coupon, tax invoice",
+          "The “⭐ Highlights” tab gathers recommended and best-selling dishes for quick tapping",
+          "Sold out: press “Sold out”, then tap the dish; nobody can order it at the counter or by QR. Tap it again to put it back on sale",
+          "Tables showing “QR waiting” have self-orders from customers waiting for staff to send them to the kitchen"
+        ]
+      }
+    },
+    {
+      "id": "quick-sale",
+      "group": "front",
+      "icon": "⚡",
+      "path": "/pos/quick",
+      "perm": "pos",
+      "title": { "th": "ขายด่วน (หน้าเคาน์เตอร์ / ขายได้แม้เน็ตหลุด)", "en": "Quick sale (counter, works offline)" },
+      "intro": {
+        "th": "สำหรับร้านกาแฟหรือซื้อกลับบ้านที่จ่ายเงินทันที: กดเมนูแล้วจ่ายจบในหน้าเดียว",
+        "en": "For cafés and grab-and-go counters where customers pay straight away: tap dishes and pay on one screen."
+      },
+      "steps": {
+        "th": [
+          "หน้า POS → “ขายด่วน”",
+          "เลือกช่องทางขาย (หน้าร้าน / Grab / LINE MAN ฯลฯ) แล้วแตะเมนูลงตะกร้า",
+          "กด “ชำระเงิน” แล้วเลือกวิธีจ่าย บิลจะปิดและพิมพ์ใบเสร็จได้ทันที"
+        ],
+        "en": [
+          "POS screen → “Quick sale”",
+          "Pick the sales channel (walk-in / Grab / LINE MAN …) and tap dishes into the cart",
+          "Press “Pay” and choose how; the bill closes and the receipt can print right away"
+        ]
+      },
+      "tips": {
+        "th": ["ถ้าเน็ตหลุด บิลจะเก็บไว้ในเครื่องแล้วส่งขึ้นระบบเองเมื่อเน็ตกลับมา ระหว่างนั้นครัวจะไม่เห็นออเดอร์ ให้แจ้งครัวด้วยวาจาหรือกระดาษ"],
+        "en": ["If the internet drops, bills are kept on the device and uploaded automatically when it's back; the kitchen won't see them meanwhile, so tell the kitchen by voice or on paper"]
+      }
+    },
+    {
+      "id": "kds",
+      "group": "front",
+      "icon": "👨‍🍳",
+      "path": "/kds",
+      "perm": "kds",
+      "title": { "th": "จอครัว (KDS) และจอเรียกคิว", "en": "Kitchen display (KDS) and pickup screen" },
+      "intro": {
+        "th": "ออเดอร์ที่กด “ส่งครัว” จะเด้งขึ้นจอครัวทันที แยกครัว/บาร์ตามหมวดหมู่ของเมนู",
+        "en": "Orders sent from the POS appear on the kitchen screen instantly, split into kitchen and bar by the dish's category."
+      },
+      "steps": {
+        "th": [
+          "เปิด “จอครัว (KDS)” บนแท็บเล็ตในครัว แล้วเลือกแสดงทั้งหมด / ครัว / บาร์",
+          "แตะรายการเพื่อเปลี่ยนสถานะ: ใหม่ → กำลังทำ → พร้อม",
+          "กด “พร้อมทั้งหมด” เมื่อทั้งบิลเสร็จ แล้วกด “เสิร์ฟแล้ว” เมื่อส่งถึงลูกค้า",
+          "“จอเรียกคิว” เปิดบนทีวีหน้าร้าน แสดงเลขออเดอร์ที่กำลังทำและที่พร้อมรับ"
+        ],
+        "en": [
+          "Open “Kitchen display (KDS)” on a kitchen tablet and choose All / Kitchen / Bar",
+          "Tap an item to move it along: new → cooking → ready",
+          "Press “All ready” when the whole ticket is done, then “Served” once it reaches the customer",
+          "Open the “Pickup screen” on a TV at the counter; it shows order numbers being prepared and ready to collect"
+        ]
+      },
+      "tips": {
+        "th": [
+          "ตั้งหมวดหมู่ว่าส่งไป “ครัว” หรือ “บาร์” ได้ที่ เมนูอาหาร → หมวดหมู่",
+          "ติ๊ก “พิมพ์ใบสั่งอัตโนมัติ” เพื่อพิมพ์ใบสั่งออกเครื่องพิมพ์ในครัว",
+          "ลูกค้าที่สแกน QR ท้ายใบเสร็จและเป็นเพื่อน LINE จะได้ข้อความเมื่ออาหารพร้อม"
+        ],
+        "en": [
+          "Choose whether a category goes to “Kitchen” or “Bar” under Menu → Categories",
+          "Tick “Auto-print tickets” to print each order on the kitchen printer",
+          "Customers who scanned the receipt QR and are LINE friends get a message when their food is ready"
+        ]
+      }
+    },
+    {
+      "id": "shifts",
+      "group": "front",
+      "icon": "💵",
+      "path": "/admin/shifts",
+      "perm": "shift.manage",
+      "title": { "th": "กะ / ลิ้นชักเงินสด", "en": "Shifts and the cash drawer" },
+      "intro": {
+        "th": "ต้องเปิดกะก่อนรับเงิน ตอนปิดกะระบบจะเทียบเงินที่ควรมีกับเงินที่นับได้จริง",
+        "en": "A shift must be open before taking payments. Closing it compares the cash that should be there with what was counted."
+      },
+      "steps": {
+        "th": [
+          "เริ่มวัน: “เปิดกะ” แล้วใส่เงินทอนตั้งต้นในลิ้นชัก",
+          "จบวันหรือเปลี่ยนคน: “ปิดกะ” นับเงินในลิ้นชักแล้วกรอก",
+          "ระบบแสดงยอดขายแยกตามวิธีจ่าย และเงินขาด/เกิน"
+        ],
+        "en": [
+          "Start of day: “Open shift” and enter the starting cash in the drawer",
+          "End of day or handover: “Close shift”, count the drawer and enter the amount",
+          "You'll see sales by payment method and any cash over/short"
+        ]
+      },
+      "tips": {
+        "th": ["เชื่อม LINE แล้วจะได้สรุปยอดตอนปิดกะส่งเข้า LINE เจ้าของร้าน"],
+        "en": ["With LINE connected, the owner gets the shift summary on LINE"]
+      }
+    },
+    {
+      "id": "orders",
+      "group": "front",
+      "icon": "📋",
+      "path": "/admin/orders",
+      "perm": "pos",
+      "title": { "th": "ออเดอร์วันนี้", "en": "Today's orders" },
+      "intro": {
+        "th": "รายการบิลทั้งหมดของวันนี้ ทั้งบิลที่เปิดอยู่ จ่ายแล้ว และยกเลิก",
+        "en": "Every bill from today: open, paid and voided."
+      },
+      "steps": {
+        "th": [
+          "ดูเลขที่ เวลา ช่องทาง สถานะ และยอดของแต่ละบิล",
+          "กด “ใบเสร็จ” เพื่อดูหรือ “พิมพ์ซ้ำ” ให้ลูกค้า",
+          "ยกเลิกทั้งบิล: เปิดบิลในหน้าขาย แล้วกด “ยกเลิกบิล” (ต้องมีสิทธิ์และใส่เหตุผล ระบบคืนสต็อกให้อัตโนมัติ)"
+        ],
+        "en": [
+          "See each bill's number, time, channel, status and total",
+          "Press “Receipt” to view it or “Reprint” it for the customer",
+          "To void a whole bill, open it on the POS and press “Void bill” (needs permission and a reason; stock is returned automatically)"
+        ]
+      }
+    },
+    {
+      "id": "queue",
+      "group": "front",
+      "icon": "🎟️",
+      "path": "/admin/queue-desk",
+      "perm": "pos",
+      "feature": "queue",
+      "title": { "th": "คิวหน้าร้าน (รับบัตรคิว)", "en": "Walk-in queue" },
+      "intro": {
+        "th": "ลูกค้าสแกน QR หน้าร้านเพื่อรับบัตรคิวเองในมือถือ ไม่ต้องยืนรอ",
+        "en": "Customers scan a QR at the door to take a queue number on their phone instead of standing in line."
+      },
+      "steps": {
+        "th": [
+          "หน้า “คิวหน้าร้าน” → “พิมพ์ป้าย QR รับคิว” ไปติดหน้าร้าน แล้วกด “เปิดรับคิว”",
+          "ลูกค้าสแกนรับบัตรคิวเองแล้วไปรอที่ไหนก็ได้ รายการคิวที่รอจะขึ้นในหน้านี้",
+          "มีโต๊ะว่างกด “เรียกคิว” หน้าจอลูกค้าจะเด้ง และแจ้งทาง LINE ถ้าเชื่อมไว้ ไม่มาก็กด “เรียกซ้ำ”",
+          "ลูกค้านั่งแล้วกด “ได้โต๊ะแล้ว” ถ้าไม่มาก็กด “ยกเลิก”",
+          "ลูกค้าไม่มีมือถือ: กด “เพิ่มคิว” ใส่ชื่อและจำนวนคนให้"
+        ],
+        "en": [
+          "On the “Walk-in queue” page, “Print queue QR sign” for the door, then press “Open queue”",
+          "Customers scan to take a number and wait anywhere; the waiting list appears on this page",
+          "When a table frees up press “Call”; the customer's screen pops up and LINE notifies them if connected. “Call again” if they don't come",
+          "Press “Seated” once they sit down, or “Cancel” if they've gone",
+          "Customer without a phone? Press “Add to queue” and enter their name and party size"
+        ]
+      },
+      "tips": {
+        "th": ["กด “ปิดรับคิว” เมื่อคิวเต็ม คนที่รออยู่ยังเห็นคิวของตัวเองตามปกติ"],
+        "en": ["Press “Close queue” when you're full; people already waiting still see their number"]
+      }
+    },
+    {
+      "id": "menu",
+      "group": "back",
+      "icon": "🍜",
+      "path": "/admin/menu",
+      "perm": "menu.manage",
+      "title": { "th": "เมนูอาหาร — หมวดหมู่ รูป ขนาด ตัวเลือกเสริม", "en": "Menu: categories, photos, sizes and add-ons" },
+      "intro": {
+        "th": "จัดการทุกอย่างที่ขาย มี 3 แท็บ: เมนู, หมวดหมู่, ตัวเลือกเสริม",
+        "en": "Everything you sell, in three tabs: Dishes, Categories and Add-ons."
+      },
+      "steps": {
+        "th": [
+          "หมวดหมู่: ตั้งชื่อ (เช่น เครื่องดื่ม) และเลือกว่าส่งไปครัวหรือบาร์",
+          "เมนู: กด “เพิ่มเมนู” ใส่ชื่อไทย/อังกฤษ ราคา หมวดหมู่ และกด “📷 เพิ่มรูปเมนู” (ระบบย่อรูปให้เอง)",
+          "ขนาด/แบบ: เช่น ร้อน/เย็น/ปั่น ใส่ราคาที่บวกเพิ่มจากราคาหลัก",
+          "ตัวเลือกเสริม: สร้างกลุ่ม เช่น “ความหวาน” หรือ “ท็อปปิ้ง +10” แล้วติ๊กผูกกับเมนู",
+          "ติ๊ก “⭐ เมนูแนะนำ” เพื่อขึ้นป้ายและแสดงก่อนในหน้าสั่งอาหาร"
+        ],
+        "en": [
+          "Categories: name them (e.g. Drinks) and choose whether they go to the kitchen or the bar",
+          "Dishes: press “Add dish”, enter the Thai/English name, price and category, then “📷 Add photo” (it's resized for you)",
+          "Sizes/types: e.g. hot/iced/frappé, with the extra price on top of the base price",
+          "Add-ons: create groups such as “Sweetness” or “Toppings +10” and tick them on each dish",
+          "Tick “⭐ Recommended” to badge a dish and list it first when customers order"
+        ]
+      },
+      "tips": {
+        "th": [
+          "“🔥 ขายดี” ระบบติดป้ายให้เองจากยอดขาย 30 วันล่าสุด (5 อันดับแรก)",
+          "มีเมนูเยอะ: กด “นำเข้าจาก Excel” ดาวน์โหลดแม่แบบ กรอก แล้ววางกลับ",
+          "ชื่อภาษาอังกฤษจะแสดงเมื่อพนักงานหรือลูกค้าสลับหน้าจอเป็น EN"
+        ],
+        "en": [
+          "“🔥 Best seller” badges are added automatically from the last 30 days of sales (top 5)",
+          "Lots of dishes? Press “Import from Excel”, download the template, fill it in and paste it back",
+          "English names show when staff or customers switch the screen to EN"
+        ]
+      }
+    },
+    {
+      "id": "promotions",
+      "group": "back",
+      "icon": "🎁",
+      "path": "/admin/promotions",
+      "perm": "menu.manage",
+      "feature": "promotions",
+      "title": { "th": "โปรโมชัน / คูปอง", "en": "Promotions and coupons" },
+      "intro": {
+        "th": "ตั้งส่วนลดอัตโนมัติ หรือคูปองที่ต้องใส่โค้ด ระบบคิดส่วนลดให้เองตอนคิดเงิน",
+        "en": "Set up automatic discounts or code-based coupons; they're applied at checkout without extra steps."
+      },
+      "steps": {
+        "th": [
+          "กด “เพิ่มโปรโมชัน” เลือกประเภท: ลด % ทั้งบิล, ลดเป็นบาท, ลดเฉพาะเมนู/หมวด, ซื้อ X แถม Y",
+          "กำหนดยอดขั้นต่ำ วัน/ช่วงเวลา (เช่น happy hour 14:00–16:00) และวันหมดอายุ",
+          "ใส่ “โค้ดคูปอง” ถ้าอยากให้ใช้เฉพาะคนที่มีโค้ด ถ้าเว้นว่าง โปรจะใช้กับทุกบิลอัตโนมัติ"
+        ],
+        "en": [
+          "Press “Add promotion” and choose a type: % off the bill, baht off, off a dish/category, or buy X get Y",
+          "Set a minimum spend, days/hours (e.g. happy hour 14:00–16:00) and an end date",
+          "Enter a “Coupon code” to limit it to people with the code; leave it empty to apply it to every bill automatically"
+        ]
+      },
+      "tips": {
+        "th": ["คูปองใช้คู่กับ LINE ได้ เช่น ส่งคูปองวันเกิดหรือคูปองดึงลูกค้าเก่ากลับมา (ตั้งค่าร้าน → การตลาดอัตโนมัติผ่าน LINE)"],
+        "en": ["Coupons pair with LINE marketing, e.g. birthday or win-back coupons (Shop settings → LINE marketing)"]
+      }
+    },
+    {
+      "id": "stock",
+      "group": "back",
+      "icon": "📦",
+      "path": "/admin/stock",
+      "perm": "stock.manage",
+      "feature": "stock",
+      "title": { "th": "สต็อกวัตถุดิบ", "en": "Ingredient stock" },
+      "intro": {
+        "th": "ติดตามวัตถุดิบคงเหลือ ต้นทุน และของเสีย ต้องเปิด “ใช้ระบบสต็อกวัตถุดิบ” ในตั้งค่าร้านก่อน",
+        "en": "Track ingredients on hand, cost and waste. Turn on “Use ingredient stock” in Shop settings first."
+      },
+      "steps": {
+        "th": [
+          "แท็บวัตถุดิบ: เพิ่มวัตถุดิบ หน่วย (กรัม, มล., ชิ้น) และจุดสั่งซื้อขั้นต่ำ",
+          "“รับของ”: บันทึกของที่ซื้อเข้าพร้อมราคา ระบบคิดต้นทุนเฉลี่ยให้",
+          "“ตรวจนับ”: นับของจริงแล้วกรอก ระบบปรับยอดและเก็บประวัติ",
+          "บันทึกของเสีย/หมดอายุ หรือปรับยอด +/− พร้อมเหตุผล"
+        ],
+        "en": [
+          "Ingredients tab: add ingredients, their unit (g, ml, pcs) and a minimum level",
+          "“Receive”: record purchases with prices; the average cost is updated for you",
+          "“Count”: enter what's physically on the shelf; stock is corrected and logged",
+          "Record waste/expired items or +/− adjustments with a reason"
+        ]
+      },
+      "tips": {
+        "th": ["วัตถุดิบต่ำกว่าขั้นต่ำจะแจ้งเตือนทาง LINE", "แท็บ “ความเคลื่อนไหว” ดูได้ว่าของเข้า-ออกเมื่อไร เพราะอะไร"],
+        "en": ["Ingredients below their minimum trigger a LINE alert", "The “Movements” tab shows every in/out and why"]
+      }
+    },
+    {
+      "id": "recipes",
+      "group": "back",
+      "icon": "⚖️",
+      "path": "/admin/recipes",
+      "perm": "stock.manage",
+      "feature": "stock",
+      "title": { "th": "สูตรอาหาร (ตัดสต็อกอัตโนมัติ)", "en": "Recipes (automatic stock deduction)" },
+      "intro": {
+        "th": "บอกระบบว่าเมนูหนึ่งใช้วัตถุดิบอะไรเท่าไร พอขายได้ระบบตัดสต็อกให้เอง",
+        "en": "Tell the system what each dish uses; every sale then deducts the ingredients automatically."
+      },
+      "steps": {
+        "th": [
+          "เลือกเมนู แล้วเพิ่มวัตถุดิบกับปริมาณต่อ 1 จาน/แก้ว",
+          "ขนาด/แบบ และตัวเลือกเสริมใส่สูตรแยกได้ เช่น ไซซ์ใหญ่ใช้นมเพิ่ม หรือเพิ่มไข่",
+          "หน้าสูตรแสดงต้นทุนต่อจาน ช่วยตั้งราคาและดูกำไร"
+        ],
+        "en": [
+          "Pick a dish and add each ingredient with the amount per serving",
+          "Sizes and add-ons can have their own recipes, e.g. a large uses more milk, or an extra egg",
+          "The recipe shows the cost per serving to help with pricing and margins"
+        ]
+      },
+      "tips": {
+        "th": ["เลือกได้ว่าจะตัดสต็อกตอน “ส่งครัว” หรือตอน “ชำระเงิน” ที่ตั้งค่าร้าน → สต็อก"],
+        "en": ["Choose whether stock is deducted on “Send to kitchen” or on “Payment” in Shop settings → Stock"]
+      }
+    },
+    {
+      "id": "tables",
+      "group": "back",
+      "icon": "🪑",
+      "path": "/admin/tables",
+      "perm": "tables.manage",
+      "title": { "th": "โต๊ะ และ QR สั่งอาหารที่โต๊ะ", "en": "Tables and table QR ordering" },
+      "intro": {
+        "th": "สร้างโซนและโต๊ะให้ตรงกับหน้าร้าน แต่ละโต๊ะมี QR ให้ลูกค้าสแกนสั่งเอง",
+        "en": "Build zones and tables to match your dining room; each table has a QR code for self-ordering."
+      },
+      "steps": {
+        "th": [
+          "“เพิ่มโซน” เช่น ในร้าน, ระเบียง แล้ว “เพิ่มโต๊ะ” ใส่ชื่อและจำนวนที่นั่ง",
+          "แตะโต๊ะ → “QR สั่งอาหารที่โต๊ะ” เพื่อพิมพ์ QR ไปวางบนโต๊ะ",
+          "ลูกค้าสแกน QR แล้วเลือกเมนูเอง ออเดอร์เข้าบิลของโต๊ะนั้นทันที"
+        ],
+        "en": [
+          "“Add zone” (e.g. Indoor, Terrace), then “Add table” with a name and number of seats",
+          "Tap a table → “Table QR ordering” to print the QR for the table",
+          "Customers scan it and order themselves; items go straight onto that table's bill"
+        ]
+      },
+      "tips": {
+        "th": [
+          "ตั้งค่าร้าน → QR สั่งอาหารที่โต๊ะ: เลือก “ส่งเข้าครัวทันที” หรือ “รอพนักงานกดยืนยันก่อน”",
+          "ถ้า QR หลุดออกไปนอกร้าน กดสร้าง QR ใหม่ได้ QR เก่าจะใช้ไม่ได้ทันที"
+        ],
+        "en": [
+          "Shop settings → Table QR ordering: choose “Send to kitchen immediately” or “Wait for staff to confirm”",
+          "If a QR leaves the shop, generate a new one; the old one stops working at once"
+        ]
+      }
+    },
+    {
+      "id": "channels",
+      "group": "back",
+      "icon": "🛵",
+      "path": "/admin/channels",
+      "perm": "settings.manage",
+      "title": { "th": "ช่องทางขาย (หน้าร้าน / Grab / LINE MAN)", "en": "Sales channels (walk-in / Grab / LINE MAN)" },
+      "intro": {
+        "th": "แยกยอดขายตามช่องทาง และใส่ % GP ของแอปเดลิเวอรีเพื่อดูกำไรจริง",
+        "en": "Split sales by channel and enter each delivery app's GP % to see real profit."
+      },
+      "steps": {
+        "th": [
+          "เพิ่มช่องทาง เลือกประเภท: ทานที่ร้าน / กลับบ้าน / เดลิเวอรี",
+          "ใส่ % GP เช่น Grab 30% รายงานจะหักค่า GP ให้อัตโนมัติ",
+          "ปิดช่องทางที่ไม่ใช้ เพื่อไม่ให้ขึ้นในหน้าขาย"
+        ],
+        "en": [
+          "Add a channel and pick its type: dine-in / takeaway / delivery",
+          "Enter the GP %, e.g. Grab 30%; reports deduct it automatically",
+          "Turn off channels you don't use so they disappear from the POS"
+        ]
+      }
+    },
+    {
+      "id": "reports",
+      "group": "back",
+      "icon": "📊",
+      "path": "/admin/reports",
+      "perm": "reports.view",
+      "title": { "th": "รายงาน", "en": "Reports" },
+      "intro": {
+        "th": "ยอดขาย กำไร และสินค้าขายดี เลือกช่วงวันที่และสาขาได้",
+        "en": "Sales, profit and best sellers for any date range and branch."
+      },
+      "steps": {
+        "th": [
+          "เลือกช่วงวันที่ (วันนี้ / 7 วัน / เดือนนี้ / กำหนดเอง)",
+          "ดูยอดขายตามวัน ชั่วโมง เมนู หมวด ช่องทาง พนักงาน และวิธีชำระ",
+          "กำไรขั้นต้น = ยอดขาย − ต้นทุนวัตถุดิบ − GP (ต้องมีสูตรอาหารจึงเห็นต้นทุน)",
+          "กด “ส่งออก CSV” เพื่อเปิดใน Excel หรือส่งให้นักบัญชี"
+        ],
+        "en": [
+          "Choose a date range (today / 7 days / this month / custom)",
+          "See sales by day, hour, dish, category, channel, staff member and payment method",
+          "Gross profit = sales − ingredient cost − GP (recipes are needed to see costs)",
+          "Press “Export CSV” to open it in Excel or send it to your accountant"
+        ]
+      },
+      "tips": {
+        "th": ["ทุกเช้า 6 โมง ระบบส่งสรุปยอดเมื่อวานเข้า LINE เจ้าของร้าน ถ้าเปิดไว้"],
+        "en": ["Every morning at 6:00 the system can send yesterday's summary to the owner's LINE"]
+      }
+    },
+    {
+      "id": "expenses",
+      "group": "back",
+      "icon": "💸",
+      "path": "/admin/expenses",
+      "perm": "reports.view",
+      "title": { "th": "ค่าใช้จ่าย", "en": "Expenses" },
+      "intro": {
+        "th": "จดค่าใช้จ่ายของร้าน เช่น ค่าเช่า ค่าไฟ ค่าแรง เพื่อดูกำไรสุทธิ",
+        "en": "Record running costs such as rent, electricity and wages to see net profit."
+      },
+      "steps": {
+        "th": ["กด “เพิ่มค่าใช้จ่าย” เลือกหมวด ใส่จำนวนเงินและวันที่", "ดูสรุปตามหมวด และส่งออก CSV ได้"],
+        "en": ["Press “Add expense”, choose a category, and enter the amount and date", "See totals by category and export them to CSV"]
+      },
+      "tips": {
+        "th": ["ของที่ซื้อผ่าน “รับของ” ในสต็อกไม่ต้องบันทึกซ้ำที่นี่"],
+        "en": ["Purchases recorded with stock “Receive” don't need to be entered here again"]
+      }
+    },
+    {
+      "id": "staff",
+      "group": "back",
+      "icon": "👥",
+      "path": "/admin/users",
+      "perm": "users.manage",
+      "title": { "th": "พนักงาน และสิทธิ์การใช้งาน", "en": "Staff and permissions" },
+      "intro": {
+        "th": "เพิ่มพนักงาน กำหนดบทบาท และตั้ง PIN สำหรับสลับคนที่หน้าร้าน",
+        "en": "Add staff, assign roles, and set a PIN for switching users at the counter."
+      },
+      "steps": {
+        "th": [
+          "กด “เพิ่มพนักงาน” ใส่ชื่อ อีเมล (ถ้าจะให้เข้าหลังบ้าน) และ PIN",
+          "เลือกบทบาท: เจ้าของร้าน (ทุกอย่าง), ผู้จัดการ (ทุกอย่างยกเว้นพนักงาน/ตั้งค่า/แพ็กเกจ), แคชเชียร์ (ขาย + กะ), ครัว (จอครัวเท่านั้น)",
+          "เปลี่ยน PIN หรือปิดบัญชีพนักงานที่ลาออกได้ทุกเมื่อ"
+        ],
+        "en": [
+          "Press “Add staff” and enter a name, email (if they need the back office) and a PIN",
+          "Pick a role: Owner (everything), Manager (everything except staff/settings/billing), Cashier (selling + shifts), Kitchen (kitchen display only)",
+          "Change a PIN or deactivate someone who has left at any time"
+        ]
+      },
+      "tips": {
+        "th": ["ทุกการยกเลิกบิล ให้ส่วนลด หรือปรับสต็อก ระบบบันทึกว่าใครทำ"],
+        "en": ["Every void, discount and stock adjustment records who did it"]
+      }
+    },
+    {
+      "id": "timeclock",
+      "group": "back",
+      "icon": "⏰",
+      "path": "/admin/timeclock",
+      "perm": "users.manage",
+      "feature": "timeclock",
+      "title": { "th": "ลงเวลาพนักงาน", "en": "Staff time clock" },
+      "intro": {
+        "th": "พนักงานกดเข้างาน/ออกงานด้วย PIN ที่หน้าร้าน เจ้าของดูชั่วโมงทำงานได้ที่นี่",
+        "en": "Staff clock in and out with their PIN at the counter; the owner sees the hours here."
+      },
+      "steps": {
+        "th": [
+          "พนักงานกด ⏱ บนหน้าขายหรือจอครัว แล้วใส่ PIN ของตัวเองเพื่อเข้างานหรือออกงาน",
+          "หน้านี้สรุปชั่วโมงทำงานรายคนตามช่วงวันที่ และบอกว่าใครลืมกดออกงาน",
+          "แตะรายการเพื่อแก้เวลา แล้วส่งออก CSV ไปคิดเงินเดือนได้"
+        ],
+        "en": [
+          "Staff tap ⏱ on the POS or kitchen screen and enter their own PIN to clock in or out",
+          "This page totals each person's hours for the chosen dates and flags forgotten clock-outs",
+          "Tap an entry to correct the time, and export to CSV for payroll"
+        ]
+      }
+    },
+    {
+      "id": "branches",
+      "group": "back",
+      "icon": "🏬",
+      "path": "/admin/branches",
+      "perm": "settings.manage",
+      "title": { "th": "สาขา", "en": "Branches" },
+      "intro": {
+        "th": "มีหลายสาขา ใช้เมนูชุดเดียวกัน แต่โต๊ะ สต็อก กะ และยอดขายแยกแต่ละสาขา",
+        "en": "Several branches share one menu, but tables, stock, shifts and sales are kept per branch."
+      },
+      "steps": {
+        "th": [
+          "กด “เพิ่มสาขา” ใส่ชื่อ ที่อยู่ เบอร์โทร",
+          "สลับสาขาที่ทำงานอยู่ได้จากปุ่มสาขามุมขวาบน",
+          "รายงานดูรวมทุกสาขาหรือทีละสาขาได้"
+        ],
+        "en": [
+          "Press “Add branch” with its name, address and phone",
+          "Switch the branch you're working in from the branch button at the top right",
+          "Reports can show all branches together or one at a time"
+        ]
+      },
+      "tips": {
+        "th": ["จำนวนสาขาที่เพิ่มได้ขึ้นกับแพ็กเกจ"],
+        "en": ["How many branches you can add depends on your plan"]
+      }
+    },
+    {
+      "id": "members",
+      "group": "customers",
+      "icon": "⭐",
+      "path": "/admin/customers",
+      "perm": "pos",
+      "title": { "th": "สมาชิก และสะสมแต้ม", "en": "Members and loyalty points" },
+      "intro": {
+        "th": "ลูกค้าสะสมแต้มจากทุกบิล แล้วใช้แต้มเป็นส่วนลดครั้งถัดไป",
+        "en": "Customers earn points on every bill and spend them as a discount next time."
+      },
+      "steps": {
+        "th": [
+          "ตั้งค่าร้าน → สะสมแต้มสมาชิก: กำหนดว่ากี่บาทได้ 1 แต้ม และ 1 แต้มมีค่ากี่บาท",
+          "ตอนคิดเงิน กด “สมาชิก” แล้วใส่เบอร์โทร (ไม่มีจะสมัครให้ทันที) ได้แต้มอัตโนมัติ",
+          "หรือให้ลูกค้าสแกน QR ท้ายใบเสร็จเพื่อรับแต้มเองภายใน 3 วัน (1 บิลรับได้ครั้งเดียว)",
+          "ใช้แต้ม: ในหน้าชำระเงินเลือกจำนวนแต้มที่จะแลก ระบบหักเป็นส่วนลด"
+        ],
+        "en": [
+          "Shop settings → Loyalty points: set how many baht earn 1 point and what 1 point is worth",
+          "At checkout press “Member” and enter the phone number (new numbers are signed up on the spot); points are added automatically",
+          "Or the customer scans the receipt QR to claim points themselves within 3 days (once per bill)",
+          "Redeem: in the payment screen choose how many points to use; they become a discount"
+        ]
+      },
+      "tips": {
+        "th": [
+          "ลูกค้าเพิ่มเพื่อน LINE ร้านแล้วพิมพ์ “แต้ม” เพื่อเช็กแต้มได้เอง",
+          "บัตรสะสมดวง: ซื้อครบ X แก้วแถม 1 ตั้งได้ที่ตั้งค่าร้าน"
+        ],
+        "en": [
+          "Customers who add the shop on LINE can type “แต้ม” (points) to check their balance",
+          "Stamp card: buy X, get 1 free — set it up in Shop settings"
+        ]
+      }
+    },
+    {
+      "id": "line",
+      "group": "customers",
+      "icon": "💬",
+      "path": "/admin/settings",
+      "perm": "settings.manage",
+      "title": { "th": "เชื่อม LINE (แจ้งเตือนร้าน + สมาชิกผ่าน LINE)", "en": "Connect LINE (shop alerts + LINE members)" },
+      "intro": {
+        "th": "ใช้ LINE Official Account ของร้าน ได้ทั้งแจ้งเตือนเจ้าของร้านและระบบสมาชิกให้ลูกค้า",
+        "en": "Uses the shop's LINE Official Account for owner alerts and a customer membership system."
+      },
+      "steps": {
+        "th": [
+          "สร้าง LINE Official Account และเปิด Messaging API ที่ LINE Developers",
+          "คัดลอก Channel access token และ Channel secret มาวางที่ ตั้งค่าร้าน → แจ้งเตือนทาง LINE",
+          "คัดลอก Webhook URL จากหน้าตั้งค่าไปใส่ใน LINE Developers แล้วเปิด “Use webhook”",
+          "เพิ่มเพื่อน LINE ร้านด้วยมือถือเจ้าของ แล้วพิมพ์รหัสเชื่อม (POS-xxxxxx) เพื่อรับแจ้งเตือน",
+          "กด “ส่งข้อความทดสอบ” ตรวจว่าเชื่อมสำเร็จ"
+        ],
+        "en": [
+          "Create a LINE Official Account and enable the Messaging API in LINE Developers",
+          "Paste the Channel access token and Channel secret into Shop settings → LINE notifications",
+          "Copy the Webhook URL from the settings page into LINE Developers and turn on “Use webhook”",
+          "Add the shop on LINE from the owner's phone and send the link code (POS-xxxxxx) to receive alerts",
+          "Press “Send test message” to check it works"
+        ]
+      },
+      "tips": {
+        "th": [
+          "เลือกได้ว่าจะรับแจ้งเตือนอะไร: ปิดกะ, สต็อกต่ำ, ออเดอร์ QR, สรุปยอดรายวัน",
+          "การตลาดอัตโนมัติ (ทุกเช้า 9 โมง): ส่งคูปองวันเกิด ดึงลูกค้าที่หายไปกลับมา และแนบลิงก์ขอรีวิว Google ในข้อความขอบคุณ"
+        ],
+        "en": [
+          "Choose which alerts you get: shift close, low stock, QR orders, daily summary",
+          "Automatic marketing (every morning at 9:00): birthday coupons, win-back messages for lapsed customers, and a Google review link in the thank-you message"
+        ]
+      }
+    },
+    {
+      "id": "website",
+      "group": "customers",
+      "icon": "🌐",
+      "path": "/admin/settings",
+      "perm": "settings.manage",
+      "title": { "th": "เว็บไซต์ร้าน (ฟรี)", "en": "Shop website (free)" },
+      "intro": {
+        "th": "ทุกร้านได้หน้าเว็บของตัวเอง แสดงเมนูพร้อมรูปและราคา เวลาเปิดปิด แผนที่ ปุ่มแอด LINE และรับคิว",
+        "en": "Every shop gets its own web page with the menu, photos and prices, opening hours, map, LINE button and queue."
+      },
+      "steps": {
+        "th": [
+          "ตั้งค่าร้าน → เว็บไซต์ร้าน: เปิดใช้งาน ใส่คำแนะนำร้าน เวลาเปิด-ปิด และลิงก์ Google Maps",
+          "คัดลอกลิงก์ร้านไปใส่ใน Facebook, Instagram, Google Maps หรือพิมพ์เป็น QR หน้าร้าน"
+        ],
+        "en": [
+          "Shop settings → Shop website: turn it on and add an about text, opening hours and a Google Maps link",
+          "Copy the shop link into Facebook, Instagram, Google Maps, or print it as a QR at the door"
+        ]
+      },
+      "tips": {
+        "th": ["เมนูแนะนำและขายดีจะขึ้นเป็นแถวแรกของเว็บ ใส่รูปเมนูสวยๆ จะช่วยขายได้มาก"],
+        "en": ["Recommended and best-selling dishes are shown first; good photos make a big difference"]
+      }
+    },
+    {
+      "id": "settings",
+      "group": "setup",
+      "icon": "⚙️",
+      "path": "/admin/settings",
+      "perm": "settings.manage",
+      "title": { "th": "ตั้งค่าร้าน", "en": "Shop settings" },
+      "intro": {
+        "th": "รวมการตั้งค่าทั้งหมดของร้าน แบ่งเป็นหัวข้อ กด “บันทึก” ท้ายหน้าเมื่อแก้เสร็จ",
+        "en": "All the shop's settings, grouped into sections. Press “Save” at the bottom when you're done."
+      },
+      "steps": {
+        "th": [
+          "แบรนด์ร้าน: ชื่อ โลโก้ สีธีม ภาษาเริ่มต้น",
+          "ข้อมูลบนใบเสร็จ: ที่อยู่ เบอร์โทร เลขผู้เสียภาษี ข้อความท้ายใบเสร็จ",
+          "ภาษีและค่าบริการ: VAT (รวมใน/แยกนอกราคา) และ service charge %",
+          "รับชำระเงิน: PromptPay ID (เบอร์โทรหรือเลขบัตรประชาชน/นิติบุคคล)",
+          "ตรวจสลิปอัตโนมัติ (SlipOK): ใส่ API key ของร้านเพื่อเช็กสลิปโอนว่าเป็นของจริง",
+          "สต็อก: เปิด/ปิดระบบสต็อก และเลือกจังหวะตัดสต็อก",
+          "ข้อมูลร้าน (PDPA): ดาวน์โหลดข้อมูลทั้งหมด หรือขอลบข้อมูลร้าน"
+        ],
+        "en": [
+          "Branding: name, logo, theme colour, default language",
+          "Receipt details: address, phone, tax ID, receipt footer",
+          "Tax and service charge: VAT (included/added) and service charge %",
+          "Payments: PromptPay ID (phone number or ID/company number)",
+          "Automatic slip check (SlipOK): add your own API key to verify transfer slips",
+          "Stock: turn stock on/off and choose when it's deducted",
+          "Shop data (PDPA): download everything, or request deletion of the shop"
+        ]
+      }
+    },
+    {
+      "id": "printing",
+      "group": "setup",
+      "icon": "🖨️",
+      "path": "/pos",
+      "perm": "pos",
+      "title": { "th": "เครื่องพิมพ์ใบเสร็จ และจอลูกค้า", "en": "Receipt printers and the customer display" },
+      "intro": {
+        "th": "ใช้เครื่องพิมพ์ความร้อน 58/80 มม. ที่ต่อกับเครื่องได้เลย ผ่านหน้าต่างพิมพ์ของเบราว์เซอร์",
+        "en": "Any 58/80 mm thermal printer attached to the device works, through the browser's print dialog."
+      },
+      "steps": {
+        "th": [
+          "ติดตั้งไดรเวอร์เครื่องพิมพ์ แล้วตั้งเป็นเครื่องพิมพ์หลักของเครื่อง",
+          "ครั้งแรกที่พิมพ์ ตั้งขนาดกระดาษเป็น 80 มม. และปิดหัว/ท้ายกระดาษของเบราว์เซอร์",
+          "ที่หน้าขาย กดปุ่ม 🖨 (ตั้งค่าเครื่องนี้) แล้วเปิด “พิมพ์ใบเสร็จอัตโนมัติ” หรือ “พิมพ์ใบสั่งเข้าครัว” แยกแต่ละเครื่องได้",
+          "จอลูกค้า: ในปุ่ม 🖨 เปิด “ส่งบิลขึ้นจอลูกค้า” แล้วเปิดหน้า /display บนแท็บเล็ตที่หันหาลูกค้า จะเห็นรายการ ยอดเงิน และ QR PromptPay"
+        ],
+        "en": [
+          "Install the printer driver and make it the device's default printer",
+          "The first time you print, set the paper to 80 mm and turn off the browser's headers/footers",
+          "On the POS, press 🖨 (this device's settings) and turn on “Auto-print receipt” or “Print kitchen tickets”, separately on each device",
+          "Customer display: in 🖨 turn on “Send bill to customer display”, then open /display on a tablet facing the customer to show items, total and the PromptPay QR"
+        ]
+      },
+      "tips": {
+        "th": ["เปิด Chrome ด้วย --kiosk-printing จะพิมพ์ทันทีโดยไม่ต้องกดยืนยัน"],
+        "en": ["Start Chrome with --kiosk-printing to print instantly without the confirm dialog"]
+      }
+    },
+    {
+      "id": "ai",
+      "group": "setup",
+      "icon": "🤖",
+      "path": "/admin/menu",
+      "perm": "menu.manage",
+      "feature": "ai",
+      "title": { "th": "ผู้ช่วย AI", "en": "AI assistant" },
+      "intro": {
+        "th": "มีในแพ็กเกจที่รวม AI: อ่านเมนูจากรูป และให้คำแนะนำการขายทุกเช้า",
+        "en": "In plans that include AI: read a menu from a photo, and get sales tips every morning."
+      },
+      "steps": {
+        "th": [
+          "เมนูอาหาร → “📷 อ่านเมนูจากรูป (AI)” → ถ่ายรูปป้ายเมนู AI จะอ่านชื่อ ราคา หมวดหมู่ ให้ตรวจแล้วกดนำเข้า",
+          "ตั้งค่าร้าน → ติ๊ก “เพิ่มคำแนะนำจาก AI ในสรุปยอดทุกเช้า” จะได้คำแนะนำจากยอดขาย 7 วันทาง LINE"
+        ],
+        "en": [
+          "Menu → “📷 Read menu from photo (AI)” → photograph the menu board; the AI reads names, prices and categories for you to check and import",
+          "Shop settings → tick “Add AI tips to the morning summary” to get advice from the last 7 days of sales on LINE"
+        ]
+      }
+    },
+    {
+      "id": "billing",
+      "group": "setup",
+      "icon": "💳",
+      "path": "/admin/billing",
+      "perm": "billing.manage",
+      "title": { "th": "แพ็กเกจ / ต่ออายุ", "en": "Plan and renewal" },
+      "intro": {
+        "th": "ดูแพ็กเกจปัจจุบัน วันหมดอายุ และฟีเจอร์ที่ใช้ได้ ต่ออายุด้วยการโอนแล้วแนบสลิป",
+        "en": "See your plan, expiry date and included features. Renew by bank transfer and uploading the slip."
+      },
+      "steps": {
+        "th": [
+          "เลือกแพ็กเกจและจำนวนเดือน สแกน QR เพื่อโอนเงิน",
+          "แนบสลิป แล้วรอผู้ดูแลอนุมัติ (ปกติภายในวันทำการ)",
+          "ฟีเจอร์ที่มี 🔒 คือยังไม่รวมในแพ็กเกจ อัปเกรดเพื่อใช้งานได้ทันที"
+        ],
+        "en": [
+          "Choose a plan and number of months, then scan the QR to pay",
+          "Upload the slip and wait for approval (usually within a business day)",
+          "Items marked 🔒 aren't in your plan; upgrade to unlock them straight away"
+        ]
+      },
+      "tips": {
+        "th": ["🎁 ชวนร้านเพื่อนด้วยลิงก์ในหน้านี้ เมื่อร้านนั้นชำระเงินครั้งแรก ได้ใช้ฟรีเพิ่ม 1 เดือนทั้งสองร้าน", "ระบบขึ้นแถบเตือนล่วงหน้า 7 วันก่อนหมดอายุ"],
+        "en": ["🎁 Invite a friend's shop with the link on this page; when they pay for the first time, both shops get 1 month free", "A warning bar appears 7 days before the plan expires"]
+      }
+    }
+  ]
+}

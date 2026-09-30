@@ -30,6 +30,7 @@ import { QueuePage } from "./pages/kds/QueuePage";
 import { DisplayPage } from "./pages/pos/DisplayPage";
 import { TimeClockPage } from "./pages/admin/TimeClockPage";
 import { QueueDeskPage } from "./pages/admin/QueueDeskPage";
+import { GuidePage } from "./pages/admin/GuidePage";
 import { JoinQueuePage } from "./pages/qr/JoinQueuePage";
 import { ShopSitePage } from "./pages/qr/ShopSitePage";
 import { PromotionsPage } from "./pages/admin/PromotionsPage";
@@ -115,6 +116,7 @@ export function App() {
         <Route path="branches" element={<RequireAuth perm="settings.manage"><BranchesPage /></RequireAuth>} />
         <Route path="promotions" element={<RequireAuth perm="menu.manage"><RequireFeature feature="promotions"><PromotionsPage /></RequireFeature></RequireAuth>} />
         <Route path="timeclock" element={<RequireAuth perm="users.manage"><RequireFeature feature="timeclock"><TimeClockPage /></RequireFeature></RequireAuth>} />
+        <Route path="guide" element={<GuidePage />} />
         <Route path="queue-desk" element={<RequireAuth perm="pos"><RequireFeature feature="queue"><QueueDeskPage /></RequireFeature></RequireAuth>} />
       </Route>
       <Route path="*" element={<Navigate to="/admin" replace />} />

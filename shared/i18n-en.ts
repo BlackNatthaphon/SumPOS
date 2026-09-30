@@ -1410,4 +1410,8 @@ export const EN: Record<string, string> = {
   "⭐ แนะนำ": "⭐ Recommended",
   "📷 เพิ่มรูปเมนู": "📷 Add photo",
   "🔥 ขายดี": "🔥 Best seller",
+  // user guide
+  "คู่มือ": "Guide",
+  "ภาษาคู่มือ": "Guide language",
+  "📖 คู่มือการใช้งาน": "📖 User guide",
 };
