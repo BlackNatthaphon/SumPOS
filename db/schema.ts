@@ -175,6 +175,9 @@ export const tenantSettings = sqliteTable("tenant_settings", {
   siteMapUrl: text("site_map_url"),
   // AI tips added to the morning sales summary on LINE
   aiTipsEnabled: integer("ai_tips_enabled", { mode: "boolean" }).notNull().default(false),
+  // the shop's own SlipOK account for checking PromptPay slips (the key is never sent back)
+  slipokApiKey: text("slipok_api_key"),
+  slipokBranchId: text("slipok_branch_id"),
   updatedAt: integer("updated_at").notNull(),
 });
 

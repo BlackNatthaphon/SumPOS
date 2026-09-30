@@ -11,7 +11,7 @@ type TenantTable = SQLiteTable & { tenantId: SQLiteColumn };
 export const TENANT_TABLES = (Object.values(schema) as unknown[]).filter((v): v is TenantTable => is(v, SQLiteTable) && "tenantId" in v);
 
 // never exported: credentials and live sessions
-const SECRET_FIELDS = new Set(["passwordHash", "pinHash", "lineToken", "lineSecret", "qrToken"]);
+const SECRET_FIELDS = new Set(["passwordHash", "pinHash", "lineToken", "lineSecret", "qrToken", "slipokApiKey"]);
 const EXPORT_SKIP = new Set(["sessions"]);
 
 export async function exportTenantData(db: DB, tenantId: string) {

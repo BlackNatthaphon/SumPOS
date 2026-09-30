@@ -1114,6 +1114,22 @@ export const EN: Record<string, string> = {
   "ชื่อภาษาอังกฤษ": "English name",
   "แสดงเมื่อเปลี่ยนเป็น EN — เว้นว่างได้": "Shown when the screen is in English — optional",
 
+  // ── shop's own SlipOK account
+  "API Key หรือ Branch ID ไม่ถูกต้อง (SlipOK ปฏิเสธ)": "Wrong API key or branch ID (SlipOK rejected it)",
+  "Branch ID ไม่ถูกต้อง": "Invalid branch ID",
+  "กันสลิปปลอม — ถ่ายรูปสลิปของลูกค้าตอนรับเงิน ระบบเช็กกับธนาคารว่าเงินเข้าจริง ยอดตรง และไม่ใช่สลิปที่เคยใช้แล้ว": "Stop fake slips — photograph the customer's slip when paid; the bank confirms the money arrived, the amount matches and the slip wasn't used before",
+  "ตรวจสลิปอัตโนมัติ (SlipOK)": "Automatic slip check (SlipOK)",
+  "ตอนนี้ใช้ระบบตรวจสลิปของผู้ให้บริการ — ใส่บัญชี SlipOK ของร้านเองได้": "Currently using the provider's slip checking — you can connect your own SlipOK account",
+  "บันทึก SlipOK": "Save SlipOK",
+  "ยกเลิกการเชื่อมต่อ SlipOK?": "Disconnect SlipOK?",
+  "ยังไม่ได้เชื่อมต่อ — ปุ่มตรวจสลิปจะขึ้นในหน้าชำระเงินเมื่อเชื่อมต่อแล้ว": "Not connected — the slip-check button appears on the payment screen once connected",
+  "สมัครที่ slipok.com แล้วเลือกแพ็กเกจ (คิดค่าบริการต่อสลิปโดย SlipOK)": "Sign up at slipok.com and choose a package (SlipOK charges per slip)",
+  "เชื่อมต่อ SlipOK ไม่ได้": "Couldn't reach SlipOK",
+  "เชื่อมต่อแล้ว": "Connected",
+  "เหลือตรวจได้ {0} สลิป": "{0} slip checks left",
+  "โควตาตรวจสลิปของ SlipOK หมด — เติมแพ็กเกจที่ slipok.com": "SlipOK quota used up — top up at slipok.com",
+  "ในหน้า SlipOK เพิ่มบัญชีรับเงิน / PromptPay ของร้าน แล้วคัดลอก API Key และ Branch ID มาใส่ด้านล่าง": "In SlipOK, add the shop's receiving account / PromptPay, then copy the API key and branch ID below",
+
   // ── marketing, time clock, referrals, customer screen, queue, website, slip check, AI
   "{0} กะ": "{0} shifts",
   "{0} ชม.": "{0} h",

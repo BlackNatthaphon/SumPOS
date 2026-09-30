@@ -69,7 +69,9 @@ export interface Settings {
   siteMapUrl: string | null;
   aiTipsEnabled: boolean;
   /** platform features turned on by the provider (API keys) */
-  features?: { slipVerify: boolean; ai: boolean };
+  features?: { slipVerify: boolean; slipSource?: "shop" | "platform" | null; ai: boolean };
+  hasSlipokKey?: boolean;
+  slipokBranchId?: string | null;
   lineWebhookStatus?: import("../components/LineWebhookStatus").WebhookStatus;
   lineTargets: string[];
   lineEvents: string[];

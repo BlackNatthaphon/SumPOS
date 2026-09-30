@@ -14,7 +14,8 @@ import { googleEnabled } from "./google";
 import { webhookStatusKey, type WebhookStatus } from "./line";
 import { getLinkCode } from "../services/line-bot";
 import { addFriendUrl } from "../../shared/line-bot";
-import { slipEnabled } from "../lib/slip";
+import { slipCreds, slipQuota } from "../lib/slip";
+import { z } from "zod";
 import { aiEnabled } from "../lib/ai";
 
 const LOGO_TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
@@ -51,7 +52,9 @@ export const publicRoutes = new Hono<AppEnv>().get("/tenant", async (c) => {
 export const settingsRoutes = new Hono<AppEnv>()
   .use(requireTenant, requireUser)
   .get("/", async (c) => {
-    const { lineToken, lineSecret, ...s } = await getSettings(c.var.db, c.var.tenant!.id);
+    const full = await getSettings(c.var.db, c.var.tenant!.id);
+    const { lineToken, lineSecret, slipokApiKey, ...s } = full;
+    const slip = slipCreds(c.env, full);
     const hook = await c.env.KV.get<WebhookStatus>(webhookStatusKey(c.var.tenant!.id), "json");
     return c.json({
       settings: {
@@ -65,10 +68,47 @@ export const settingsRoutes = new Hono<AppEnv>()
         // staff type this into LINE to receive alerts (customers chatting never do)
         lineLinkCode: lineToken ? await getLinkCode(c.env, c.var.tenant!.id) : null,
         lineAddFriendUrl: s.lineBasicId ? addFriendUrl(s.lineBasicId) : null,
-        // platform features switched on by secrets (buttons hidden otherwise)
-        features: { slipVerify: slipEnabled(c.env), ai: aiEnabled(c.env) },
+        hasSlipokKey: !!slipokApiKey,
+        // features switched on by keys (the shop's own SlipOK, or the platform's) — buttons hidden otherwise
+        features: { slipVerify: !!slip, slipSource: slip?.source ?? null, ai: aiEnabled(c.env) },
       },
     });
+  })
+
+  /**
+   * The shop's own SlipOK account. The key is write-only: omitted = keep, null = remove.
+   * New credentials are checked with SlipOK before they are saved.
+   */
+  .put("/slipok", requirePerm("settings.manage"), async (c) => {
+    const input = await body(
+      c,
+      z.object({
+        apiKey: z.string().trim().min(10).max(200).nullable().optional(),
+        branchId: z.string().trim().regex(/^[A-Za-z0-9_-]{1,40}$/, "Branch ID ไม่ถูกต้อง").nullable().optional(),
+      }),
+    );
+    const tenantId = c.var.tenant!.id;
+    const cur = await getSettings(c.var.db, tenantId);
+    const apiKey = input.apiKey === undefined ? cur.slipokApiKey : input.apiKey;
+    const branchId = input.branchId === undefined ? cur.slipokBranchId : input.branchId;
+    if (apiKey && branchId) {
+      const check = await slipQuota({ apiKey, branchId });
+      if (!check.ok) return fail(422, check.reason);
+    }
+    await c.var.db
+      .update(schema.tenantSettings)
+      .set({ slipokApiKey: apiKey, slipokBranchId: branchId, updatedAt: Date.now() })
+      .where(eq(schema.tenantSettings.tenantId, tenantId));
+    await auditLog(c.var.db, c.var.user, "settings.slipok", undefined, { connected: !!(apiKey && branchId) });
+    return c.json({ ok: true });
+  })
+  /** Slips left on the SlipOK account in use. */
+  .get("/slipok/quota", requirePerm("settings.manage"), async (c) => {
+    const creds = slipCreds(c.env, await getSettings(c.var.db, c.var.tenant!.id));
+    // the platform's own account and its balance are not the shop's business
+    if (!creds || creds.source !== "shop") return c.json({ quota: null });
+    const q = await slipQuota(creds);
+    return c.json({ quota: q.ok ? q.quota : null, error: q.ok ? null : q.reason });
   })
 
   /** Getting-started checklist shown on the dashboard until everything is done. */

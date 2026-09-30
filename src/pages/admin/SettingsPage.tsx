@@ -44,7 +44,7 @@ function SettingsForm({ initial }: { initial: Settings }) {
   const save = useMutation({
     mutationFn: () => {
       // only the editable fields; the rest of the settings payload is read-only info
-      const { logoUrl: _logo, lineLinkCode: _c, lineAddFriendUrl: _u, lineWebhookStatus: _w, features: _f, ...rest } = f;
+      const { logoUrl: _logo, lineLinkCode: _c, lineAddFriendUrl: _u, lineWebhookStatus: _w, features: _f, hasSlipokKey: _k, slipokBranchId: _b, ...rest } = f;
       const nullIfEmpty = (s: string | null) => (s?.trim() ? s.trim() : null);
       return api.put("/settings", {
         ...rest,
@@ -295,6 +295,7 @@ function SettingsForm({ initial }: { initial: Settings }) {
       </div>
     </form>
     <LineSettings settings={initial} />
+    <SlipOkSettings />
     <PrivacySettings />
     </>
   );
@@ -397,6 +398,76 @@ function MarketingSettings({ f, set }: { f: Settings; set: <K extends keyof Sett
         <Input type="url" value={f.reviewUrl ?? ""} onChange={(e) => set("reviewUrl", e.target.value)} placeholder="https://g.page/r/…/review" />
       </Field>
     </Section>
+  );
+}
+
+/** The shop's own SlipOK account: checks customers' PromptPay slips with the bank. */
+function SlipOkSettings() {
+  const qc = useQueryClient();
+  const { data: s } = useSettings();
+  const [apiKey, setApiKey] = useState("");
+  const [branchId, setBranchId] = useState<string | null>(null);
+  const connected = !!(s?.hasSlipokKey && s.slipokBranchId);
+  const quota = useQuery({
+    queryKey: ["slipok-quota"],
+    queryFn: () => api.get<{ quota: number | null; error?: string | null }>("/settings/slipok/quota"),
+    enabled: connected,
+  });
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: ["settings"] });
+    qc.invalidateQueries({ queryKey: ["slipok-quota"] });
+  };
+  const save = useMutation({
+    mutationFn: () => api.put("/settings/slipok", { ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {}), ...(branchId !== null ? { branchId: branchId.trim() || null } : {}) }),
+    onSuccess: () => {
+      setApiKey("");
+      setBranchId(null);
+      refresh();
+    },
+  });
+  const remove = useMutation({ mutationFn: () => api.put("/settings/slipok", { apiKey: null, branchId: null }), onSuccess: refresh });
+  if (!s) return null;
+  return (
+    <div className="mt-5">
+      <Section title={t("ตรวจสลิปอัตโนมัติ (SlipOK)")} desc={t("กันสลิปปลอม — ถ่ายรูปสลิปของลูกค้าตอนรับเงิน ระบบเช็กกับธนาคารว่าเงินเข้าจริง ยอดตรง และไม่ใช่สลิปที่เคยใช้แล้ว")}>
+        <ol className="list-decimal space-y-1 pl-5 text-sm text-muted">
+          <li>{t("สมัครที่ slipok.com แล้วเลือกแพ็กเกจ (คิดค่าบริการต่อสลิปโดย SlipOK)")}</li>
+          <li>{t("ในหน้า SlipOK เพิ่มบัญชีรับเงิน / PromptPay ของร้าน แล้วคัดลอก API Key และ Branch ID มาใส่ด้านล่าง")}</li>
+        </ol>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Branch ID">
+            <Input value={branchId ?? s.slipokBranchId ?? ""} onChange={(e) => setBranchId(e.target.value)} placeholder="12345" autoComplete="off" />
+          </Field>
+          <Field label="API Key" hint={s.hasSlipokKey ? t("ตั้งไว้แล้ว — ใส่ใหม่เพื่อเปลี่ยน") : undefined}>
+            <Input type="password" autoComplete="off" value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder="SLIPOK…" />
+          </Field>
+        </div>
+        <div className="text-sm">
+          {connected ? (
+            <span className="text-ok">
+              ✅ {t("เชื่อมต่อแล้ว")}
+              {quota.data?.quota != null && ` · ${t("เหลือตรวจได้ {0} สลิป", quota.data.quota.toLocaleString())}`}
+              {quota.data?.error && <span className="text-danger"> · {quota.data.error}</span>}
+            </span>
+          ) : s.features?.slipSource === "platform" ? (
+            <span className="text-muted">{t("ตอนนี้ใช้ระบบตรวจสลิปของผู้ให้บริการ — ใส่บัญชี SlipOK ของร้านเองได้")}</span>
+          ) : (
+            <span className="text-muted">{t("ยังไม่ได้เชื่อมต่อ — ปุ่มตรวจสลิปจะขึ้นในหน้าชำระเงินเมื่อเชื่อมต่อแล้ว")}</span>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <ErrorText error={save.error ?? remove.error} />
+          {connected && (
+            <Button type="button" variant="ghost" className="text-danger" onClick={() => confirm(t("ยกเลิกการเชื่อมต่อ SlipOK?")) && remove.mutate()}>
+              {t("ยกเลิกการเชื่อมต่อ")}
+            </Button>
+          )}
+          <Button type="button" loading={save.isPending} disabled={!apiKey.trim() && branchId === null} onClick={() => save.mutate()}>
+            {t("บันทึก SlipOK")}
+          </Button>
+        </div>
+      </Section>
+    </div>
   );
 }
 
