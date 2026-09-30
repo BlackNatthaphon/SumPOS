@@ -68,10 +68,11 @@ export const queuePublicRoutes = new Hono<AppEnv>()
   .get("/info", async (c) => {
     const tenantId = c.var.tenant!.id;
     const s = await getSettings(c.var.db, tenantId);
-    return c.json({ shop: { name: s.shopName, logoUrl: fileUrl(s.logoKey) } });
+    return c.json({ shop: { name: s.shopName, logoUrl: fileUrl(s.logoKey) }, open: s.queueEnabled });
   })
   .post("/join", async (c) => {
     const tenantId = c.var.tenant!.id;
+    if (!(await getSettings(c.var.db, tenantId)).queueEnabled) return fail(403, "ร้านปิดรับบัตรคิวชั่วคราว");
     await rateLimit(c.env, `queue:${clientIp(c.req.raw)}`, 5, 600);
     const input = await body(c, joinSchema);
     const branches = await c.var.db.select().from(schema.branches).where(and(eq(schema.branches.tenantId, tenantId), eq(schema.branches.active, true))).orderBy(asc(schema.branches.createdAt));
@@ -121,7 +122,15 @@ export const queueRoutes = new Hono<AppEnv>()
     return c.json({
       entries: entries.map(({ token: _t, lineUserId, ...e }) => ({ ...e, lineLinked: !!lineUserId })),
       joinUrl: `${new URL(c.req.url).origin}/s/${c.var.tenant!.slug}/q?b=${branchId}`,
+      open: (await getSettings(c.var.db, tenantId)).queueEnabled,
     });
+  })
+  /** Open or close the queue for new numbers (people already waiting keep theirs). */
+  .post("/open", async (c) => {
+    const { tenantId } = ctx(c);
+    const { open } = await body(c, z.object({ open: z.boolean() }));
+    await c.var.db.update(schema.tenantSettings).set({ queueEnabled: open, updatedAt: Date.now() }).where(eq(schema.tenantSettings.tenantId, tenantId));
+    return c.json({ open });
   })
   .post("/", async (c) => {
     const { tenantId, branchId } = ctx(c);

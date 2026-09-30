@@ -19,6 +19,7 @@ interface Site {
     reviewUrl: string | null;
     lineUrl: string | null;
     open: boolean;
+    queueOpen: boolean;
   };
   branches: { id: string; name: string; address: string | null; phone: string | null }[];
   menu: {
@@ -65,7 +66,7 @@ export function ShopSitePage() {
               {t("เพิ่มเพื่อน LINE · สะสมแต้ม")}
             </a>
           )}
-          {shop.open && (
+          {shop.queueOpen && (
             <Link to="/q" className="rounded-full bg-white px-5 py-2 font-semibold text-brand shadow">
               {t("รับบัตรคิว")}
             </Link>

@@ -45,7 +45,7 @@ function JoinForm() {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [size, setSize] = useState(2);
-  const { data } = useQuery({ queryKey: ["queue-info"], queryFn: () => api.get<{ shop: { name: string; logoUrl: string | null } }>("/queue-public/info") });
+  const { data } = useQuery({ queryKey: ["queue-info"], queryFn: () => api.get<{ shop: { name: string; logoUrl: string | null }; open: boolean }>("/queue-public/info") });
   const join = useMutation({
     mutationFn: () => api.post<{ token: string }>("/queue-public/join", { name, phone: phone.trim() || null, partySize: size, branchId: params.get("b") }),
     onSuccess: (r) => navigate(`/q/${r.token}`, { replace: true }),
@@ -59,6 +59,13 @@ function JoinForm() {
       </header>
       <Card className="space-y-4 p-6">
         <h1 className="text-center text-2xl font-bold">{t("รับบัตรคิว")}</h1>
+        {data && !data.open ? (
+          <div className="space-y-2 py-6 text-center">
+            <div className="text-5xl">🕒</div>
+            <p className="text-lg">{t("ร้านปิดรับบัตรคิวชั่วคราว")}</p>
+            <p className="text-sm text-muted">{t("ติดต่อพนักงานหน้าร้านได้เลย")}</p>
+          </div>
+        ) : (
         <form
           className="space-y-4"
           onSubmit={(e) => {
@@ -88,6 +95,7 @@ function JoinForm() {
             {t("รับคิว")}
           </Button>
         </form>
+        )}
       </Card>
     </div>
   );

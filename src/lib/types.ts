@@ -67,6 +67,7 @@ export interface Settings {
   siteAbout: string | null;
   siteHours: string | null;
   siteMapUrl: string | null;
+  queueEnabled: boolean;
   aiTipsEnabled: boolean;
   /** platform features turned on by the provider (API keys) */
   features?: { slipVerify: boolean; slipSource?: "shop" | "platform" | null; ai: boolean };

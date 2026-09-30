@@ -24,7 +24,14 @@ type Entry = {
 export function QueueDeskPage() {
   const qc = useQueryClient();
   const { data: tenant } = useTenant();
-  const { data } = useQuery({ queryKey: ["queue-desk"], queryFn: () => api.get<{ entries: Entry[]; joinUrl: string }>("/queue"), refetchInterval: 10_000 });
+  const { data } = useQuery({ queryKey: ["queue-desk"], queryFn: () => api.get<{ entries: Entry[]; joinUrl: string; open: boolean }>("/queue"), refetchInterval: 10_000 });
+  const toggle = useMutation({
+    mutationFn: (open: boolean) => api.post("/queue/open", { open }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["queue-desk"] });
+      qc.invalidateQueries({ queryKey: ["settings"] });
+    },
+  });
   const [adding, setAdding] = useState(false);
   const act = useMutation({
     mutationFn: ({ id, action }: { id: string; action: "call" | "seat" | "cancel" }) => api.post(`/queue/${id}/${action}`),
@@ -94,6 +101,19 @@ export function QueueDeskPage() {
           </>
         }
       />
+      {data && (
+        <div className={cx("mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4", data.open ? "border-ok/40 bg-ok/10" : "border-line bg-surface-2")}>
+          <div>
+            <div className="font-semibold">{data.open ? t("🟢 เปิดรับบัตรคิวอยู่") : t("⚪ ปิดรับบัตรคิว")}</div>
+            <div className="text-sm text-muted">
+              {data.open ? t("ลูกค้าสแกน QR รับบัตรคิวเองได้") : t("ลูกค้ารับคิวใหม่ไม่ได้ — คนที่รออยู่ยังเห็นคิวของตัวเองตามปกติ")}
+            </div>
+          </div>
+          <Button variant={data.open ? "secondary" : "primary"} loading={toggle.isPending} onClick={() => toggle.mutate(!data.open)}>
+            {data.open ? t("ปิดรับคิว") : t("เปิดรับคิว")}
+          </Button>
+        </div>
+      )}
       <p className="mb-4 text-sm text-muted">{t("ลูกค้าสแกน QR รับบัตรคิวเอง แล้วไปรอที่ไหนก็ได้ — กด “เรียกคิว” แล้วหน้าจอลูกค้าจะเด้ง (และแจ้งทาง LINE ถ้าเชื่อมไว้)")}</p>
       <ErrorText error={act.error} />
       <div className="grid gap-5 lg:grid-cols-2">

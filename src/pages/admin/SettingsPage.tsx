@@ -255,6 +255,10 @@ function SettingsForm({ initial }: { initial: Settings }) {
             <input type="checkbox" className="h-4 w-4 accent-brand" checked={f.siteEnabled} onChange={(e) => set("siteEnabled", e.target.checked)} />
             {t("เปิดหน้าเว็บไซต์ร้าน")}
           </label>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" className="h-4 w-4 accent-brand" checked={f.queueEnabled} onChange={(e) => set("queueEnabled", e.target.checked)} />
+            {t("เปิดรับบัตรคิวออนไลน์ (ปุ่ม “รับบัตรคิว” และ QR รับคิว)")}
+          </label>
           <Field label={t("แนะนำร้าน")}>
             <textarea
               rows={3}

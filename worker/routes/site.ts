@@ -37,6 +37,7 @@ export const siteRoutes = new Hono<AppEnv>().use(requireTenant).get("/", async (
       reviewUrl: s.reviewUrl,
       lineUrl: s.lineBasicId ? addFriendUrl(s.lineBasicId) : null,
       open: tenant.status !== "suspended" && tenant.paidUntil > Date.now(),
+      queueOpen: s.queueEnabled && tenant.status !== "suspended" && tenant.paidUntil > Date.now(),
     },
     branches,
     menu: {

@@ -173,6 +173,8 @@ export const tenantSettings = sqliteTable("tenant_settings", {
   siteAbout: text("site_about"),
   siteHours: text("site_hours"),
   siteMapUrl: text("site_map_url"),
+  // walk-in queue: customers can take numbers (off = closed for new numbers)
+  queueEnabled: integer("queue_enabled", { mode: "boolean" }).notNull().default(true),
   // AI tips added to the morning sales summary on LINE
   aiTipsEnabled: integer("ai_tips_enabled", { mode: "boolean" }).notNull().default(false),
   // the shop's own SlipOK account for checking PromptPay slips (the key is never sent back)

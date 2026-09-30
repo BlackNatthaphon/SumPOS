@@ -1114,6 +1114,17 @@ export const EN: Record<string, string> = {
   "ชื่อภาษาอังกฤษ": "English name",
   "แสดงเมื่อเปลี่ยนเป็น EN — เว้นว่างได้": "Shown when the screen is in English — optional",
 
+  // ── queue on/off
+  "ติดต่อพนักงานหน้าร้านได้เลย": "Please speak to our staff",
+  "ปิดรับคิว": "Close queue",
+  "ร้านปิดรับบัตรคิวชั่วคราว": "The shop isn't taking queue numbers right now",
+  "ลูกค้ารับคิวใหม่ไม่ได้ — คนที่รออยู่ยังเห็นคิวของตัวเองตามปกติ": "No new numbers — people already waiting still see theirs",
+  "ลูกค้าสแกน QR รับบัตรคิวเองได้": "Customers can scan the QR to take a number",
+  "เปิดรับคิว": "Open queue",
+  "เปิดรับบัตรคิวออนไลน์ (ปุ่ม “รับบัตรคิว” และ QR รับคิว)": "Take online queue numbers (the “Take a queue number” button and the queue QR)",
+  "⚪ ปิดรับบัตรคิว": "⚪ Queue closed",
+  "🟢 เปิดรับบัตรคิวอยู่": "🟢 Queue open",
+
   // ── shop's own SlipOK account
   "API Key หรือ Branch ID ไม่ถูกต้อง (SlipOK ปฏิเสธ)": "Wrong API key or branch ID (SlipOK rejected it)",
   "Branch ID ไม่ถูกต้อง": "Invalid branch ID",

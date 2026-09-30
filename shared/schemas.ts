@@ -76,6 +76,7 @@ export const settingsSchema = z.object({
   siteAbout: z.string().trim().max(1000).transform((v) => v || null).nullable().default(null),
   siteHours: z.string().trim().max(300).transform((v) => v || null).nullable().default(null),
   siteMapUrl: optionalUrl,
+  queueEnabled: z.boolean().default(true),
   aiTipsEnabled: z.boolean().default(false),
 });
 export type SettingsInput = z.infer<typeof settingsSchema>;

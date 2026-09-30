@@ -1,0 +1,1 @@
+ALTER TABLE `tenant_settings` ADD `queue_enabled` integer DEFAULT true NOT NULL;

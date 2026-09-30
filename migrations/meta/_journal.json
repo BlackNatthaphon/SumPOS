@@ -85,6 +85,13 @@
       "when": 1790773540118,
       "tag": "0011_shop_slipok",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1790774146087,
+      "tag": "0012_queue_switch",
+      "breakpoints": true
     }
   ]
 }
