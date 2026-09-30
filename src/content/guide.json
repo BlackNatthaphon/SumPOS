@@ -63,14 +63,14 @@
           "ทานที่ร้าน: แตะโต๊ะว่าง → เลือกเมนู (เมนูที่มีขนาด/ตัวเลือกจะเด้งให้เลือก) → กด “ส่งครัว”",
           "กลับบ้าน / เดลิเวอรี: เลือกช่องทางด้านบน → ใส่ชื่อลูกค้าหรือเลขออเดอร์จากแอป → “สร้างออเดอร์”",
           "เพิ่มหรือลดจำนวนในตะกร้าด้านขวา ถ้าต้องยกเลิกรายการที่ส่งครัวแล้วต้องใส่เหตุผล",
-          "เก็บเงิน: กด “ชำระเงิน” → เลือกเงินสด (ระบบคำนวณเงินทอน), PromptPay (ขึ้น QR ตามยอด) หรือแบ่งจ่ายหลายวิธี",
+          "เก็บเงิน: กด “ชำระเงิน” → เลือกเงินสด (ระบบคำนวณเงินทอน), PromptPay (ขึ้น QR ตามยอด) หรือ Delivery (แอปเก็บเงินแล้ว) — ดูรายละเอียดที่หัวข้อ “รับชำระเงิน”",
           "หลังจ่าย กด “พิมพ์ใบเสร็จ” ใบเสร็จมี QR ให้ลูกค้าสแกนสะสมแต้มและติดตามออเดอร์"
         ],
         "en": [
           "Dine-in: tap a free table → pick dishes (dishes with sizes/options ask for them) → press “Send to kitchen”",
           "Takeaway / delivery: choose the channel at the top → enter the customer name or the app's order number → “Create order”",
           "Change quantities in the cart on the right; voiding an item already sent to the kitchen needs a reason",
-          "Take payment: press “Pay” → cash (change is worked out), PromptPay (a QR for the exact amount) or split across methods",
+          "Take payment: press “Pay” → cash (change is worked out), PromptPay (a QR for the exact amount) or Delivery (the app already collected) — see the “Taking payment” topic",
           "After paying, press “Print receipt”; the receipt QR lets the customer collect points and follow the order"
         ]
       },
@@ -156,6 +156,75 @@
       }
     },
     {
+      "id": "payments",
+      "group": "front",
+      "icon": "💳",
+      "path": "/pos",
+      "perm": "pos",
+      "title": { "th": "รับชำระเงิน (เงินสด / PromptPay / แบ่งจ่าย / ตรวจสลิป)", "en": "Taking payment (cash / PromptPay / split / slip check)" },
+      "intro": {
+        "th": "กด “ชำระเงิน” ในบิล แล้วเลือกวิธีจ่าย ต้องเปิดกะก่อนจึงรับเงินได้",
+        "en": "Press “Pay” on the bill and choose how. A shift must be open to take payments."
+      },
+      "steps": {
+        "th": [
+          "เงินสด: ใส่เงินที่รับมา (หรือกด “พอดี”) ระบบบอกเงินทอน",
+          "PromptPay: ลูกค้าสแกน QR ที่ขึ้นตามยอด ตรวจยอดเข้าก่อนกด “ยืนยันรับชำระ” (ต้องใส่ PromptPay ID ในตั้งค่าร้านก่อน)",
+          "แบ่งจ่าย: เลือกจำนวนคน ระบบแยก QR ให้ทีละคน ติ๊ก “ได้รับเงินแล้ว” ครบทุกคนจึงยืนยันได้",
+          "Delivery: สำหรับบิลแอปเดลิเวอรี ยอดเก็บโดยแอป (ระบบหัก GP ให้ในรายงาน)",
+          "บิลที่มีส่วนลด แต้ม หรือของฟรีจากบัตรสะสม จะแสดงรายการหักให้ดูก่อนยืนยัน"
+        ],
+        "en": [
+          "Cash: enter the amount received (or press “Exact”); the change is shown",
+          "PromptPay: the customer scans the QR for the exact amount; check the money arrived before pressing “Confirm payment” (set the PromptPay ID in Shop settings first)",
+          "Split: choose how many people; each gets their own QR. Tick “Received” for everyone before confirming",
+          "Delivery: for delivery-app bills, the app collects the money (GP is deducted in reports)",
+          "Discounts, points and stamp-card freebies are listed before you confirm"
+        ]
+      },
+      "tips": {
+        "th": [
+          "ตรวจสลิปอัตโนมัติ: ใส่ API key ของ SlipOK ที่ ตั้งค่าร้าน → ตรวจสลิปอัตโนมัติ แล้วตอนรับ PromptPay กด “📷 ถ่ายรูปสลิปเพื่อตรวจ” ระบบเช็กยอดและกันสลิปซ้ำ",
+          "จอลูกค้า (ถ้าเปิดไว้) จะขึ้น QR PromptPay ให้ลูกค้าสแกนจากจอได้เลย"
+        ],
+        "en": [
+          "Automatic slip check: add your SlipOK API key in Shop settings → Automatic slip check, then when taking PromptPay press “📷 Photograph the slip to check it”; it verifies the amount and blocks reused slips",
+          "If the customer display is on, it shows the PromptPay QR for the customer to scan"
+        ]
+      }
+    },
+    {
+      "id": "tax-invoice",
+      "group": "front",
+      "icon": "🧾",
+      "path": "/pos",
+      "perm": "pos",
+      "feature": "tax_invoice",
+      "title": { "th": "ใบกำกับภาษีเต็มรูป", "en": "Full tax invoices" },
+      "intro": {
+        "th": "ออกใบกำกับภาษีเต็มรูปให้ลูกค้าบริษัทได้จากบิลที่จ่ายแล้ว (ร้านต้องเปิด VAT ในตั้งค่าร้าน)",
+        "en": "Issue a full tax invoice for business customers from any paid bill (VAT must be on in Shop settings)."
+      },
+      "steps": {
+        "th": [
+          "ตั้งค่าร้าน → ภาษีและค่าบริการ: เลือก VAT และใส่เลขประจำตัวผู้เสียภาษีของร้าน",
+          "หลังชำระเงิน กด “ขอใบกำกับภาษีเต็มรูป” ในบิล",
+          "กรอกชื่อ ที่อยู่ และเลขประจำตัวผู้เสียภาษี 13 หลักของผู้ซื้อ (สำนักงานใหญ่หรือสาขา)",
+          "กด “ออกใบกำกับภาษี” แล้วพิมพ์ได้ทันที เลขที่ใบกำกับรันต่อเนื่องให้อัตโนมัติ"
+        ],
+        "en": [
+          "Shop settings → Tax and service charge: choose VAT and enter the shop's tax ID",
+          "After payment, press “Issue a full tax invoice” on the bill",
+          "Enter the buyer's name, address and 13-digit tax ID (head office or branch)",
+          "Press “Issue tax invoice” and print it; invoice numbers run in sequence automatically"
+        ]
+      },
+      "tips": {
+        "th": ["ใบเสร็จปกติเป็นใบกำกับภาษีอย่างย่ออยู่แล้วเมื่อเปิด VAT", "สาขาใส่เลขสาขาได้ที่หน้า “สาขา” (เว้นว่าง = สำนักงานใหญ่)"],
+        "en": ["With VAT on, the normal receipt already serves as an abbreviated tax invoice", "Set each branch's branch number on the “Branches” page (empty = head office)"]
+      }
+    },
+    {
       "id": "shifts",
       "group": "front",
       "icon": "💵",
@@ -221,6 +290,7 @@
       },
       "steps": {
         "th": [
+          "ครั้งแรก: ตั้งค่าร้าน → เว็บไซต์ร้าน → ติ๊ก “เปิดรับบัตรคิวออนไลน์” แล้วบันทึก",
           "หน้า “คิวหน้าร้าน” → “พิมพ์ป้าย QR รับคิว” ไปติดหน้าร้าน แล้วกด “เปิดรับคิว”",
           "ลูกค้าสแกนรับบัตรคิวเองแล้วไปรอที่ไหนก็ได้ รายการคิวที่รอจะขึ้นในหน้านี้",
           "มีโต๊ะว่างกด “เรียกคิว” หน้าจอลูกค้าจะเด้ง และแจ้งทาง LINE ถ้าเชื่อมไว้ ไม่มาก็กด “เรียกซ้ำ”",
@@ -228,6 +298,7 @@
           "ลูกค้าไม่มีมือถือ: กด “เพิ่มคิว” ใส่ชื่อและจำนวนคนให้"
         ],
         "en": [
+          "First time: Shop settings → Shop website → tick “Take online queue numbers” and save",
           "On the “Walk-in queue” page, “Print queue QR sign” for the door, then press “Open queue”",
           "Customers scan to take a number and wait anywhere; the waiting list appears on this page",
           "When a table frees up press “Call”; the customer's screen pops up and LINE notifies them if connected. “Call again” if they don't come",
@@ -589,26 +660,69 @@
       },
       "steps": {
         "th": [
-          "ตั้งค่าร้าน → สะสมแต้มสมาชิก: กำหนดว่ากี่บาทได้ 1 แต้ม และ 1 แต้มมีค่ากี่บาท",
-          "ตอนคิดเงิน กด “สมาชิก” แล้วใส่เบอร์โทร (ไม่มีจะสมัครให้ทันที) ได้แต้มอัตโนมัติ",
-          "หรือให้ลูกค้าสแกน QR ท้ายใบเสร็จเพื่อรับแต้มเองภายใน 3 วัน (1 บิลรับได้ครั้งเดียว)",
-          "ใช้แต้ม: ในหน้าชำระเงินเลือกจำนวนแต้มที่จะแลก ระบบหักเป็นส่วนลด"
+          "ตั้งค่าร้าน → สะสมแต้มสมาชิก: ติ๊ก “เปิดระบบสะสมแต้ม” กำหนดว่ากี่บาทได้ 1 แต้ม และ 1 แต้มแลกเป็นส่วนลดกี่บาท",
+          "ตอนขาย: ในบิลกด “สมาชิก” แล้วใส่เบอร์โทร (เบอร์ใหม่ระบบสมัครให้ทันที) ได้แต้มอัตโนมัติตอนชำระเงิน",
+          "หรือให้ลูกค้าสแกน QR ท้ายใบเสร็จเพื่อรับแต้มเองภายใน 3 วัน (1 บิลรับได้ครั้งเดียว กันรับซ้ำ)",
+          "ใช้แต้ม: ในบิลกด “สมาชิก” แล้วเลือกจำนวนแต้มที่จะใช้ ระบบหักเป็นส่วนลดตอนชำระเงิน",
+          "หน้า “สมาชิก”: ค้นหาด้วยเบอร์หรือชื่อ ดูแต้ม จำนวนครั้งที่มา ยอดใช้จ่ายรวม แก้วันเกิด/หมายเหตุ (เช่น แพ้ถั่ว) และปรับแต้ม +/−"
         ],
         "en": [
-          "Shop settings → Loyalty points: set how many baht earn 1 point and what 1 point is worth",
-          "At checkout press “Member” and enter the phone number (new numbers are signed up on the spot); points are added automatically",
-          "Or the customer scans the receipt QR to claim points themselves within 3 days (once per bill)",
-          "Redeem: in the payment screen choose how many points to use; they become a discount"
+          "Shop settings → Loyalty points: tick “Turn on loyalty points”, set how many baht earn 1 point and what 1 point is worth",
+          "When selling: press “Member” on the bill and enter the phone number (new numbers are signed up on the spot); points are added on payment",
+          "Or the customer scans the receipt QR to claim points themselves within 3 days (once per bill, so no double claims)",
+          "Redeem: press “Member” on the bill and choose how many points to use; they come off at payment",
+          "The “Members” page: search by phone or name, see points, visits and total spend, edit birthday/notes (e.g. nut allergy) and adjust points +/−"
         ]
       },
       "tips": {
         "th": [
-          "ลูกค้าเพิ่มเพื่อน LINE ร้านแล้วพิมพ์ “แต้ม” เพื่อเช็กแต้มได้เอง",
-          "บัตรสะสมดวง: ซื้อครบ X แก้วแถม 1 ตั้งได้ที่ตั้งค่าร้าน"
+          "สมัครผ่าน LINE: หน้า “สมาชิก” มีป้าย QR ให้พิมพ์ตั้งหน้าร้าน ลูกค้าสแกน → เพิ่มเพื่อน → พิมพ์เบอร์โทร = เป็นสมาชิกทันที (ต้องเชื่อม LINE ก่อน)",
+          "ใน LINE ร้าน ลูกค้าพิมพ์ “แต้ม” เพื่อดูแต้ม หรือพิมพ์วันเกิด เช่น 25/12 เพื่อรับของขวัญวันเกิด",
+          "ลูกค้าขอลบข้อมูล (PDPA): เปิดสมาชิกคนนั้น → “ลบสมาชิก (ตามคำขอ PDPA)” บิลเก่ายังอยู่แต่ไม่ผูกกับคน"
         ],
         "en": [
-          "Customers who add the shop on LINE can type “แต้ม” (points) to check their balance",
-          "Stamp card: buy X, get 1 free — set it up in Shop settings"
+          "Sign up via LINE: the “Members” page has a QR sign to print for the counter. Customers scan → add friend → type their phone number = member at once (connect LINE first)",
+          "In the shop's LINE chat, customers type “แต้ม” (points) to see their balance, or their birthday, e.g. 25/12, for a birthday gift",
+          "A customer asks to delete their data (PDPA): open that member → “Delete member (PDPA request)”; old bills stay but are no longer linked to them"
+        ]
+      }
+    },
+    {
+      "id": "stamps",
+      "group": "customers",
+      "icon": "☕",
+      "path": "/admin/settings",
+      "perm": "settings.manage",
+      "feature": "loyalty_plus",
+      "title": { "th": "บัตรสะสมดวง และการตลาดอัตโนมัติผ่าน LINE", "en": "Stamp card and automatic LINE marketing" },
+      "intro": {
+        "th": "ซื้อครบ X แก้วฟรี 1 แก้ว และให้ระบบส่งคูปองหาลูกค้าผ่าน LINE ให้อัตโนมัติ",
+        "en": "Buy X, get one free, and let the system send coupons to customers on LINE for you."
+      },
+      "steps": {
+        "th": [
+          "ตั้งค่าร้าน → บัตรสะสมดวง: ติ๊กเปิด ใส่จำนวนดวงที่ต้องสะสม และชื่อของรางวัล (เช่น เครื่องดื่มฟรี 1 แก้ว)",
+          "เลือกหมวดหรือเมนูที่นับดวง (ไม่เลือก = ทุกเมนู · 1 ชิ้น = 1 ดวง)",
+          "สมาชิกได้ดวงเองตอนชำระเงิน ครบแล้วในบิลกด “สมาชิก” → “ใช้สิทธิ์ของฟรี” ระบบให้รายการที่ถูกที่สุดที่ร่วมรายการฟรี",
+          "การตลาดอัตโนมัติ: สร้างคูปอง (โปรโมชันที่มีโค้ด) ก่อน แล้วเลือกคูปองที่จะส่งใน “ดึงลูกค้าที่หายไปกลับมา” และ “ของขวัญวันเกิด”",
+          "ใส่ลิงก์รีวิว Google Maps ระบบจะแนบไปกับข้อความขอบคุณหลังชำระเงิน"
+        ],
+        "en": [
+          "Shop settings → Stamp card: turn it on, enter how many stamps are needed and the reward name (e.g. one free drink)",
+          "Choose which categories or dishes earn stamps (none selected = every dish · 1 item = 1 stamp)",
+          "Members get stamps automatically on payment. Once full, press “Member” on the bill → “Use free reward”; the cheapest qualifying item is free",
+          "Automatic marketing: first create a coupon (a promotion with a code), then pick it for “Win back lapsed customers” and “Birthday gift”",
+          "Add your Google Maps review link; it's attached to the thank-you message after payment"
+        ]
+      },
+      "tips": {
+        "th": [
+          "ข้อความการตลาดส่งทุกเช้า 9 โมง เฉพาะสมาชิกที่สมัครผ่าน LINE และนับรวมในโควตาข้อความของ LINE OA",
+          "ลูกค้าเห็นดวงสะสมใน LINE และบนใบเสร็จ"
+        ],
+        "en": [
+          "Marketing messages go out at 9:00 each morning, only to members who joined via LINE, and count toward your LINE OA message quota",
+          "Customers see their stamps on LINE and on the receipt"
         ]
       }
     },
