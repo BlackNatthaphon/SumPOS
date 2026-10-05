@@ -6,6 +6,7 @@ import { Button, Card, ErrorText, Field, Input } from "../../components/ui";
 import { LANG, t } from "../../lib/i18n";
 import { LangSwitch } from "../../components/LangSwitch";
 import { GOOGLE_ERRORS, GoogleButton } from "../../components/GoogleButton";
+import { MadeBy } from "../../components/MadeBy";
 
 const FEATURES = [
   [t("รับออเดอร์ไว"), t("เลือกโต๊ะ กลับบ้าน หรือ Delivery ส่งเข้าครัวในคลิกเดียว แยกบิล รวมโต๊ะได้")],
@@ -84,6 +85,7 @@ export function Landing() {
         <Link to="/privacy" className="underline">
           {t("นโยบายความเป็นส่วนตัว")}
         </Link>
+        <MadeBy className="mt-2" />
       </footer>
     </div>
   );
