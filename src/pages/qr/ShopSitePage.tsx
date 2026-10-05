@@ -6,6 +6,7 @@ import { baht } from "../../lib/format";
 import { Badge, cx } from "../../components/ui";
 import { LangSwitch } from "../../components/LangSwitch";
 import { highlights, MenuBadges } from "../../components/MenuBadges";
+import { MadeBy } from "../../components/MadeBy";
 import { ln, t } from "../../lib/i18n";
 
 interface Site {
@@ -187,6 +188,7 @@ export function ShopSitePage() {
         <Link to="/login" className="underline">
           {t("สำหรับพนักงาน: เข้าสู่ระบบ")}
         </Link>
+        <MadeBy className="mt-2" />
       </footer>
     </div>
   );

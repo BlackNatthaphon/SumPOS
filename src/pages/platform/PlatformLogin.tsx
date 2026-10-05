@@ -5,6 +5,7 @@ import { api } from "../../lib/api";
 import { Button, Card, ErrorText, Field, Input } from "../../components/ui";
 import { useAdminMe } from "./adminAuth";
 import { LangSwitch } from "../../components/LangSwitch";
+import { MadeBy } from "../../components/MadeBy";
 import { t } from "../../lib/i18n";
 
 export function PlatformLogin() {
@@ -48,6 +49,7 @@ export function PlatformLogin() {
             {t("เข้าสู่ระบบ")}
           </Button>
         </form>
+        <MadeBy className="mt-6 text-center" />
       </Card>
     </div>
   );

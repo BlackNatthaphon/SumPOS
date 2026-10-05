@@ -8,6 +8,7 @@ import { ShopLogo } from "../components/ShopLogo";
 import { LANG, t } from "../lib/i18n";
 import { GOOGLE_ERRORS, GoogleButton } from "../components/GoogleButton";
 import { LangSwitch } from "../components/LangSwitch";
+import { MadeBy } from "../components/MadeBy";
 
 export function Login() {
   const { data: tenant } = useTenant();
@@ -72,6 +73,7 @@ export function Login() {
             />
           </>
         )}
+        <MadeBy className="mt-6 text-center" />
       </Card>
     </div>
   );

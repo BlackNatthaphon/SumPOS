@@ -323,6 +323,7 @@ export const EN: Record<string, string> = {
   "พนักงานจะยืนยันออเดอร์ให้ในไม่ช้า": "Staff will confirm your order shortly",
   "พนักงานที่ใช้งาน": "Active staff",
   "พนักงานรับชำระ": "Cashier",
+  "พัฒนาโดย": "Made by",
   "พยายามหลายครั้งเกินไป กรุณารอสักครู่": "Too many attempts, please wait a moment",
   "พร้อมทั้งหมด": "All ready",
   "พร้อมเสิร์ฟ": "Ready",
