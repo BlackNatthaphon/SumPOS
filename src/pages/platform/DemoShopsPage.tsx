@@ -71,7 +71,7 @@ export function DemoShopsPage() {
                 </Button>
                 {shop.id && (
                   <>
-                    <a className="inline-flex h-11 items-center rounded-lg border border-line px-4 text-sm font-medium" href={`/s/${shop.slug}/login`}>
+                    <a className="inline-flex h-11 items-center rounded-lg border border-line px-4 text-sm font-medium" href={`/s/${shop.slug}/login`} target="_blank" rel="noopener">
                       {t("เปิดหน้าเข้าสู่ระบบ")}
                     </a>
                     <Link className="inline-flex h-11 items-center px-2 text-sm font-medium text-brand underline" to={`/platform/tenants/${shop.id}`}>
