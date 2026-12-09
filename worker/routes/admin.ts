@@ -12,7 +12,8 @@ import { DAY_MS } from "../../shared/time";
 import type { AppEnv, DB } from "../env";
 import { requireSuperAdmin } from "../middleware";
 import { body, fail, newId } from "../lib/http";
-import { verifyPassword } from "../lib/crypto";
+import { hashPassword, randomToken, verifyPassword } from "../lib/crypto";
+import { buildDemoShop, DEMO_KINDS, DEMO_SPECS, type DemoKind } from "../lib/demo-shops";
 import { rateLimit } from "../lib/rate-limit";
 import { auditLog } from "../lib/audit";
 import { clearSessionCookie, createSession, IMPERSONATION_TTL_MS, setSessionCookie } from "../lib/session";
@@ -22,6 +23,10 @@ import { getPlatformPayment, savePlatformPayment } from "../lib/platform-setting
 import { clientIp, DUMMY_HASH } from "./auth";
 import { subscriptionCols } from "./billing";
 import { fileUrl } from "./settings";
+
+function demoKind(k: string): DemoKind {
+  return (DEMO_KINDS as readonly string[]).includes(k) ? (k as DemoKind) : fail(404, "ไม่พบร้านตัวอย่าง");
+}
 
 async function loadTenant(db: DB, id: string) {
   const t = await db.query.tenants.findFirst({ where: eq(schema.tenants.id, id) });
@@ -327,6 +332,45 @@ const protectedRoutes = new Hono<AppEnv>()
       files: res.files,
     });
     return c.json(res);
+  })
+
+  /** Ready-made demo shops for sales demos: which exist, and their shop ids. */
+  .get("/demo-shops", async (c) => {
+    const rows = await c.var.db.query.tenants.findMany({
+      where: inArray(schema.tenants.slug, DEMO_KINDS.map((k) => DEMO_SPECS[k].slug)),
+      columns: { id: true, slug: true, createdAt: true },
+    });
+    return c.json({
+      shops: DEMO_KINDS.map((kind) => {
+        const t = rows.find((r) => r.slug === DEMO_SPECS[kind].slug);
+        return { kind, slug: DEMO_SPECS[kind].slug, name: DEMO_SPECS[kind].name, id: t?.id ?? null, createdAt: t?.createdAt ?? null };
+      }),
+    });
+  })
+
+  /** Removes a demo shop so it can be built again from scratch (a separate call keeps each under D1's per-request query cap). */
+  .delete("/demo-shops/:kind", async (c) => {
+    const kind = demoKind(c.req.param("kind"));
+    const db = c.var.db;
+    const t = await db.query.tenants.findFirst({ where: eq(schema.tenants.slug, DEMO_SPECS[kind].slug) });
+    if (t) await purgeTenant(db, c.env, t.id);
+    return c.json({ ok: true });
+  })
+
+  /** Builds a demo shop with a month of sales; returns the owner login and staff PINs once. */
+  .post("/demo-shops/:kind", async (c) => {
+    const kind = demoKind(c.req.param("kind"));
+    const spec = DEMO_SPECS[kind];
+    const db = c.var.db;
+    if (await db.query.tenants.findFirst({ where: eq(schema.tenants.slug, spec.slug) })) return fail(409, "มีร้านตัวอย่างนี้อยู่แล้ว — กดรีเซ็ตเพื่อสร้างใหม่");
+    const password = randomToken(6);
+    const ownerEmail = `owner@${spec.slug}.demo`;
+    const pins = [...new Set(spec.staff.map((s) => s.pin))];
+    const pinHashes = Object.fromEntries(await Promise.all(pins.map(async (p) => [p, await hashPassword(p)] as const)));
+    const build = buildDemoShop(kind, { now: Date.now(), newId, ownerEmail, ownerPasswordHash: await hashPassword(password), pinHashes, seed: Date.now() % 100000 });
+    await c.env.DB.batch(build.statements.map((s) => c.env.DB.prepare(s)));
+    await auditLog(db, { id: c.var.user!.id, tenantId: null, impersonatorId: null }, "admin.demo.create", { type: "tenant", id: spec.slug }, { orders: build.orders });
+    return c.json({ slug: build.slug, name: build.name, orders: build.orders, login: { email: ownerEmail, password }, staff: build.staff }, 201);
   })
 
   /** Opens the shop as its owner for support. Short-lived, and marked in the audit log. */

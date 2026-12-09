@@ -37,6 +37,7 @@ import { ShopSitePage } from "./pages/qr/ShopSitePage";
 import { PromotionsPage } from "./pages/admin/PromotionsPage";
 import { PrivacyPage } from "./pages/platform/PrivacyPage";
 import { BackupsPage } from "./pages/platform/BackupsPage";
+import { DemoShopsPage } from "./pages/platform/DemoShopsPage";
 import { RequireSuperAdmin } from "./pages/platform/adminAuth";
 import { PlatformLogin } from "./pages/platform/PlatformLogin";
 import { PlatformLayout } from "./pages/platform/PlatformLayout";
@@ -76,6 +77,7 @@ export function App() {
           <Route path="renewals" element={<RenewalsPage />} />
           <Route path="plans" element={<PlansPage />} />
           <Route path="settings" element={<PaymentSettingsPage />} />
+          <Route path="demo" element={<DemoShopsPage />} />
           <Route path="backups" element={<BackupsPage />} />
         </Route>
         <Route path="/privacy" element={<PrivacyPage />} />

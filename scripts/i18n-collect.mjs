@@ -44,7 +44,8 @@ export function collect(root = ".") {
   }
 
   for (const file of [...files("worker/**/*.ts"), ...files("shared/**/*.ts")]) {
-    if (file.endsWith("i18n-en.ts")) continue;
+    // demo-shops.ts is sample shop data (menus, names), not messages shown by the app
+    if (file.endsWith("i18n-en.ts") || file.endsWith("demo-shops.ts")) continue;
     const code = readFileSync(file, "utf8");
     if (!THAI.test(code)) continue;
     const ast = parse(code, { sourceType: "module", plugins: ["typescript"] });
