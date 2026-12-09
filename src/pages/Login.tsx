@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Navigate, useNavigate, useSearchParams } from "react-router";
 import { api } from "../lib/api";
-import { useMe, useTenant } from "../lib/auth";
+import { FullPageSpinner, useMe, useTenant } from "../lib/auth";
 import { Button, Card, ErrorText, Field, Input } from "../components/ui";
 import { ShopLogo } from "../components/ShopLogo";
 import { LANG, t } from "../lib/i18n";
@@ -31,6 +31,8 @@ export function Login() {
 
   // only a signed-in user confirmed by the server skips the login form
   if (me && isFetchedAfterMount) return <Navigate to={next} replace />;
+  // a remembered user is being checked with the server: don't flash the form meanwhile
+  if (me) return <FullPageSpinner />;
 
   const submit = (e: FormEvent) => {
     e.preventDefault();

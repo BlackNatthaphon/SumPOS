@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { QueryClient } from "@tanstack/react-query";
+import { QueryClient, useIsRestoring } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { createSyncStoragePersister } from "@tanstack/query-sync-storage-persister";
 import { BrowserRouter } from "react-router";
@@ -53,6 +54,12 @@ if ("serviceWorker" in navigator && import.meta.env.PROD) {
   });
 }
 
+// Until the saved cache is back, every query looks empty and idle: the sign-in guards would
+// send a signed-in user to the login page for a moment on every reload. Wait for it first.
+function AfterRestore({ children }: { children: ReactNode }) {
+  return useIsRestoring() ? null : <>{children}</>;
+}
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <PersistQueryClientProvider
@@ -66,10 +73,12 @@ createRoot(document.getElementById("root")!).render(
         },
       }}
     >
-      <BrowserRouter basename={APP_BASE || undefined}>
-        <App />
-        <DialogHost />
-      </BrowserRouter>
+      <AfterRestore>
+        <BrowserRouter basename={APP_BASE || undefined}>
+          <App />
+          <DialogHost />
+        </BrowserRouter>
+      </AfterRestore>
     </PersistQueryClientProvider>
   </StrictMode>,
 );
