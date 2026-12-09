@@ -1604,6 +1604,7 @@ export const EN: Record<string, string> = {
   "อัปเกรดเป็น Pro": "Upgrade to Pro",
   "฿0": "฿0",
   "ฟรี": "Free",
+  "ชื่อผู้ใช้หรืออีเมล": "Username or email",
   "เริ่มฟรี ไม่ต้องใช้บัตรเครดิต · ร้านใหม่ได้ทดลอง Pro ฟรี 14 วัน": "Start free, no credit card · new shops get a 14-day Pro trial",
   "เหลือ {0} วัน — หมดแล้วร้านใช้แพ็กเกจฟรีต่อได้": "{0} days left. After that the shop continues on the Free plan",
   "แพ็กเกจ Pro": "Pro plan",

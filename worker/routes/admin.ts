@@ -5,7 +5,7 @@ import { BACKUP_PREFIX, backupDatabase } from "../cron";
 import { purgeTenant } from "../lib/tenant-data";
 import { webhookStatusKey, type WebhookStatus } from "./line";
 import * as schema from "../../db/schema";
-import { extendSchema, lineSettingsSchema, loginSchema, planSchema, platformPaymentSchema, reviewSchema, tenantStatusSchema } from "../../shared/schemas";
+import { adminLoginSchema, extendSchema, lineSettingsSchema, planSchema, platformPaymentSchema, reviewSchema, tenantStatusSchema } from "../../shared/schemas";
 import { getPlatformLine, pushLine, savePlatformLine } from "../lib/line";
 import { isValidPromptPayId } from "../../shared/promptpay";
 import { DAY_MS } from "../../shared/time";
@@ -54,7 +54,7 @@ async function referralBonus(db: DB, adminId: string, tenantId: string) {
 
 const authRoutes = new Hono<AppEnv>()
   .post("/login", async (c) => {
-    const input = await body(c, loginSchema);
+    const input = await body(c, adminLoginSchema);
     await rateLimit(c.env, `admin-login:${clientIp(c.req.raw)}`, 10, 600);
     const user = await c.var.db.query.users.findFirst({
       where: and(eq(schema.users.email, input.email), isNull(schema.users.tenantId), eq(schema.users.role, "superadmin")),

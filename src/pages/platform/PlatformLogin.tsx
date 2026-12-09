@@ -38,8 +38,8 @@ export function PlatformLogin() {
         </div>
         <p className="mb-6 text-sm text-muted">{t("ผู้ดูแลระบบแพลตฟอร์ม")}</p>
         <form onSubmit={submit} className="space-y-4">
-          <Field label={t("อีเมล")}>
-            <Input required type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <Field label={t("ชื่อผู้ใช้หรืออีเมล")}>
+            <Input required type="text" autoCapitalize="none" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
           </Field>
           <Field label={t("รหัสผ่าน")}>
             <Input required type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />

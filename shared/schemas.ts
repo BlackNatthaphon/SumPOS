@@ -28,6 +28,12 @@ export const loginSchema = z.object({
   password: z.string().min(1).max(200),
 });
 
+/** Super admin login: an email or a plain username. */
+export const adminLoginSchema = z.object({
+  email: z.string().trim().toLowerCase().min(1).max(200),
+  password: z.string().min(1).max(200),
+});
+
 export const pinLoginSchema = z.object({
   userId: z.string().min(1),
   pin: z.string().regex(/^\d{4,6}$/),
