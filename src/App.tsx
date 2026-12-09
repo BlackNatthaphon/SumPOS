@@ -62,7 +62,7 @@ export function App() {
       applyTheme({ primaryColor: tenant.primaryColor, themeMode: tenant.themeMode, title: tenant.shopName, iconUrl: tenant.logoUrl });
       syncShopLang(tenant.language);
     } else if (tenant === null) {
-      applyTheme({ themeMode: "system", title: t("POS Cloud — ระบบ POS ร้านอาหาร") });
+      applyTheme({ themeMode: "light", title: t("POS Cloud — ระบบ POS ร้านอาหาร") });
     }
   }, [tenant]);
 

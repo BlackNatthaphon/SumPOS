@@ -98,7 +98,7 @@ export function Landing() {
   const error = params.get("error");
 
   return (
-    <div className="min-h-full">
+    <div className="min-h-full bg-gradient-to-b from-brand/10 via-bg to-bg">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-4 py-5">
         <div className="text-xl font-bold">POS Cloud</div>
         <LangSwitch />

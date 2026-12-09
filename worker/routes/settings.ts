@@ -22,7 +22,10 @@ import { aiEnabled } from "../lib/ai";
 const LOGO_TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
 const MAX_LOGO_BYTES = 2 * 1024 * 1024;
 
-export const fileUrl = (key: string | null) => (key ? `/files/${key}` : null);
+// A key starting with "/" is a picture shipped with the app (the demo menus), served as a
+// static asset; anything else is an upload in the FILES bucket.
+export const isBundledFile = (key: string) => key.startsWith("/");
+export const fileUrl = (key: string | null) => (key ? (isBundledFile(key) ? key : `/files/${key}`) : null);
 
 export async function getSettings(db: DB, tenantId: string) {
   const row = await db.query.tenantSettings.findFirst({ where: eq(schema.tenantSettings.tenantId, tenantId) });

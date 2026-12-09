@@ -100,6 +100,8 @@ export async function seedTenant(
       ...t,
       shopName: input.shopName,
       language: input.language,
+      // bright by default; a shop can pick dark or follow the device in settings
+      themeMode: "light",
       lineEvents: ["shift_close", "low_stock", "void", "daily_summary"],
       // most small shops don't count stock; they switch it on in settings when they do
       stockEnabled: false,

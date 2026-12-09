@@ -45,6 +45,46 @@ const SIZE: Opt[] = [
   ["พิเศษ", 10],
 ];
 
+// Drawn pictures for the demo menus, shipped in public/demo-menu and served as static files.
+export const DEMO_MENU_IMAGES: Record<string, string> = {
+  "ก๋วยเตี๋ยวหมูน้ำตก": "noodle-pork",
+  "ก๋วยเตี๋ยวเนื้อน้ำตก": "noodle-beef",
+  "ก๋วยเตี๋ยวต้มยำหมู": "noodle-tomyum",
+  "เย็นตาโฟ": "yentafo",
+  "ก๋วยเตี๋ยวไก่ตุ๋น": "noodle-chicken",
+  "เกาเหลาหมูน้ำตก": "kaolao",
+  "หมูกรอบ": "crispy-pork",
+  "ลูกชิ้นลวกจิ้ม": "meatball",
+  "แคบหมู": "pork-rind",
+  "เกี๊ยวทอด": "fried-wonton",
+  "น้ำเปล่า": "water",
+  "น้ำลำไย": "longan",
+  "ชาเย็น": "thai-tea",
+  "โค้ก": "coke",
+  "น้ำแข็งเปล่า": "ice",
+  "บัวลอยไข่หวาน": "bualoy",
+  "ลอดช่องน้ำกะทิ": "lodchong",
+  "ค่ากล่อง/ถุงกลับบ้าน": "takeaway",
+  "ค่ากล่องกลับบ้าน": "takeaway",
+  "ค่าส่งในซอย": "delivery",
+  "ข้าวกะเพรา": "kaprao",
+  "ข้าวผัด": "fried-rice",
+  "ข้าวผัดพริกแกง": "prik-gaeng",
+  "ข้าวกระเทียมพริกไทย": "garlic-pepper",
+  "ข้าวไข่เจียวหมูสับ": "omelet-rice",
+  "ผัดซีอิ๊ว": "pad-see-ew",
+  "ราดหน้า": "rad-na",
+  "สุกี้แห้ง/น้ำ": "suki",
+  "ต้มยำกุ้งน้ำข้น": "tomyum-goong",
+  "ต้มจืดเต้าหู้หมูสับ": "clear-soup",
+  "ผัดผักบุ้งไฟแดง": "morning-glory",
+  "ไข่เจียวหมูสับ (จาน)": "omelet",
+  "ยำวุ้นเส้น": "yum-woonsen",
+  "ข้าวสวย": "steamed-rice",
+  "ชามะนาว": "lime-tea",
+};
+const demoImageKey = (name: string) => (DEMO_MENU_IMAGES[name] ? `/demo-menu/${DEMO_MENU_IMAGES[name]}.svg` : null);
+
 export const DEMO_SPECS: Record<DemoKind, Spec> = {
   noodle: {
     slug: "demo-noodle",
@@ -421,6 +461,7 @@ export function buildDemoShop(
         name: it.name,
         price: it.price * 100,
         description: it.desc ?? null,
+        image_key: demoImageKey(it.name),
         recommended: !!it.recommended,
         is_service: !!it.service,
         sort: i,

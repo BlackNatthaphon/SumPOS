@@ -7,7 +7,7 @@ import { categorySchema, menuImportSchema, modifierGroupSchema, productSchema } 
 import type { AppEnv, DB, Env } from "../env";
 import { requireFeature, requirePerm, requireTenant, requireUser } from "../middleware";
 import { body, fail, newId } from "../lib/http";
-import { fileUrl } from "./settings";
+import { fileUrl, isBundledFile } from "./settings";
 import { assertPlanLimit } from "../lib/plans";
 import { runBatch } from "../lib/batch";
 import { auditLog } from "../lib/audit";
@@ -210,7 +210,7 @@ export const menuRoutes = new Hono<AppEnv>()
     const key = `t/${tenantId}/menu/${id}-${randomToken(8)}.${ext}`;
     await c.env.FILES.put(key, file.stream(), { httpMetadata: { contentType: file.type } });
     await c.var.db.update(schema.products).set({ imageKey: key }).where(eq(schema.products.id, id));
-    if (old?.imageKey) c.executionCtx.waitUntil(c.env.FILES.delete(old.imageKey));
+    if (old?.imageKey && !isBundledFile(old.imageKey)) c.executionCtx.waitUntil(c.env.FILES.delete(old.imageKey));
     return c.json({ imageUrl: fileUrl(key) });
   })
   .delete("/products/:id/image", requirePerm("menu.manage"), async (c) => {
@@ -218,7 +218,7 @@ export const menuRoutes = new Hono<AppEnv>()
     await assertOwned(c.var.db, schema.products, id, c.var.tenant!.id);
     const old = await c.var.db.select({ imageKey: schema.products.imageKey }).from(schema.products).where(eq(schema.products.id, id)).get();
     await c.var.db.update(schema.products).set({ imageKey: null }).where(eq(schema.products.id, id));
-    if (old?.imageKey) c.executionCtx.waitUntil(c.env.FILES.delete(old.imageKey));
+    if (old?.imageKey && !isBundledFile(old.imageKey)) c.executionCtx.waitUntil(c.env.FILES.delete(old.imageKey));
     return c.json({ ok: true });
   })
   .delete("/products/:id", requirePerm("menu.manage"), async (c) => {
@@ -232,7 +232,7 @@ export const menuRoutes = new Hono<AppEnv>()
       c.var.db.delete(schema.channelPrices).where(eq(schema.channelPrices.productId, id)),
       c.var.db.delete(schema.products).where(eq(schema.products.id, id)),
     ]);
-    if (photo?.imageKey) c.executionCtx.waitUntil(c.env.FILES.delete(photo.imageKey));
+    if (photo?.imageKey && !isBundledFile(photo.imageKey)) c.executionCtx.waitUntil(c.env.FILES.delete(photo.imageKey));
     return c.json({ ok: true });
   })
 
