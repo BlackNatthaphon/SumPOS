@@ -208,7 +208,7 @@ export async function expiryReminders(db: DB, env: Env, now: number) {
   const due = rows
     .map((r) => ({ ...r, daysLeft: Math.max(0, Math.ceil((r.paidUntil - now) / DAY_MS)) }))
     .filter((r) => REMIND_DAYS.includes(r.daysLeft));
-  const origin = env.APP_ORIGIN ?? "https://sumpos.blacktech.digital";
+  const origin = env.APP_ORIGIN ?? "https://sum-pos.blacktech.digital";
 
   for (const r of due) {
     const s = r.s;

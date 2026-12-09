@@ -21,7 +21,7 @@ pnpm dev                # http://localhost:5173
 | หน้าขาย | `/s/{ชื่อร้าน}/pos` |
 | จอครัว | `/s/{ชื่อร้าน}/kds` |
 
-Production: `https://sumpos.blacktech.digital/s/{ชื่อร้าน}`
+Production: `https://sum-pos.blacktech.digital/s/{ชื่อร้าน}`
 
 ## ผู้ดูแลแพลตฟอร์ม (Super-admin)
 
@@ -79,7 +79,7 @@ pnpm db:migrate:remote   # ทุกครั้งที่มี migration ใ
 pnpm deploy
 ```
 
-`sumpos.blacktech.digital` ตั้งเป็น Custom Domain ใน `wrangler.jsonc` — Cloudflare สร้าง DNS + SSL ให้เองตอน deploy
+`sum-pos.blacktech.digital` ตั้งเป็น Custom Domain ใน `wrangler.jsonc` — Cloudflare สร้าง DNS + SSL ให้เองตอน deploy
 
 ## Roadmap
 
@@ -101,7 +101,7 @@ pnpm deploy
 
 1. Google Cloud Console → APIs & Services → OAuth consent screen: ตั้งเป็น External ใส่ชื่อแอปและอีเมล แล้ว Publish
 2. Credentials → Create credentials → OAuth client ID → Web application
-   - Authorized redirect URIs: `https://sumpos.blacktech.digital/api/platform/google/callback` และ `http://localhost:5173/api/platform/google/callback`
+   - Authorized redirect URIs: `https://sum-pos.blacktech.digital/api/platform/google/callback` และ `http://localhost:5173/api/platform/google/callback`
 3. ตั้ง secret:
 
 ```bash
