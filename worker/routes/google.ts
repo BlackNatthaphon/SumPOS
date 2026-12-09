@@ -67,9 +67,9 @@ export const googleRoutes = new Hono<AppEnv>()
     const mode = c.req.query("mode") === "login" ? "login" : "signup";
     const slug = mode === "login" ? (c.req.query("slug") ?? "").toLowerCase() : null;
     if (mode === "login" && !/^[a-z0-9-]{3,32}$/.test(slug ?? "")) return fail(422, "ไม่พบร้านค้านี้");
-    const nextParam = c.req.query("next") ?? "/admin";
+    const nextParam = c.req.query("next") ?? "/home";
     // only in-app paths, never another site
-    const next = /^\/[a-z0-9/_-]*$/i.test(nextParam) && !nextParam.startsWith("//") ? nextParam : "/admin";
+    const next = /^\/[a-z0-9/_-]*$/i.test(nextParam) && !nextParam.startsWith("//") ? nextParam : "/home";
     const lang = c.req.query("lang") === "en" ? "en" : "th";
 
     const state = randomToken(24);

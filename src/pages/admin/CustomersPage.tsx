@@ -20,6 +20,7 @@ export function CustomersPage() {
     placeholderData: (p) => p,
   });
   const [edit, setEdit] = useState<Customer | null>(null);
+  const [history, setHistory] = useState<Customer | null>(null);
 
   return (
     <>
@@ -56,6 +57,7 @@ export function CustomersPage() {
                 <th className="p-3 text-right">{t("จำนวนครั้ง")}</th>
                 <th className="p-3 text-right">{t("ยอดใช้จ่ายรวม")}</th>
                 <th className="p-3">{t("มาล่าสุด")}</th>
+                <th className="p-3" />
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
@@ -79,6 +81,18 @@ export function CustomersPage() {
                   <td className="p-3 text-right tabular-nums">{c.visits}</td>
                   <td className="p-3 text-right tabular-nums">{baht(c.totalSpent)}</td>
                   <td className="p-3 text-muted">{c.lastVisitAt ? fmtDateTime(c.lastVisitAt) : "—"}</td>
+                  <td className="p-3 text-right">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setHistory(c);
+                      }}
+                    >
+                      🧾 {t("ประวัติการซื้อ")}
+                    </Button>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -86,6 +100,7 @@ export function CustomersPage() {
         </div>
       )}
       {edit && <CustomerForm customer={edit} onClose={() => setEdit(null)} />}
+      {history && <HistoryModal customer={history} onClose={() => setHistory(null)} />}
     </>
   );
 }
@@ -167,6 +182,94 @@ function CustomerForm({ customer, onClose }: { customer: Customer; onClose: () =
           >
             {t("ลบสมาชิก (ตามคำขอ PDPA)")}
           </Button>
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+type HistoryOrder = {
+  id: string;
+  orderNo: string;
+  receiptNo: string | null;
+  total: number;
+  paidAt: number;
+  pointsEarned: number;
+  pointsRedeemed: number;
+  branch: string | null;
+  refunded: number;
+  items: { name: string; variantName: string | null; qty: number; returnedQty: number; lineTotal: number }[];
+};
+
+/** What a member bought: every paid bill, newest first, with their favourite dishes on top. */
+function HistoryModal({ customer, onClose }: { customer: Customer; onClose: () => void }) {
+  const { data } = useQuery({
+    queryKey: ["customer-orders", customer.id],
+    queryFn: () => api.get<{ orders: HistoryOrder[]; favourites: { name: string; qty: number }[] }>(`/customers/${customer.id}/orders`),
+  });
+  const [open, setOpen] = useState<string | null>(null);
+  return (
+    <Modal open onClose={onClose} title={t("ประวัติการซื้อ — {0}", customer.name ?? customer.phone)} wide>
+      <div className="mb-4 grid grid-cols-3 gap-2 text-center">
+        <div className="rounded-xl bg-surface-2 p-3">
+          <div className="text-sm text-muted">{t("มาแล้ว")}</div>
+          <div className="text-2xl font-bold">{t("{0} ครั้ง", customer.visits)}</div>
+        </div>
+        <div className="rounded-xl bg-surface-2 p-3">
+          <div className="text-sm text-muted">{t("ใช้จ่ายรวม")}</div>
+          <div className="text-2xl font-bold">{baht(customer.totalSpent)}</div>
+        </div>
+        <div className="rounded-xl bg-surface-2 p-3">
+          <div className="text-sm text-muted">{t("แต้มคงเหลือ")}</div>
+          <div className="text-2xl font-bold">{customer.points.toLocaleString()}</div>
+        </div>
+      </div>
+      {!!data?.favourites.length && (
+        <div className="mb-4">
+          <div className="mb-1 text-sm font-medium">❤️ {t("เมนูที่สั่งบ่อย")}</div>
+          <div className="flex flex-wrap gap-2">
+            {data.favourites.map((f) => (
+              <span key={f.name} className="rounded-full bg-brand/10 px-3 py-1 text-sm">
+                {f.name} ×{f.qty}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+      {!data ? null : !data.orders.length ? (
+        <Empty>{t("ยังไม่มีประวัติการซื้อ")}</Empty>
+      ) : (
+        <div className="space-y-2">
+          {data.orders.map((o) => (
+            <div key={o.id} className="rounded-xl border border-line">
+              <button className="flex w-full items-center gap-3 p-3 text-left" onClick={() => setOpen(open === o.id ? null : o.id)}>
+                <div className="min-w-0 flex-1">
+                  <div className="font-medium">
+                    {fmtDateTime(o.paidAt)} · #{o.orderNo}
+                  </div>
+                  <div className="text-xs text-muted">
+                    {[o.receiptNo, o.branch, o.pointsEarned ? t("+{0} แต้ม", o.pointsEarned) : null, o.refunded ? t("คืนเงิน {0}", baht(o.refunded)) : null].filter(Boolean).join(" · ")}
+                  </div>
+                </div>
+                <div className="font-semibold tabular-nums">{baht(o.total)}</div>
+                <span className="text-muted">{open === o.id ? "▲" : "▼"}</span>
+              </button>
+              {open === o.id && (
+                <div className="border-t border-line p-3 text-sm">
+                  {o.items.map((i, n) => (
+                    <div key={n} className="flex justify-between py-0.5">
+                      <span>
+                        {i.name}
+                        {i.variantName && ` (${i.variantName})`} ×{i.qty}
+                        {i.returnedQty > 0 && <span className="text-danger"> {t("(คืน {0})", i.returnedQty)}</span>}
+                      </span>
+                      <span className="tabular-nums">{baht(i.lineTotal)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
         </div>
       )}
     </Modal>

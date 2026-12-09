@@ -79,6 +79,7 @@ export function CloseShiftModal({ shift, open, onClose }: { shift: Shift; open: 
                 <Line key={b.method} l={t("{0} ({1} บิล)", PAY_LABEL[b.method as keyof typeof PAY_LABEL] ?? b.method, b.count)} r={baht(b.amount)} />
               ))}
               {s.drawerExpenses > 0 && <Line l={t("จ่ายค่าใช้จ่ายจากลิ้นชัก")} r={`-${baht(s.drawerExpenses)}`} />}
+              {!!s.refunds?.cash && <Line l={t("คืนเงินสดให้ลูกค้า (คืนสินค้า)")} r={`-${baht(s.refunds.cash)}`} />}
               <Line l={t("เงินสดที่ควรมีในลิ้นชัก")} r={baht(s.expectedCash)} bold />
             </div>
           )}

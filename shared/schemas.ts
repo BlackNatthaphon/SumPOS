@@ -96,7 +96,7 @@ export const lineSettingsSchema = z.object({
 export const userSchema = z.object({
   email: z.email().trim().toLowerCase(),
   name: z.string().trim().min(1).max(100),
-  role: z.enum(["owner", "manager", "cashier", "kitchen"]),
+  role: z.enum(["owner", "manager", "cashier", "waiter", "kitchen"]),
   password: z.string().min(8).max(200).optional(),
   pin: z.string().regex(/^\d{4,6}$/).optional(),
   active: z.boolean().default(true),
@@ -120,6 +120,7 @@ export const productSchema = z.object({
   price: money,
   description: z.string().trim().max(300).nullable().default(null),
   recommended: z.boolean().default(false),
+  isService: z.boolean().default(false),
   sort: z.number().int().default(0),
   active: z.boolean().default(true),
   variants: z
@@ -176,6 +177,14 @@ export const addItemSchema = z.object({
   modifierIds: z.array(z.string()).default([]),
   qty: z.number().int().min(1).max(999),
   note: z.string().max(200).nullable().default(null),
+});
+
+export const refundSchema = z.object({
+  items: z.array(z.object({ itemId: z.string(), qty: z.number().int().min(1).max(10000) })).min(1).max(200),
+  reason: z.string().trim().min(1).max(200),
+  method: z.enum(["cash", "transfer"]),
+  // put the ingredients of fully returned items back into stock (unopened goods, not eaten food)
+  restock: z.boolean().default(false),
 });
 
 export const payOrderSchema = z.object({

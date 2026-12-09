@@ -222,13 +222,25 @@ export function OrderPage() {
 
       {isOpen ? (
         <div className="grid grid-cols-2 gap-2 border-t border-line p-3">
-          <Button variant="secondary" size="lg" disabled={!newCount} loading={send.isPending} onClick={() => send.mutate()}>
-            {t("ส่งครัว")}{newCount ? ` (${newCount})` : ""}
+          <Button
+            variant={can("order.pay") ? "secondary" : "primary"}
+            size="lg"
+            className={cx("h-16 text-xl", !can("order.pay") && "col-span-2")}
+            disabled={!newCount}
+            loading={send.isPending}
+            onClick={() => send.mutate()}
+          >
+            🍳 {t("ส่งครัว")}{newCount ? ` (${newCount})` : ""}
           </Button>
-          <Button size="lg" disabled={!activeItems.length} onClick={() => setDialog("pay")}>
-            {t("ชำระเงิน")}
-          </Button>
-          <div className="col-span-2 flex flex-wrap gap-2">
+          {can("order.pay") && (
+            <Button size="lg" className="h-16 text-xl" disabled={!activeItems.length} onClick={() => setDialog("pay")}>
+              💰 {t("ชำระเงิน")}
+            </Button>
+          )}
+          {!can("order.pay") && newCount === 0 && activeItems.length > 0 && (
+            <p className="col-span-2 rounded-lg bg-ok/10 p-2 text-center text-sm text-ok">✓ {t("ส่งครัวครบแล้ว — ลูกค้าจะชำระเงินที่แคชเชียร์")}</p>
+          )}
+          <div className="col-span-2 grid grid-cols-3 gap-2 [&>button]:h-11 [&>button]:border [&>button]:border-line [&>button]:text-sm">
             <Button variant="ghost" size="sm" onClick={() => setDialog("member")}>
               {t("สมาชิก")}
             </Button>

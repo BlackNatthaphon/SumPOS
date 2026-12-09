@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { and, desc, eq, like, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, like, ne, or, sql } from "drizzle-orm";
 import * as schema from "../../db/schema";
 import { customerSchema, phoneSchema } from "../../shared/schemas";
 import type { AppEnv, DB } from "../env";
@@ -38,6 +38,49 @@ export const customerRoutes = new Hono<AppEnv>()
       .orderBy(desc(sql`coalesce(${schema.customers.lastVisitAt}, ${schema.customers.createdAt})`))
       .limit(100);
     return c.json({ customers: rows });
+  })
+
+  /** A member's purchase history: every paid bill with what was in it, newest first. */
+  .get("/:id/orders", async (c) => {
+    const tenantId = c.var.tenant!.id;
+    const db = c.var.db;
+    const id = c.req.param("id");
+    const customer = await db.query.customers.findFirst({ where: and(eq(schema.customers.id, id), eq(schema.customers.tenantId, tenantId)) });
+    if (!customer) return fail(404, "ไม่พบสมาชิก");
+    const o = schema.orders;
+    const orders = await db
+      .select({ id: o.id, orderNo: o.orderNo, receiptNo: o.receiptNo, total: o.total, paidAt: o.paidAt, pointsEarned: o.pointsEarned, pointsRedeemed: o.pointsRedeemed, branch: schema.branches.name })
+      .from(o)
+      .leftJoin(schema.branches, eq(schema.branches.id, o.branchId))
+      .where(and(eq(o.tenantId, tenantId), eq(o.customerId, id), eq(o.status, "paid")))
+      .orderBy(desc(o.paidAt))
+      .limit(200);
+    const ids = orders.map((x) => x.id);
+    const [items, refunds] = ids.length
+      ? await db.batch([
+          db
+            .select({ orderId: schema.orderItems.orderId, name: schema.orderItems.name, variantName: schema.orderItems.variantName, qty: schema.orderItems.qty, returnedQty: schema.orderItems.returnedQty, lineTotal: schema.orderItems.lineTotal })
+            .from(schema.orderItems)
+            .where(and(inArray(schema.orderItems.orderId, ids), ne(schema.orderItems.kitchenStatus, "void"))),
+          db
+            .select({ orderId: schema.refunds.orderId, amount: sql<number>`sum(${schema.refunds.amount})` })
+            .from(schema.refunds)
+            .where(inArray(schema.refunds.orderId, ids))
+            .groupBy(schema.refunds.orderId),
+        ])
+      : [[], []];
+    // favourite dishes: most units bought, returns taken out
+    const fav = new Map<string, number>();
+    for (const i of items) fav.set(i.name, (fav.get(i.name) ?? 0) + i.qty - i.returnedQty);
+    return c.json({
+      customer,
+      favourites: [...fav].filter(([, q]) => q > 0).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([name, qty]) => ({ name, qty })),
+      orders: orders.map((x) => ({
+        ...x,
+        refunded: Number(refunds.find((r) => r.orderId === x.id)?.amount ?? 0),
+        items: items.filter((i) => i.orderId === x.id).map(({ orderId: _, ...i }) => i),
+      })),
+    });
   })
 
   .get("/lookup", async (c) => {

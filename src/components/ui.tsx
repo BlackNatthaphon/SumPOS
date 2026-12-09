@@ -63,7 +63,7 @@ export function Button({
       className={cx(
         "inline-flex items-center justify-center gap-2 rounded-lg font-medium transition disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
         size === "sm" && "h-8 px-3 text-sm",
-        size === "md" && "h-10 px-4",
+        size === "md" && "h-11 px-4",
         size === "lg" && "h-14 px-6 text-lg",
         VARIANTS[variant],
         className,
@@ -76,7 +76,7 @@ export function Button({
 }
 
 const fieldCls =
-  "w-full h-10 rounded-lg border border-line bg-surface px-3 text-fg placeholder:text-muted focus:outline-2 focus:outline-brand focus:-outline-offset-1";
+  "w-full h-11 rounded-lg border border-line bg-surface px-3 text-fg placeholder:text-muted focus:outline-2 focus:outline-brand focus:-outline-offset-1";
 
 export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={cx(fieldCls, className)} />;

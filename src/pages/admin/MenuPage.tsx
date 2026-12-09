@@ -134,7 +134,7 @@ export function MenuPage() {
           rows={menu.products.map((p) => ({
             key: p.id,
             image: p.imageUrl ?? undefined,
-            title: [p.recommended && "⭐", p.bestSellerRank && "🔥", p.name].filter(Boolean).join(" "),
+            title: [p.recommended && "⭐", p.bestSellerRank && "🔥", p.isService && "🛎️", p.name].filter(Boolean).join(" "),
             tag: p.soldOut ? t("หมด") : undefined,
             sub: [p.nameEn, menu.categories.find((c) => c.id === p.categoryId)?.name ?? t("ไม่มีหมวด"), p.variants.length ? t("{0} แบบ", p.variants.length) : null].filter(Boolean).join(" · "),
             right: baht(p.price),
@@ -235,6 +235,7 @@ function ProductForm({ product, categories, groups, onClose }: { product: Produc
     sku: product?.sku ?? "",
     description: product?.description ?? "",
     recommended: product?.recommended ?? false,
+    isService: product?.isService ?? false,
     active: product?.active ?? true,
     variants: product?.variants.map((v) => ({ id: v.id as string | undefined, name: v.name, nameEn: v.nameEn ?? "", priceDelta: bahtStr(v.priceDelta) })) ?? [],
     modifierGroupIds: product?.modifierGroupIds ?? [],
@@ -255,6 +256,7 @@ function ProductForm({ product, categories, groups, onClose }: { product: Produc
         price: toSatang(Number(f.price || 0)),
         sku: f.sku.trim() || null,
         recommended: f.recommended,
+        isService: f.isService,
         active: f.active,
         variants: f.variants.filter((v) => v.name.trim()).map((v) => ({ id: v.id, name: v.name.trim(), nameEn: v.nameEn.trim() || null, priceDelta: toSatang(Number(v.priceDelta || 0)) })),
         modifierGroupIds: f.modifierGroupIds,
@@ -357,6 +359,13 @@ function ProductForm({ product, categories, groups, onClose }: { product: Produc
           <span>
             <span className="font-medium">{t("⭐ เมนูแนะนำ")}</span>
             <span className="block text-sm text-muted">{t("ขึ้นป้ายแนะนำและแสดงก่อนในหน้าสั่งอาหาร — ส่วน 🔥 ขายดี ระบบคำนวณให้เองจากยอดขาย 30 วัน")}</span>
+          </span>
+        </label>
+        <label className="flex items-center gap-2 rounded-lg border border-line p-3">
+          <input type="checkbox" className="h-4 w-4 accent-brand" checked={f.isService} onChange={(e) => setF({ ...f, isService: e.target.checked })} />
+          <span>
+            <span className="font-medium">{t("🛎️ เป็นงานบริการ (ไม่ใช่อาหาร)")}</span>
+            <span className="block text-sm text-muted">{t("เช่น ค่าเปิดขวด ค่าห้อง VIP ค่าจัดเลี้ยง ค่าส่ง — ไม่ส่งเข้าจอครัว และไม่ตัดสต็อก")}</span>
           </span>
         </label>
 

@@ -10,6 +10,7 @@ import type { Channel, DiningTable } from "../../lib/types";
 import { Button, cx, ErrorText, Field, Input, Modal } from "../../components/ui";
 import { OpenShiftModal } from "../../components/ShiftModals";
 import { PosHeader } from "./PosHeader";
+import { useCan } from "../../lib/auth";
 import { t } from "../../lib/i18n";
 import { DeliveryLogo, deliveryBrand } from "../../components/DeliveryLogo";
 
@@ -17,6 +18,8 @@ export function FloorPage() {
   const connected = useRealtime();
   const online = useOnline();
   const navigate = useNavigate();
+  const can = useCan();
+  const canPay = can("order.pay");
   const floor = useFloor();
   const { data: channels } = useChannels();
   const { data: openOrders } = useTodayOrders("open");
@@ -52,7 +55,7 @@ export function FloorPage() {
           </Button>
         </div>
       )}
-      {online && !shiftLoading && !shift && (
+      {online && canPay && !shiftLoading && !shift && (
         <div className="flex items-center justify-center gap-3 bg-warn/15 px-4 py-2 text-sm">
           {t("ยังไม่ได้เปิดกะ — ต้องเปิดกะก่อนรับชำระเงิน")}
           <Button size="sm" onClick={() => setShiftModal(true)}>
@@ -107,9 +110,11 @@ export function FloorPage() {
         </section>
 
         <aside className="w-full shrink-0 border-t border-line bg-surface p-4 lg:w-80 lg:border-l lg:border-t-0">
-          <Button size="lg" className="mb-2 w-full" onClick={() => navigate("/pos/quick")}>
-            {t("ขายด่วน (หน้าเคาน์เตอร์ / ออฟไลน์ได้)")}
-          </Button>
+          {canPay && (
+            <Button size="lg" className="mb-2 w-full" onClick={() => navigate("/pos/quick")}>
+              {t("ขายด่วน (หน้าเคาน์เตอร์ / ออฟไลน์ได้)")}
+            </Button>
+          )}
           <div className="grid grid-cols-2 gap-2">
             {channels
               ?.filter((c) => c.active && c.type === "takeaway")

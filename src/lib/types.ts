@@ -125,6 +125,8 @@ export interface Product {
   imageUrl: string | null;
   description?: string | null;
   recommended?: boolean;
+  /** a service: skips the kitchen and stock */
+  isService?: boolean;
   soldOut?: boolean;
   /** 1 = sold most in the last 30 days; null/undefined when not a best seller */
   bestSellerRank?: number | null;
@@ -204,6 +206,18 @@ export interface OrderItem {
   kitchenStatus: KitchenStatus;
   source?: "staff" | "qr";
   sentAt: number | null;
+  returnedQty?: number;
+}
+
+export interface Refund {
+  id: string;
+  refundNo: string;
+  method: "cash" | "transfer";
+  amount: number;
+  reason: string;
+  items: { itemId: string; name: string; qty: number; amount: number }[];
+  restocked: boolean;
+  createdAt: number;
 }
 
 export interface Payment {
@@ -256,6 +270,7 @@ export interface Order extends OrderSummary {
   channel: Channel | null;
   items: OrderItem[];
   payments: Payment[];
+  refunds?: Refund[];
 }
 
 export interface KdsItem extends OrderItem {
@@ -271,6 +286,7 @@ export interface ShiftSummary {
   byMethod: { method: string; amount: number; count: number }[];
   counts: { status: string; count: number; total: number; discount: number }[];
   drawerExpenses: number;
+  refunds?: { cash: number; total: number; count: number };
   expectedCash: number;
 }
 

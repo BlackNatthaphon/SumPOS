@@ -1,7 +1,8 @@
-export type Role = "owner" | "manager" | "cashier" | "kitchen" | "superadmin";
+export type Role = "owner" | "manager" | "cashier" | "waiter" | "kitchen" | "superadmin";
 
 export const PERMISSIONS = [
   "pos",
+  "order.pay",
   "kds",
   "order.void",
   "order.discount",
@@ -22,7 +23,9 @@ const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   owner: PERMISSIONS,
   superadmin: PERMISSIONS,
   manager: PERMISSIONS.filter((p) => !OWNER_ONLY.includes(p)),
-  cashier: ["pos", "kds", "shift.manage"],
+  cashier: ["pos", "order.pay", "kds", "shift.manage"],
+  // takes orders at the table and sends them to the kitchen; the cashier takes the money
+  waiter: ["pos", "kds"],
   kitchen: ["kds"],
 };
 
@@ -32,6 +35,7 @@ export const ROLE_LABELS: Record<Role, string> = {
   owner: "เจ้าของร้าน",
   manager: "ผู้จัดการ",
   cashier: "แคชเชียร์",
+  waiter: "พนักงานเสิร์ฟ",
   kitchen: "ครัว",
   superadmin: "ผู้ดูแลระบบ",
 };

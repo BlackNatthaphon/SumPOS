@@ -37,7 +37,7 @@ export const platformRoutes = new Hono<AppEnv>()
 
     const token = await createSession(db, { userId: ownerId, tenantId, branchId });
     setSessionCookie(c, token, tenantApiPath(input.slug));
-    return c.json({ redirect: `${tenantAppPath(input.slug)}/admin` }, 201);
+    return c.json({ redirect: `${tenantAppPath(input.slug)}/home` }, 201);
   });
 
 /** The inviting shop's id from its slug (referral link ?ref=slug), if it exists. */

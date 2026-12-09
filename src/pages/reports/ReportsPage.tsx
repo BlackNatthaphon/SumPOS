@@ -12,9 +12,11 @@ import { DateRange, PRESETS, type Range } from "../../components/DateRange";
 import { t, LOCALE } from "../../lib/i18n";
 import { useBranches } from "../../components/BranchSwitch";
 import { DeliveryRecon } from "./DeliveryRecon";
+import { PeriodReport, StaffPerformance } from "./PeriodReport";
 
 interface Summary {
-  totals: { orders: number; subtotal: number; discount: number; promoDiscount: number; loyaltyDiscount: number; serviceCharge: number; voidCount: number; voidAmount: number };
+  totals: { orders: number; subtotal: number; discount: number; promoDiscount: number; loyaltyDiscount: number; serviceCharge: number; voidCount: number; voidAmount: number; refundCount?: number; refundAmount?: number };
+  staffPerformance?: { name: string; role: string | null; orders: number; sales: number; avgBill: number; voids: number }[];
   pnl: Pnl;
   byBranch: { name: string; count: number; amount: number }[];
   byMethod: { method: keyof typeof PAY_LABEL; count: number; amount: number }[];
@@ -36,6 +38,28 @@ const shortDay = new Intl.DateTimeFormat(LOCALE, { day: "numeric", month: "short
 const SHRINK_LABEL = { waste: t("ของเสีย"), adjust: t("ปรับยอด"), count: t("ส่วนต่างตรวจนับ") };
 
 export function ReportsPage() {
+  const [mode, setMode] = useState<"range" | "month" | "year">("range");
+  const MODES = [
+    ["range", t("📅 รายวัน / เลือกช่วง")],
+    ["month", t("🗓️ รายเดือน")],
+    ["year", t("📆 รายปี")],
+  ] as const;
+  return (
+    <>
+      <PageHeader title={t("รายงาน")} />
+      <div className="mb-5 grid grid-cols-3 gap-2 sm:inline-grid">
+        {MODES.map(([k, label]) => (
+          <button key={k} onClick={() => setMode(k)} className={cx("h-12 rounded-xl border px-4 font-medium", mode === k ? "border-brand bg-brand text-brand-fg" : "border-line bg-surface")}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {mode === "range" ? <RangeReport /> : <PeriodReport group={mode} />}
+    </>
+  );
+}
+
+function RangeReport() {
   const [range, setRange] = useState<Range>(PRESETS.find((p) => p.key === "7d")!.range());
   const [showTable, setShowTable] = useState(false);
   const [allProducts, setAllProducts] = useState(false);
@@ -68,7 +92,6 @@ export function ReportsPage() {
 
   return (
     <>
-      <PageHeader title={t("รายงาน")} />
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <DateRange value={range} onChange={setRange} />
         <div className="flex items-center gap-3">
@@ -89,7 +112,7 @@ export function ReportsPage() {
       {s && (
         <div className={cx("space-y-5 transition-opacity", isFetching && "opacity-60")}>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-            <Tile label={t("ยอดขาย (รวม VAT)")} value={baht(s.pnl.sales)} />
+            <Tile label={t("ยอดขาย (รวม VAT)")} value={baht(s.pnl.sales)} sub={s.totals.refundAmount ? t("หักคืนสินค้า {0} ({1} ครั้ง)", baht(s.totals.refundAmount), s.totals.refundCount ?? 0) : undefined} />
             <Tile label={t("จำนวนบิล")} value={s.totals.orders.toLocaleString(LOCALE)} sub={s.totals.voidCount ? t("ยกเลิก {0} บิล", s.totals.voidCount) : undefined} />
             <Tile label={t("เฉลี่ยต่อบิล")} value={baht(s.totals.orders ? Math.round(s.pnl.sales / s.totals.orders) : 0)} />
             <Tile label={t("กำไรขั้นต้น")} value={baht(s.pnl.grossProfit)} sub={t("{0} ของยอดขายสุทธิ", pct(s.pnl.grossMargin))} />
@@ -159,6 +182,8 @@ export function ReportsPage() {
             <Breakdown title={t("หมวดหมู่")} note={t("ยอดก่อนส่วนลดท้ายบิล")} rows={s.byCategory.map((c) => ({ label: c.name ?? t("ไม่มีหมวด"), value: c.amount, sub: t("{0} รายการ", c.qty) }))} />
             <Breakdown title={t("พนักงานรับชำระ")} rows={s.byStaff.map((x) => ({ label: x.name, value: x.amount, sub: t("{0} บิล", x.count) }))} />
           </div>
+
+          {!!s.staffPerformance?.length && <StaffPerformance rows={s.staffPerformance} fileBase={fileBase} />}
 
           <DeliveryRecon qs={qs} fileBase={fileBase} />
 

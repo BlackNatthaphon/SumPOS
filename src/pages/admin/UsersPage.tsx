@@ -6,11 +6,12 @@ import type { StaffUser } from "../../lib/types";
 import { Badge, Button, ErrorText, Field, Input, Modal, PageHeader, Select } from "../../components/ui";
 import { t } from "../../lib/i18n";
 
-type EditableRole = "owner" | "manager" | "cashier" | "kitchen";
+type EditableRole = "owner" | "manager" | "cashier" | "waiter" | "kitchen";
 const ROLE_HELP: Record<EditableRole, string> = {
   owner: t("ทำได้ทุกอย่าง รวมถึงตั้งค่าร้านและจัดการพนักงาน"),
   manager: t("ขาย ยกเลิกบิล ให้ส่วนลด จัดการเมนู/สต็อก ดูรายงาน"),
   cashier: t("รับออเดอร์ รับชำระเงิน เปิด/ปิดกะ"),
+  waiter: t("รับออเดอร์ที่โต๊ะ ส่งเข้าครัว เสิร์ฟอาหาร (เก็บเงินไม่ได้)"),
   kitchen: t("ดูจอครัวเท่านั้น"),
 };
 

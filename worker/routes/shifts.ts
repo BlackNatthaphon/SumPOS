@@ -47,9 +47,15 @@ export async function shiftSummary(db: DB, shift: Shift) {
         lt(schema.expenses.createdAt, shift.closedAt ?? Number.MAX_SAFE_INTEGER),
       ),
     );
+  // cash handed back for returned items during this shift
+  const [refunded] = await db
+    .select({ cash: sql<number>`coalesce(sum(case when ${schema.refunds.method} = 'cash' then ${schema.refunds.amount} else 0 end), 0)`, total: sql<number>`coalesce(sum(${schema.refunds.amount}), 0)`, count: sql<number>`count(*)` })
+    .from(schema.refunds)
+    .where(eq(schema.refunds.shiftId, shift.id));
   const cashSales = byMethod.find((m) => m.method === "cash")?.amount ?? 0;
   const drawerExpenses = Number(drawer.amount);
-  return { byMethod, counts, drawerExpenses, expectedCash: shift.openingCash + cashSales - drawerExpenses };
+  const refunds = { cash: Number(refunded.cash), total: Number(refunded.total), count: Number(refunded.count) };
+  return { byMethod, counts, drawerExpenses, refunds, expectedCash: shift.openingCash + cashSales - drawerExpenses - refunds.cash };
 }
 
 export const shiftRoutes = new Hono<AppEnv>()

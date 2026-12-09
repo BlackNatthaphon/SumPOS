@@ -4,6 +4,7 @@ import { FullPageSpinner, RequireAuth, useTenant } from "./lib/auth";
 import { applyTheme } from "./lib/theme";
 import { Landing } from "./pages/platform/Landing";
 import { Login } from "./pages/Login";
+import { HomePage } from "./pages/HomePage";
 import { AdminLayout } from "./pages/admin/AdminLayout";
 import { Dashboard } from "./pages/admin/Dashboard";
 import { MenuPage } from "./pages/admin/MenuPage";
@@ -92,6 +93,7 @@ export function App() {
       <Route path="/t/:token" element={<QrOrderPage />} />
       <Route path="/c/:token" element={<ClaimPage />} />
       <Route path="/privacy" element={<PrivacyPage />} />
+      <Route path="/home" element={<RequireAuth><HomePage /></RequireAuth>} />
       <Route path="/pos" element={<RequireAuth perm="pos"><FloorPage /></RequireAuth>} />
       <Route path="/pos/order/:id" element={<RequireAuth perm="pos"><OrderPage /></RequireAuth>} />
       <Route path="/pos/quick" element={<RequireAuth perm="pos"><QuickSalePage /></RequireAuth>} />
@@ -119,7 +121,7 @@ export function App() {
         <Route path="guide" element={<GuidePage />} />
         <Route path="queue-desk" element={<RequireAuth perm="pos"><RequireFeature feature="queue"><QueueDeskPage /></RequireFeature></RequireAuth>} />
       </Route>
-      <Route path="*" element={<Navigate to="/admin" replace />} />
+      <Route path="*" element={<Navigate to="/home" replace />} />
     </Routes>
   );
 }

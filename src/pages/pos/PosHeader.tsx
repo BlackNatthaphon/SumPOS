@@ -21,9 +21,12 @@ export function PosHeader({ connected, children }: { connected: boolean; childre
   const features = useFeatures();
   return (
     <header className="flex h-14 shrink-0 items-center gap-3 border-b border-line bg-surface px-3">
-      <Link to="/admin" className="flex min-w-0 items-center gap-2" title={t("หลังร้าน")}>
+      <Link to="/home" className="flex h-11 shrink-0 items-center gap-1 rounded-xl border border-line px-3 font-semibold hover:bg-surface-2" title={t("หน้าหลัก")}>
+        🏠 <span className="hidden sm:inline">{t("หน้าหลัก")}</span>
+      </Link>
+      <Link to="/home" className="hidden min-w-0 items-center gap-2 md:flex" title={t("หน้าหลัก")}>
         <ShopLogo size={32} />
-        <span className="hidden truncate font-semibold sm:inline">{tenant?.shopName}</span>
+        <span className="hidden truncate font-semibold xl:inline">{tenant?.shopName}</span>
       </Link>
       <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted" title={live ? t("เชื่อมต่อเรียลไทม์แล้ว") : online ? t("กำลังเชื่อมต่อ…") : t("ออฟไลน์")}>
         <span className={`h-2.5 w-2.5 rounded-full ${live ? "bg-ok" : online ? "bg-warn" : "bg-danger"}`} aria-hidden />

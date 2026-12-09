@@ -137,6 +137,28 @@ export const reportRoutes = new Hono<AppEnv>()
         .where(and(eq(schema.goodsReceipts.tenantId, tenantId), inBranch(schema.goodsReceipts.branchId), gte(schema.goodsReceipts.createdAt, start), lt(schema.goodsReceipts.createdAt, end))),
     ]);
 
+    const rf = schema.refunds;
+    const [refundRow] = await db
+      .select({ count: sql<number>`count(*)`, amount: sql<number>`coalesce(sum(${rf.amount}), 0)` })
+      .from(rf)
+      .where(and(eq(rf.tenantId, tenantId), inBranch(rf.branchId), gte(rf.createdAt, start), lt(rf.createdAt, end)));
+    const refundAmount = num(refundRow.amount);
+
+    // who took the orders (waiters/cashiers): bills, sales, and bills they voided
+    const [takenBy, voidedBy] = await db.batch([
+      db
+        .select({ userId: o.createdBy, name: sql<string>`coalesce(${schema.users.name}, '-')`, role: schema.users.role, count: sql<number>`count(*)`, amount: sql<number>`sum(${o.total})` })
+        .from(o)
+        .leftJoin(schema.users, eq(schema.users.id, o.createdBy))
+        .where(paidInRange)
+        .groupBy(o.createdBy),
+      db
+        .select({ userId: o.voidedBy, count: sql<number>`count(*)` })
+        .from(o)
+        .where(and(eq(o.tenantId, tenantId), inBranch(o.branchId), eq(o.status, "void"), gte(o.createdAt, start), lt(o.createdAt, end)))
+        .groupBy(o.voidedBy),
+    ]);
+
     const byBranch = await db
       .select({ name: schema.branches.name, count: sql<number>`count(*)`, amount: sql<number>`sum(${o.total})` })
       .from(o)
@@ -148,7 +170,8 @@ export const reportRoutes = new Hono<AppEnv>()
     const t = totals[0];
     const expensesTotal = expenseRows.reduce((s, e) => s + num(e.amount), 0);
     const pnl = profitAndLoss({
-      sales: num(t.sales),
+      // money given back for returned items comes off the sales
+      sales: num(t.sales) - refundAmount,
       vat: num(t.vat),
       gp: num(t.gp),
       cogs: Math.round(num(cogs[0]?.cost)),
@@ -167,6 +190,8 @@ export const reportRoutes = new Hono<AppEnv>()
         serviceCharge: num(t.serviceCharge),
         voidCount: num(voids[0].count),
         voidAmount: num(voids[0].amount),
+        refundCount: num(refundRow.count),
+        refundAmount,
       },
       pnl,
       byMethod: byMethod.map((m) => ({ method: m.method, count: num(m.count), amount: num(m.amount) })),
@@ -184,10 +209,80 @@ export const reportRoutes = new Hono<AppEnv>()
       byProduct: byProduct.map((p) => ({ productId: p.productId, name: p.name, qty: num(p.qty), amount: num(p.amount) })),
       byCategory: byCategory.map((x) => ({ name: x.name, qty: num(x.qty), amount: num(x.amount) })),
       byStaff: byStaff.map((x) => ({ name: x.name, count: num(x.count), amount: num(x.amount) })),
+      staffPerformance: takenBy
+        .map((x) => ({
+          name: x.name,
+          role: x.role,
+          orders: num(x.count),
+          sales: num(x.amount),
+          avgBill: num(x.count) ? Math.round(num(x.amount) / num(x.count)) : 0,
+          voids: num(voidedBy.find((v) => v.userId === x.userId)?.count),
+        }))
+        .sort((a, b) => b.sales - a.sales),
       shrinkage: shrinkage.map((x) => ({ type: x.type, cost: Math.round(num(x.cost)) })),
       expenses: expenseRows.map((e) => ({ category: e.category, amount: num(e.amount), count: num(e.count) })),
       purchases: { amount: num(purchases[0].amount), count: num(purchases[0].count) },
     });
+  })
+
+  /**
+   * Sales by month (one year) or by year (every year on record): bills, sales, refunds, net,
+   * average bill. For the TOR's daily / monthly / yearly sales report.
+   */
+  .get("/periods", async (c) => {
+    const { tenantId, branchId } = ctx(c);
+    const inBranch = branchFilter(c, branchId);
+    const group = c.req.query("group") === "year" ? "year" : "month";
+    const year = Number(c.req.query("year")) || new Date(Date.now() + BKK_OFFSET).getUTCFullYear();
+    if (year < 2000 || year > 2100) return fail(422, "ปีไม่ถูกต้อง");
+    const db = c.var.db;
+    const o = schema.orders;
+    const rf = schema.refunds;
+    const fmt = group === "year" ? "%Y" : "%Y-%m";
+    const key = (col: unknown) => sql<string>`strftime(${fmt}, (${col} + ${BKK_OFFSET}) / 1000, 'unixepoch')`;
+    const start = group === "year" ? 0 : Date.parse(`${year}-01-01T00:00:00+07:00`);
+    const end = group === "year" ? Number.MAX_SAFE_INTEGER : Date.parse(`${year + 1}-01-01T00:00:00+07:00`);
+    const [sales, refunds, voids] = await db.batch([
+      db
+        .select({ period: key(o.paidAt), count: sql<number>`count(*)`, amount: sql<number>`sum(${o.total})`, discount: sql<number>`sum(${o.discount} + ${o.promoDiscount} + ${o.loyaltyDiscount} + ${o.stampDiscount})`, vat: sql<number>`sum(${o.vat})` })
+        .from(o)
+        .where(and(eq(o.tenantId, tenantId), inBranch(o.branchId), eq(o.status, "paid"), gte(o.paidAt, start), lt(o.paidAt, end)))
+        .groupBy(key(o.paidAt)),
+      db
+        .select({ period: key(rf.createdAt), count: sql<number>`count(*)`, amount: sql<number>`sum(${rf.amount})` })
+        .from(rf)
+        .where(and(eq(rf.tenantId, tenantId), inBranch(rf.branchId), gte(rf.createdAt, start), lt(rf.createdAt, end)))
+        .groupBy(key(rf.createdAt)),
+      db
+        .select({ period: key(o.createdAt), count: sql<number>`count(*)` })
+        .from(o)
+        .where(and(eq(o.tenantId, tenantId), inBranch(o.branchId), eq(o.status, "void"), gte(o.createdAt, start), lt(o.createdAt, end)))
+        .groupBy(key(o.createdAt)),
+    ]);
+    const periods =
+      group === "year"
+        ? [...new Set([...sales, ...refunds].map((r) => r.period))].sort()
+        : Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, "0")}`);
+    const rows = periods.map((period) => {
+      const s = sales.find((r) => r.period === period);
+      const r = refunds.find((x) => x.period === period);
+      const count = num(s?.count);
+      const amount = num(s?.amount);
+      const refund = num(r?.amount);
+      return {
+        period,
+        count,
+        sales: amount,
+        discount: num(s?.discount),
+        vat: num(s?.vat),
+        refundCount: num(r?.count),
+        refunds: refund,
+        net: amount - refund,
+        avgBill: count ? Math.round(amount / count) : 0,
+        voids: num(voids.find((x) => x.period === period)?.count),
+      };
+    });
+    return c.json({ group, year, rows });
   })
 
   /**

@@ -1,16 +1,17 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { and, desc, eq, gte, inArray, isNull, ne } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, like, lt, ne, or, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import * as schema from "../../db/schema";
-import { addItemSchema, createOrderSchema, customerSchema, payOrderSchema, taxInvoiceSchema } from "../../shared/schemas";
+import { addItemSchema, createOrderSchema, customerSchema, payOrderSchema, refundSchema, taxInvoiceSchema } from "../../shared/schemas";
+import { refundLines } from "../../shared/refund";
 import { couponExists, normalizeCode } from "../../shared/promotions";
 import { countPromoUse, loadPromotions } from "../services/promotions";
 import { runBatch } from "../lib/batch";
 import { pushMemberPoints } from "../services/line-bot";
 import { newClaimToken } from "../../shared/line-bot";
 import { can } from "../../shared/permissions";
-import { bkkDateKey, bkkStartOfDay } from "../../shared/time";
+import { bkkDateKey, bkkDayStart, bkkStartOfDay, DAY_MS } from "../../shared/time";
 import type { AppEnv } from "../env";
 import { requireActiveTenant, requireFeature, requirePerm, requireTenant, requireUser } from "../middleware";
 import { body, ctx, fail, newId } from "../lib/http";
@@ -32,15 +33,23 @@ export const orderRoutes = new Hono<AppEnv>()
   .get("/", async (c) => {
     const { tenantId, branchId } = ctx(c);
     const status = c.req.query("status");
-    const since = bkkStartOfDay(Date.now());
+    // ?date=YYYY-MM-DD: that day's bills; ?q=: find a bill by receipt or order number
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(c.req.query("date") ?? "") ? c.req.query("date")! : null;
+    const q = (c.req.query("q") ?? "").trim().toUpperCase().slice(0, 30);
+    const since = date ? bkkDayStart(date) : bkkStartOfDay(Date.now());
+    const o = schema.orders;
     const rows = await c.var.db
       .select()
-      .from(schema.orders)
+      .from(o)
       .where(
         and(
-          eq(schema.orders.tenantId, tenantId),
-          eq(schema.orders.branchId, branchId),
-          status === "open" ? eq(schema.orders.status, "open") : gte(schema.orders.createdAt, since),
+          eq(o.tenantId, tenantId),
+          eq(o.branchId, branchId),
+          status === "open"
+            ? eq(o.status, "open")
+            : q
+              ? or(like(o.receiptNo, `%${q}%`), eq(o.orderNo, q.replace(/^#/, "")))
+              : and(gte(o.createdAt, since), lt(o.createdAt, since + DAY_MS)),
         ),
       )
       .orderBy(desc(schema.orders.createdAt))
@@ -382,7 +391,7 @@ export const orderRoutes = new Hono<AppEnv>()
     return c.json({ pointsRedeemed: totals.pointsRedeemed, loyaltyDiscount: totals.loyaltyDiscount });
   })
 
-  .post("/:id/pay", async (c) => {
+  .post("/:id/pay", requirePerm("order.pay"), async (c) => {
     const { tenantId, branchId, user } = ctx(c);
     const input = await body(c, payOrderSchema);
     const db = c.var.db;
@@ -460,12 +469,82 @@ export const orderRoutes = new Hono<AppEnv>()
     return c.json({ receiptNo, change, pointsEarned });
   })
 
+  /** Return items of a paid bill and give the money back (cash from the drawer, or a transfer). */
+  .post("/:id/refund", requirePerm("order.void"), async (c) => {
+    const { tenantId, branchId, user } = ctx(c);
+    const input = await body(c, refundSchema);
+    const db = c.var.db;
+    const order = await loadOrder(db, tenantId, c.req.param("id"));
+    if (order.status !== "paid") return fail(409, "คืนสินค้าได้เฉพาะบิลที่ชำระเงินแล้ว");
+
+    const [items, done, shift] = await db.batch([
+      db
+        .select({ id: schema.orderItems.id, name: schema.orderItems.name, qty: schema.orderItems.qty, returnedQty: schema.orderItems.returnedQty, lineTotal: schema.orderItems.lineTotal })
+        .from(schema.orderItems)
+        .where(and(eq(schema.orderItems.orderId, order.id), ne(schema.orderItems.kitchenStatus, "void"))),
+      db.select({ amount: sql<number>`coalesce(sum(${schema.refunds.amount}), 0)` }).from(schema.refunds).where(eq(schema.refunds.orderId, order.id)),
+      db
+        .select({ id: schema.shifts.id })
+        .from(schema.shifts)
+        .where(and(eq(schema.shifts.tenantId, tenantId), eq(schema.shifts.branchId, branchId), isNull(schema.shifts.closedAt))),
+    ]);
+    if (input.method === "cash" && !shift[0]) return fail(409, "กรุณาเปิดกะก่อนคืนเงินสด");
+
+    let result;
+    try {
+      result = refundLines(order, items, input.items, Number(done[0]?.amount ?? 0));
+    } catch (e) {
+      return fail(422, (e as Error).message);
+    }
+    if (result.total <= 0) return fail(422, "บิลนี้คืนเงินครบแล้ว");
+
+    const now = Date.now();
+    const month = bkkDateKey(now).slice(2, 6);
+    const seq = await nextCounter(c.env.DB, tenantId, `refund:${branchId}:${month}`);
+    const refundNo = `RF${month}-${String(seq).padStart(5, "0")}`;
+    const id = newId();
+    const statements: BatchItem<"sqlite">[] = [
+      db.insert(schema.refunds).values({
+        id,
+        tenantId,
+        branchId,
+        orderId: order.id,
+        shiftId: shift[0]?.id ?? null,
+        refundNo,
+        method: input.method,
+        amount: result.total,
+        reason: input.reason,
+        items: result.lines.map(({ itemId, name, qty, amount }) => ({ itemId, name, qty, amount })),
+        restocked: input.restock,
+        createdBy: user.id,
+        createdAt: now,
+      }),
+      ...result.lines.map((l) =>
+        db
+          .update(schema.orderItems)
+          .set({ returnedQty: sql`${schema.orderItems.returnedQty} + ${l.qty}`, updatedAt: now })
+          .where(and(eq(schema.orderItems.id, l.itemId), sql`${schema.orderItems.returnedQty} + ${l.qty} <= ${schema.orderItems.qty}`)),
+      ),
+      auditLog(db, user, "order.refund", { type: "order", id: order.id }, { refundNo, amount: result.total, reason: input.reason, method: input.method }),
+    ];
+    await runBatch(db, statements);
+    if (input.restock) {
+      const full = result.lines.filter((l) => l.fullyReturned).map((l) => l.itemId);
+      if (full.length) await returnOrderStock(db, order, user.id, full);
+    }
+    notifyShop(c, "void", "คืนสินค้า บิล #{0} คืนเงิน {1} โดย {2}\nเหตุผล: {3}", [order.orderNo, `฿${formatMoney(result.total)}`, user.name, input.reason]);
+    return c.json({ id, refundNo, amount: result.total });
+  })
+
   .post("/:id/void", async (c) => {
     const { tenantId, branchId, user } = ctx(c);
     const { reason } = await body(c, reasonSchema);
     const db = c.var.db;
     const order = await loadOrder(db, tenantId, c.req.param("id"));
     if (order.status === "void") return fail(409, "ออเดอร์นี้ถูกยกเลิกแล้ว");
+    if (await c.var.db.query.refunds.findFirst({ where: eq(schema.refunds.orderId, order.id) })) {
+      return fail(409, "บิลนี้มีการคืนสินค้าไปแล้ว ใช้ “คืนสินค้า” กับรายการที่เหลือแทนการยกเลิกบิล");
+    }
 
     // Cancelling an open order that never reached the kitchen needs no manager rights.
     const sent = await db

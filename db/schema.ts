@@ -86,7 +86,7 @@ export const branches = sqliteTable(
 
 // ───────────── Users & auth ─────────────
 
-export const ROLES = ["owner", "manager", "cashier", "kitchen", "superadmin"] as const;
+export const ROLES = ["owner", "manager", "cashier", "waiter", "kitchen", "superadmin"] as const;
 
 export const users = sqliteTable(
   "users",
@@ -248,6 +248,8 @@ export const products = sqliteTable(
     recommended: integer("recommended", { mode: "boolean" }).notNull().default(false),
     // ran out for today: still listed, but can't be ordered (staff flip it from the POS)
     soldOut: integer("sold_out", { mode: "boolean" }).notNull().default(false),
+    // a service (massage, delivery fee, corkage…): skips the kitchen screen and stock
+    isService: integer("is_service", { mode: "boolean" }).notNull().default(false),
     sort: integer("sort").notNull().default(0),
     active: integer("active", { mode: "boolean" }).notNull().default(true),
     createdAt: createdAt(),
@@ -471,6 +473,8 @@ export const orderItems = sqliteTable(
     // ingredients for this line have been taken out of stock
     stockDeducted: integer("stock_deducted", { mode: "boolean" }).notNull().default(false),
     source: text("source", { enum: ["staff", "qr"] }).notNull().default("staff"),
+    // units of this line already returned and refunded after payment
+    returnedQty: integer("returned_qty").notNull().default(0),
     sentAt: integer("sent_at"),
     updatedAt: integer("updated_at").notNull(),
   },
@@ -500,6 +504,30 @@ export const payments = sqliteTable(
 );
 
 // Full tax invoice (ใบกำกับภาษีเต็มรูป) issued for a paid bill on request.
+export type RefundLine = { itemId: string; name: string; qty: number; amount: number };
+
+/** Items returned after the bill was paid, and the money given back. */
+export const refunds = sqliteTable(
+  "refunds",
+  {
+    id: id(),
+    tenantId: tenantId(),
+    branchId: text("branch_id").notNull(),
+    orderId: text("order_id").notNull(),
+    // the shift open when the money left the drawer (cash refunds lower the expected cash)
+    shiftId: text("shift_id"),
+    refundNo: text("refund_no").notNull(),
+    method: text("method", { enum: ["cash", "transfer"] }).notNull(),
+    amount: integer("amount").notNull(),
+    reason: text("reason").notNull(),
+    items: text("items", { mode: "json" }).$type<RefundLine[]>().notNull(),
+    restocked: integer("restocked", { mode: "boolean" }).notNull().default(false),
+    createdBy: text("created_by").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("refunds_order_idx").on(t.orderId), index("refunds_tenant_created_idx").on(t.tenantId, t.createdAt), index("refunds_shift_idx").on(t.shiftId)],
+);
+
 export const taxInvoices = sqliteTable(
   "tax_invoices",
   {

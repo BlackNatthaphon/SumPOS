@@ -24,7 +24,7 @@ const CLOCK_SKEW_MS = 10 * 60 * 1000;
  * a sale made while the subscription was valid must still sync after it lapses.
  */
 export const salesRoutes = new Hono<AppEnv>()
-  .use(requireTenant, requireUser, requirePerm("pos"))
+  .use(requireTenant, requireUser, requirePerm("pos"), requirePerm("order.pay"))
 
   .post("/", async (c) => {
     const { tenant, tenantId, branchId, user } = ctx(c);

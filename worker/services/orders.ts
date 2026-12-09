@@ -24,7 +24,7 @@ export async function loadOrder(db: DB, tenantId: string, orderId: string) {
 
 export async function loadOrderDetail(db: DB, tenantId: string, orderId: string) {
   const order = await loadOrder(db, tenantId, orderId);
-  const [items, payments, table, channel, customer, branch, taxInvoice] = await db.batch([
+  const [items, payments, table, channel, customer, branch, taxInvoice, refunds] = await db.batch([
     db.select().from(schema.orderItems).where(eq(schema.orderItems.orderId, orderId)).orderBy(schema.orderItems.updatedAt),
     db.select().from(schema.payments).where(eq(schema.payments.orderId, orderId)),
     db.select({ name: schema.diningTables.name }).from(schema.diningTables).where(eq(schema.diningTables.id, order.tableId ?? "")),
@@ -45,6 +45,7 @@ export async function loadOrderDetail(db: DB, tenantId: string, orderId: string)
       .from(schema.branches)
       .where(eq(schema.branches.id, order.branchId)),
     db.select().from(schema.taxInvoices).where(eq(schema.taxInvoices.orderId, orderId)),
+    db.select().from(schema.refunds).where(eq(schema.refunds.orderId, orderId)).orderBy(schema.refunds.createdAt),
   ]);
   return {
     ...order,
@@ -55,6 +56,7 @@ export async function loadOrderDetail(db: DB, tenantId: string, orderId: string)
     taxInvoice: taxInvoice[0] ?? null,
     items,
     payments,
+    refunds,
   };
 }
 
@@ -204,5 +206,7 @@ export async function priceItem(db: DB, tenantId: string, input: AddItemInput, c
     lineTotal: price.lineTotal,
     note: input.note,
     station: (category[0]?.station ?? "kitchen") as "kitchen" | "bar",
+    // services never go to the kitchen screen: they count as served the moment they're added
+    ...(product.isService ? { kitchenStatus: "served" as const } : {}),
   };
 }

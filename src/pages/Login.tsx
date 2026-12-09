@@ -16,7 +16,7 @@ export function Login() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const next = params.get("next")?.startsWith("/") ? params.get("next")! : "/admin";
+  const next = params.get("next")?.startsWith("/") ? params.get("next")! : "/home";
   const googleError = params.get("error");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
