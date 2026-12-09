@@ -32,7 +32,7 @@ export function BackupsPage() {
         {t("ระบบสำรองฐานข้อมูลทั้งหมดไปที่ R2 ทุกวันเวลา 06:00 และเก็บย้อนหลัง 30 วัน")}
         <br />
         {t("กู้คืน: ดาวน์โหลดไฟล์ แล้วรัน")} <code className="rounded bg-surface-2 px-1 text-fg">node scripts/restore-backup.mjs &lt;file&gt; &gt; restore.sql</code>{" "}
-        {t("จากนั้น")} <code className="rounded bg-surface-2 px-1 text-fg">wrangler d1 execute pos-db --remote --file restore.sql</code>
+        {t("จากนั้น")} <code className="rounded bg-surface-2 px-1 text-fg">wrangler d1 execute sum-pos-db --remote --file restore.sql</code>
       </Card>
       <ErrorText error={run.error} />
       {!data?.length ? (

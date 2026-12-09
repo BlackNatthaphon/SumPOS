@@ -63,7 +63,7 @@ writeFileSync(file, sql);
 try {
   // Windows needs a shell to run pnpm.cmd; the only free-form argument is the quoted temp path
   const win = process.platform === "win32";
-  execFileSync("pnpm", ["exec", "wrangler", "d1", "execute", "pos-db", target, "--file", win ? `"${file}"` : file], { stdio: "inherit", shell: win });
+  execFileSync("pnpm", ["exec", "wrangler", "d1", "execute", "sum-pos-db", target, "--file", win ? `"${file}"` : file], { stdio: "inherit", shell: win });
 } finally {
   rmSync(file, { force: true });
 }

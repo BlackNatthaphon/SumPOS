@@ -1,5 +1,5 @@
 {
-  "name": "pos-saas",
+  "name": "sum-pos",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -11,8 +11,8 @@
     "typecheck": "tsc -b",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
-    "db:migrate:local": "wrangler d1 migrations apply pos-db --local",
-    "db:migrate:remote": "wrangler d1 migrations apply pos-db --remote",
+    "db:migrate:local": "wrangler d1 migrations apply sum-pos-db --local",
+    "db:migrate:remote": "wrangler d1 migrations apply sum-pos-db --remote",
     "superadmin": "node scripts/create-superadmin.mjs",
     "cf-typegen": "wrangler types worker/worker-configuration.d.ts"
   },

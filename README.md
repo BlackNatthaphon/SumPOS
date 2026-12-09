@@ -1,4 +1,4 @@
-# POS Cloud — ระบบ POS ร้านอาหาร/คาเฟ่ แบบเช่ารายเดือน (Multi-tenant)
+# SumPOS — POS สำหรับลูกค้าทดสอบ (แยกจาก POS Cloud เดิม)
 
 รันบน Cloudflare: Workers (Hono API) + D1 + R2 + KV + Durable Objects, หน้าเว็บ React + Vite + Tailwind
 
@@ -21,7 +21,7 @@ pnpm dev                # http://localhost:5173
 | หน้าขาย | `/s/{ชื่อร้าน}/pos` |
 | จอครัว | `/s/{ชื่อร้าน}/kds` |
 
-Production: `https://pos.blacktech.digital/s/{ชื่อร้าน}`
+Production: `https://sumpos.blacktech.digital/s/{ชื่อร้าน}`
 
 ## ผู้ดูแลแพลตฟอร์ม (Super-admin)
 
@@ -71,15 +71,15 @@ test/               unit tests
 
 ## Deploy ขึ้น Cloudflare
 
-D1 (`pos-db`, APAC) และ KV สร้างไว้แล้วใน `wrangler.jsonc`; migration ลง D1 จริงแล้ว
+D1 (`sum-pos-db`, APAC) และ KV สร้างไว้แล้วใน `wrangler.jsonc`; migration ลง D1 จริงแล้ว
 
 ```bash
-pnpm exec wrangler r2 bucket create pos-files --location apac   # ต้องเปิด R2 ใน Dashboard ก่อน
+pnpm exec wrangler r2 bucket create sum-pos-files --location apac   # ต้องเปิด R2 ใน Dashboard ก่อน
 pnpm db:migrate:remote   # ทุกครั้งที่มี migration ใหม่
 pnpm deploy
 ```
 
-`pos.blacktech.digital` ตั้งเป็น Custom Domain ใน `wrangler.jsonc` — Cloudflare สร้าง DNS + SSL ให้เองตอน deploy
+`sumpos.blacktech.digital` ตั้งเป็น Custom Domain ใน `wrangler.jsonc` — Cloudflare สร้าง DNS + SSL ให้เองตอน deploy
 
 ## Roadmap
 
@@ -101,7 +101,7 @@ pnpm deploy
 
 1. Google Cloud Console → APIs & Services → OAuth consent screen: ตั้งเป็น External ใส่ชื่อแอปและอีเมล แล้ว Publish
 2. Credentials → Create credentials → OAuth client ID → Web application
-   - Authorized redirect URIs: `https://pos.blacktech.digital/api/platform/google/callback` และ `http://localhost:5173/api/platform/google/callback`
+   - Authorized redirect URIs: `https://sumpos.blacktech.digital/api/platform/google/callback` และ `http://localhost:5173/api/platform/google/callback`
 3. ตั้ง secret:
 
 ```bash
@@ -136,7 +136,7 @@ pnpm.cmd exec wrangler secret put ANTHROPIC_API_KEY
 ```bash
 node scripts/restore-backup.mjs 2026-09-29.jsonl.gz > restore.sql                    # ทั้งฐานข้อมูล
 node scripts/restore-backup.mjs 2026-09-29.jsonl.gz --tenant <tenantId> > shop.sql    # เฉพาะร้านเดียว
-pnpm exec wrangler d1 execute pos-db --remote --file restore.sql
+pnpm exec wrangler d1 execute sum-pos-db --remote --file restore.sql
 ```
 
 ## พิมพ์ใบเสร็จ / ใบสั่งครัว

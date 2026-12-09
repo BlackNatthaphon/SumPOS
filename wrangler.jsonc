@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "pos-saas",
+  "name": "sum-pos",
   "main": "worker/index.ts",
   "compatibility_date": "2026-09-01",
   "compatibility_flags": ["nodejs_compat"],
@@ -11,20 +11,20 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "pos-db",
-      "database_id": "cf73efe2-0f13-4433-aad1-d74d13ac4bd3",
+      "database_name": "sum-pos-db",
+      "database_id": "e972f038-6795-47ee-9da4-db3e3315d08f",
       "migrations_dir": "migrations"
     }
   ],
-  "r2_buckets": [{ "binding": "FILES", "bucket_name": "pos-files" }],
-  "kv_namespaces": [{ "binding": "KV", "id": "d56b377ba2b14a5484dacc9b778ac095" }],
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "sum-pos-files" }],
+  "kv_namespaces": [{ "binding": "KV", "id": "851292b5c47e4734ae4ac02a262961b2" }],
   "durable_objects": {
     "bindings": [{ "name": "KITCHEN", "class_name": "KitchenHub" }]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["KitchenHub"] }],
-  // ร้านแต่ละร้านอยู่ที่ https://pos.blacktech.digital/s/{slug}
-  "routes": [{ "pattern": "pos.blacktech.digital", "custom_domain": true }],
-  "vars": { "APP_ORIGIN": "https://pos.blacktech.digital" },
+  // ร้านแต่ละร้านอยู่ที่ https://sumpos.blacktech.digital/s/{slug}
+  "routes": [{ "pattern": "sumpos.blacktech.digital", "custom_domain": true }],
+  "vars": { "APP_ORIGIN": "https://sumpos.blacktech.digital" },
   // 06:00 เวลาไทย: สำรองฐานข้อมูลไป R2 + สรุปยอดเมื่อวานทาง LINE · 09:00: เตือนแพ็กเกจใกล้หมด
   "triggers": { "crons": ["0 23 * * *", "0 2 * * *"] },
   "observability": { "enabled": true }

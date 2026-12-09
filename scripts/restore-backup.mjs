@@ -3,7 +3,7 @@
 //
 //   node scripts/restore-backup.mjs 2026-09-29.jsonl.gz > restore.sql
 //   node scripts/restore-backup.mjs 2026-09-29.jsonl.gz --tenant <tenantId> > shop.sql   # one shop only
-//   pnpm exec wrangler d1 execute pos-db --remote --file restore.sql
+//   pnpm exec wrangler d1 execute sum-pos-db --remote --file restore.sql
 //
 // Full restore deletes each table's rows before inserting (run on an empty or broken DB).
 // A single-shop restore deletes and re-inserts only that shop's rows.
