@@ -32,6 +32,7 @@ import { displayRoutes } from "./routes/display";
 import { queuePublicRoutes, queueRoutes } from "./routes/queue";
 import { siteRoutes } from "./routes/site";
 import { slipRoutes } from "./routes/slip";
+import { areaPublicRoutes, areaRoutes, shopAreaRoutes } from "./routes/area";
 
 export { KitchenHub } from "./kitchen-hub";
 
@@ -64,6 +65,7 @@ const tenantApi = new Hono<AppEnv>()
   .route("/queue", queueRoutes)
   .route("/site", siteRoutes)
   .route("/slip", slipRoutes)
+  .route("/areas", shopAreaRoutes)
   .route("/line", shopLineWebhook);
 
 const app = new Hono<AppEnv>()
@@ -73,6 +75,8 @@ const app = new Hono<AppEnv>()
   .route("/api/platform/line", platformLineWebhook)
   .route("/api/platform/google", googleRoutes)
   .route("/api/admin", adminRoutes)
+  .route("/api/area", areaRoutes)
+  .route("/api/area-public", areaPublicRoutes)
   .route("/api/t/:slug", tenantApi)
   .route("/files", fileRoutes)
   .all("/api/*", (c) => c.json({ error: "Not found" }, 404));

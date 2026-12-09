@@ -130,8 +130,7 @@ export async function sendNewItems(db: DB, orderId: string) {
 }
 
 /** Fire-and-forget realtime notification to POS/KDS screens of the branch. */
-export function notifyKitchen(c: Context<AppEnv>, branchId: string, event: KitchenEvent) {
-  const tenantId = c.var.tenant!.id;
+export function notifyKitchen(c: Context<AppEnv>, branchId: string, event: KitchenEvent, tenantId = c.var.tenant!.id) {
   c.executionCtx.waitUntil(kitchenStub(c.env, tenantId, branchId).broadcast(event).catch(() => {}));
 }
 

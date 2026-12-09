@@ -31,6 +31,7 @@ export function PlatformLayout() {
     { to: "/platform/plans", label: t("แพ็กเกจ") },
     { to: "/platform/settings", label: t("บัญชีรับเงิน") },
     { to: "/platform/demo", label: t("ร้านตัวอย่าง") },
+    { to: "/platform/areas", label: t("ศูนย์อาหาร") },
     { to: "/platform/backups", label: t("สำรองข้อมูล") },
   ];
 

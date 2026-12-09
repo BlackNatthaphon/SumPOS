@@ -418,3 +418,54 @@ export const closeShiftSchema = z.object({ closingCash: money, note: z.string().
 
 /** Price of a renewal: paying a whole year up front costs 10 months (2 months free). */
 export const renewalAmount = (priceMonthly: number, months: number) => priceMonthly * (months === 12 ? 10 : months);
+
+// ───────────── Food courts (areas) ─────────────
+
+const areaSlug = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[a-z0-9](?:[a-z0-9-]{1,30}[a-z0-9])$/, "ใช้ a-z, 0-9, - ความยาว 3-32 ตัว");
+
+export const areaCreateSchema = z.object({ name: z.string().trim().min(1).max(100), slug: areaSlug });
+
+export const areaSignupSchema = areaCreateSchema.extend({
+  ownerName: z.string().trim().min(1).max(100),
+  email: z.email().trim().toLowerCase(),
+  password: z.string().min(8).max(200),
+});
+
+export const areaUpdateSchema = z.object({ name: z.string().trim().min(1).max(100).optional(), active: z.boolean().optional() });
+
+// a shop's slug, or its full link (…/s/{slug}/…) pasted as is
+export const areaInviteSchema = z.object({
+  slug: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .max(300)
+    .transform((s) => /\/s\/([a-z0-9-]+)/.exec(s)?.[1] ?? s.replace(/\/+$/, ""))
+    .pipe(z.string().min(1).max(40)),
+});
+
+export const areaTablesSchema = z.object({ names: z.array(z.string().trim().min(1).max(40)).min(1).max(100) });
+
+export const areaTableUpdateSchema = z.object({ name: z.string().trim().min(1).max(40).optional(), active: z.boolean().optional(), regenerate: z.boolean().optional() });
+
+export const areaOrderSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        shopId: z.string().min(1),
+        productId: z.string(),
+        variantId: z.string().nullable().default(null),
+        modifierIds: z.array(z.string()).max(30).default([]),
+        qty: z.number().int().min(1).max(50),
+        note: z.string().max(200).nullable().default(null),
+      }),
+    )
+    .min(1)
+    .max(40),
+});
+
+export const areaAcceptSchema = z.object({ branchId: z.string().min(1) });

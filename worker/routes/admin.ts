@@ -335,6 +335,28 @@ const protectedRoutes = new Hono<AppEnv>()
   })
 
   /** Ready-made demo shops for sales demos: which exist, and their shop ids. */
+  /** Food courts with their owner and how many shops/tables they have. */
+  .get("/areas", async (c) => {
+    const db = c.var.db;
+    const [areas, shops, tables] = await db.batch([
+      db
+        .select({ id: schema.areas.id, slug: schema.areas.slug, name: schema.areas.name, active: schema.areas.active, createdAt: schema.areas.createdAt, ownerName: schema.areaAccounts.name, ownerEmail: schema.areaAccounts.email })
+        .from(schema.areas)
+        .innerJoin(schema.areaAccounts, eq(schema.areaAccounts.id, schema.areas.ownerId))
+        .orderBy(desc(schema.areas.createdAt)),
+      db.select({ areaId: schema.areaShops.areaId, n: count() }).from(schema.areaShops).where(eq(schema.areaShops.status, "active")).groupBy(schema.areaShops.areaId),
+      db.select({ areaId: schema.areaTables.areaId, n: count() }).from(schema.areaTables).groupBy(schema.areaTables.areaId),
+    ]);
+    const shopN = new Map(shops.map((r) => [r.areaId, r.n]));
+    const tableN = new Map(tables.map((r) => [r.areaId, r.n]));
+    return c.json({ areas: areas.map((a) => ({ ...a, shops: shopN.get(a.id) ?? 0, tables: tableN.get(a.id) ?? 0 })) });
+  })
+  .patch("/areas/:id", async (c) => {
+    const { active } = await body(c, z.object({ active: z.boolean() }));
+    await c.var.db.update(schema.areas).set({ active }).where(eq(schema.areas.id, c.req.param("id")));
+    await auditLog(c.var.db, { id: c.var.user!.id, tenantId: null, impersonatorId: null }, active ? "area.enable" : "area.disable", { type: "area", id: c.req.param("id") });
+    return c.json({ ok: true });
+  })
   .get("/demo-shops", async (c) => {
     const rows = await c.var.db.query.tenants.findMany({
       where: inArray(schema.tenants.slug, DEMO_KINDS.map((k) => DEMO_SPECS[k].slug)),

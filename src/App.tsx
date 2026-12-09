@@ -47,6 +47,10 @@ import { TenantDetailPage } from "./pages/platform/TenantDetailPage";
 import { RenewalsPage } from "./pages/platform/RenewalsPage";
 import { PlansPage } from "./pages/platform/PlansPage";
 import { PaymentSettingsPage } from "./pages/platform/PaymentSettingsPage";
+import { AreasAdminPage } from "./pages/platform/AreasAdminPage";
+import { AreaHome, AreaLogin, AreaPage } from "./pages/area/AreaConsole";
+import { AreaOrderPage } from "./pages/area/AreaOrderPage";
+import { AreasPage } from "./pages/admin/AreasPage";
 import { syncShopLang, t } from "./lib/i18n";
 import { RequireFeature } from "./lib/features";
 
@@ -78,9 +82,14 @@ export function App() {
           <Route path="plans" element={<PlansPage />} />
           <Route path="settings" element={<PaymentSettingsPage />} />
           <Route path="demo" element={<DemoShopsPage />} />
+          <Route path="areas" element={<AreasAdminPage />} />
           <Route path="backups" element={<BackupsPage />} />
         </Route>
         <Route path="/privacy" element={<PrivacyPage />} />
+        <Route path="/area/login" element={<AreaLogin />} />
+        <Route path="/area" element={<AreaHome />} />
+        <Route path="/area/:id" element={<AreaPage />} />
+        <Route path="/a/:slug/t/:token" element={<AreaOrderPage />} />
         <Route path="*" element={<Landing />} />
       </Routes>
     );
@@ -118,6 +127,7 @@ export function App() {
         <Route path="expenses" element={<RequireAuth perm="reports.view"><ExpensesPage /></RequireAuth>} />
         <Route path="customers" element={<RequireAuth perm="pos"><CustomersPage /></RequireAuth>} />
         <Route path="branches" element={<RequireAuth perm="settings.manage"><BranchesPage /></RequireAuth>} />
+        <Route path="areas" element={<RequireAuth perm="settings.manage"><AreasPage /></RequireAuth>} />
         <Route path="promotions" element={<RequireAuth perm="menu.manage"><RequireFeature feature="promotions"><PromotionsPage /></RequireFeature></RequireAuth>} />
         <Route path="timeclock" element={<RequireAuth perm="users.manage"><RequireFeature feature="timeclock"><TimeClockPage /></RequireFeature></RequireAuth>} />
         <Route path="guide" element={<GuidePage />} />

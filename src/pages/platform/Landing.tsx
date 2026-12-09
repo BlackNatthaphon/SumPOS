@@ -46,6 +46,12 @@ function Pricing() {
           );
         })}
       </div>
+      <p className="mt-6 text-center text-sm text-muted">
+        🏬 {t("เจ้าของศูนย์อาหาร / ฟู้ดคอร์ท? QR เดียวสั่งได้ทุกร้าน")}{" "}
+        <a href="/area/login" className="font-medium text-brand hover:underline">
+          {t("เปิดศูนย์อาหาร")}
+        </a>
+      </p>
     </section>
   );
 }

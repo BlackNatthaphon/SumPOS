@@ -50,5 +50,7 @@ export type AppEnv = {
     db: DB;
     tenant: TenantCtx | null;
     user: SessionUser | null;
+    /** the signed-in food-court owner, on /api/area only */
+    areaAccount?: { id: string; name: string; email: string; sessionId: string };
   };
 };

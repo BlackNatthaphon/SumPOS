@@ -406,6 +406,8 @@ export const orders = sqliteTable(
     channelId: text("channel_id").notNull(),
     channelType: text("channel_type", { enum: ["dine_in", "takeaway", "delivery"] }).notNull(),
     tableId: text("table_id"),
+    // set when the order came from a food-court (area) table QR instead of the shop's own table
+    areaTableId: text("area_table_id"),
     shiftId: text("shift_id"),
     status: text("status", { enum: ORDER_STATUSES }).notNull().default("open"),
     customerName: text("customer_name"),
@@ -791,4 +793,61 @@ export const customers = sqliteTable(
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("customers_tenant_phone_idx").on(t.tenantId, t.phone), uniqueIndex("customers_tenant_line_idx").on(t.tenantId, t.lineUserId)],
+);
+
+// ───────────── Food courts (areas) ─────────────
+// An area groups several shops behind shared table QR codes: a customer orders from every
+// shop on one page, each shop receives its own part as a normal dine-in order and is paid
+// separately at that shop. Area owners have their own login, separate from shop accounts.
+
+export const areaAccounts = sqliteTable("area_accounts", {
+  id: id(),
+  email: text("email").notNull().unique(),
+  name: text("name").notNull(),
+  passwordHash: text("password_hash").notNull(),
+  active: integer("active", { mode: "boolean" }).notNull().default(true),
+  createdAt: createdAt(),
+});
+
+export const areas = sqliteTable(
+  "areas",
+  {
+    id: id(),
+    ownerId: text("owner_id").notNull(),
+    slug: text("slug").notNull().unique(),
+    name: text("name").notNull(),
+    active: integer("active", { mode: "boolean" }).notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (t) => [index("areas_owner_idx").on(t.ownerId)],
+);
+
+export const areaShops = sqliteTable(
+  "area_shops",
+  {
+    id: id(),
+    areaId: text("area_id").notNull(),
+    tenantId: tenantId(),
+    // the shop's branch that receives the orders; chosen by the shop when it accepts
+    branchId: text("branch_id"),
+    status: text("status", { enum: ["invited", "active"] }).notNull().default("invited"),
+    sort: integer("sort").notNull().default(0),
+    joinedAt: integer("joined_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("area_shops_area_tenant_idx").on(t.areaId, t.tenantId), index("area_shops_tenant_idx").on(t.tenantId)],
+);
+
+export const areaTables = sqliteTable(
+  "area_tables",
+  {
+    id: id(),
+    areaId: text("area_id").notNull(),
+    name: text("name").notNull(),
+    qrToken: text("qr_token").notNull().unique(),
+    sort: integer("sort").notNull().default(0),
+    active: integer("active", { mode: "boolean" }).notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (t) => [index("area_tables_area_idx").on(t.areaId)],
 );
