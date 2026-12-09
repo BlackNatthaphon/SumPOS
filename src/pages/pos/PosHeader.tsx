@@ -36,7 +36,10 @@ export function PosHeader({ connected, children }: { connected: boolean; childre
       <BranchSwitch />
       <div className="flex min-w-0 flex-1 items-center gap-2">{children}</div>
       {features.has("timeclock") && <TimeClockButton />}
-      <DeviceSettings />
+      {/* printer settings belong to the counter tablet, not a waiter's phone */}
+      <span className="hidden shrink-0 sm:block">
+        <DeviceSettings />
+      </span>
       <UserMenu />
     </header>
   );

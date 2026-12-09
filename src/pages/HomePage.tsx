@@ -138,17 +138,17 @@ function Today() {
   });
   const { data: open } = useTodayOrders("open");
   return (
-    <div className="mb-5 grid grid-cols-3 gap-3">
-      <Stat label={t("ยอดขายวันนี้")} value={data ? baht(data.pnl.sales) : "…"} />
+    <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <Stat className="col-span-2 sm:col-span-1" label={t("ยอดขายวันนี้")} value={data ? baht(data.pnl.sales) : "…"} />
       <Stat label={t("บิลวันนี้")} value={data ? String(data.totals.orders) : "…"} />
       <Stat label={t("โต๊ะ/บิลที่เปิดอยู่")} value={open ? String(open.length) : "…"} />
     </div>
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({ label, value, className }: { label: string; value: string; className?: string }) {
   return (
-    <div className="rounded-2xl border border-line bg-surface p-3 sm:p-4">
+    <div className={cx("rounded-2xl border border-line bg-surface p-3 sm:p-4", className)}>
       <div className="text-xs text-muted sm:text-sm">{label}</div>
       <div className="mt-1 truncate text-xl font-bold tabular-nums sm:text-2xl">{value}</div>
     </div>

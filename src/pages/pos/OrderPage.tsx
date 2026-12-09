@@ -118,9 +118,14 @@ export function OrderPage() {
     const q = search.trim().toLowerCase();
     const active = (menu?.products ?? []).filter((p) => p.active);
     if (!q && category === "hot") return highlights(active);
-    return active.filter(
-      (p) => (q ? p.name.toLowerCase().includes(q) || !!p.nameEn?.toLowerCase().includes(q) || p.sku?.toLowerCase() === q : category === "all" || p.categoryId === category),
-    );
+    // menu order: category by category, and services (delivery fee, box…) after the food
+    const catOrder = new Map((menu?.categories ?? []).map((c, i) => [c.id, i]));
+    const rank = (p: (typeof active)[number]) => (p.isService ? 1000 : 0) + (catOrder.get(p.categoryId ?? "") ?? 999);
+    return active
+      .filter((p) => (q ? p.name.toLowerCase().includes(q) || !!p.nameEn?.toLowerCase().includes(q) || p.sku?.toLowerCase() === q : category === "all" || p.categoryId === category))
+      .map((p, i) => ({ p, i }))
+      .sort((a, b) => rank(a.p) - rank(b.p) || a.i - b.i)
+      .map(({ p }) => p);
   }, [menu, category, search]);
 
   if (error) return <div className="p-10 text-center">{error.message}</div>;
@@ -225,7 +230,7 @@ export function OrderPage() {
           <Button
             variant={can("order.pay") ? "secondary" : "primary"}
             size="lg"
-            className={cx("h-16 text-xl", !can("order.pay") && "col-span-2")}
+            className={cx("h-16 whitespace-nowrap text-lg sm:text-xl", !can("order.pay") && "col-span-2")}
             disabled={!newCount}
             loading={send.isPending}
             onClick={() => send.mutate()}
@@ -233,7 +238,7 @@ export function OrderPage() {
             🍳 {t("ส่งครัว")}{newCount ? ` (${newCount})` : ""}
           </Button>
           {can("order.pay") && (
-            <Button size="lg" className="h-16 text-xl" disabled={!activeItems.length} onClick={() => setDialog("pay")}>
+            <Button size="lg" className="h-16 whitespace-nowrap text-lg sm:text-xl" disabled={!activeItems.length} onClick={() => setDialog("pay")}>
               💰 {t("ชำระเงิน")}
             </Button>
           )}
@@ -294,17 +299,25 @@ export function OrderPage() {
   return (
     <div className="flex h-full flex-col">
       <PosHeader connected={connected}>
-        <Link to="/pos" className="rounded-lg px-2 py-1 hover:bg-surface-2">
+        <Link to="/pos" className="flex h-11 shrink-0 items-center whitespace-nowrap rounded-xl border border-line px-3 font-semibold hover:bg-surface-2">
           {t("← โต๊ะ")}
         </Link>
-        <Input className="max-w-xs" placeholder={t("ค้นหาเมนู / SKU")} value={search} onChange={(e) => setSearch(e.target.value)} />
-        <Button variant={soldOutMode ? "danger" : "ghost"} size="sm" onClick={() => setSoldOutMode(!soldOutMode)} title={t("แตะเมนูเพื่อสลับ หมด / มีขาย")}>
-          {soldOutMode ? t("✓ เสร็จ") : t("ของหมด")}
-        </Button>
+        {/* phones get the search box under the header instead */}
+        <div className="hidden min-w-0 max-w-xs flex-1 sm:block">
+          <Input type="search" placeholder={t("🔍 ค้นหาเมนู")} value={search} onChange={(e) => setSearch(e.target.value)} />
+        </div>
+        <span className="hidden shrink-0 sm:block">
+          <Button variant={soldOutMode ? "danger" : "ghost"} size="sm" className="whitespace-nowrap" onClick={() => setSoldOutMode(!soldOutMode)} title={t("แตะเมนูเพื่อสลับ หมด / มีขาย")}>
+            {soldOutMode ? t("✓ เสร็จ") : t("ของหมด")}
+          </Button>
+        </span>
       </PosHeader>
 
       <div className="flex min-h-0 flex-1">
         <section className="flex min-w-0 flex-1 flex-col">
+          <div className="border-b border-line px-3 pt-3 sm:hidden">
+            <Input type="search" placeholder={t("🔍 ค้นหาเมนู")} value={search} onChange={(e) => setSearch(e.target.value)} />
+          </div>
           <div className="flex gap-2 overflow-x-auto border-b border-line p-3">
             <CatTab active={category === "all"} onClick={() => setCategory("all")}>
               {t("ทั้งหมด")}
@@ -320,7 +333,7 @@ export function OrderPage() {
               </CatTab>
             ))}
           </div>
-          <div className="grid min-h-0 flex-1 auto-rows-min grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-3 overflow-auto p-3 pb-24 lg:pb-3">
+          <div className="grid min-h-0 flex-1 auto-rows-min grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-2 overflow-auto p-3 pb-24 sm:gap-3 lg:pb-3">
             {products.map((p) => (
               <button
                 key={p.id}
@@ -332,16 +345,25 @@ export function OrderPage() {
                   p.soldOut && "grayscale",
                 )}
               >
-                <MenuBadges p={p} />
                 {p.imageUrl ? (
-                  <img src={p.imageUrl} alt="" loading="lazy" className="aspect-[4/3] w-full object-cover" />
+                  <>
+                    <MenuBadges p={p} />
+                    <img src={p.imageUrl} alt="" loading="lazy" className="aspect-[4/3] w-full object-cover" />
+                    <div className="p-2">
+                      <div className="line-clamp-2 font-medium leading-tight">{ln(p)}</div>
+                      <div className="text-sm text-muted tabular-nums">{baht(channelUnitPrice(pricing, p.id, p.price))}</div>
+                    </div>
+                  </>
                 ) : (
-                  <div className="flex aspect-[4/3] w-full items-center justify-center bg-surface-2 text-3xl text-muted">{ln(p).charAt(0)}</div>
+                  // no photo: a compact card with a big name, so more dishes fit on the screen
+                  <div className="flex min-h-24 flex-1 flex-col justify-between gap-1 p-3">
+                    <div>
+                      <MenuBadges p={p} inline />
+                      <div className="line-clamp-2 text-base font-semibold leading-snug">{ln(p)}</div>
+                    </div>
+                    <div className="font-medium text-brand tabular-nums">{baht(channelUnitPrice(pricing, p.id, p.price))}</div>
+                  </div>
                 )}
-                <div className="p-2">
-                  <div className="line-clamp-2 font-medium leading-tight">{ln(p)}</div>
-                  <div className="text-sm text-muted tabular-nums">{baht(channelUnitPrice(pricing, p.id, p.price))}</div>
-                </div>
               </button>
             ))}
           </div>

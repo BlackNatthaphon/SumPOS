@@ -1578,4 +1578,13 @@ export const EN: Record<string, string> = {
   "สร้างเมื่อ {0}": "Created {0}",
   "เปิดหน้าเข้าสู่ระบบ": "Open sign-in page",
   "ไม่พบร้านตัวอย่าง": "Demo shop not found",
+  "ขายหน้าเคาน์เตอร์ · เน็ตหลุดก็ขายได้": "Counter sale · works offline",
+  "บัญชีผู้ใช้": "Account",
+  "มีลูกค้า — แตะเพื่อสั่งเพิ่ม/เก็บเงิน": "Occupied — tap to add items or take payment",
+  "ว่าง — แตะเพื่อเปิดโต๊ะ": "Free — tap to open the table",
+  "สลับผู้ใช้ (ใส่ PIN)": "Switch user (enter PIN)",
+  "สั่งแล้วรอรับ / ห่อกลับ": "Order to wait for or take away",
+  "ออกจากระบบ": "Sign out",
+  "ใส่ PIN ของ {0}": "Enter {0}'s PIN",
+  "🔍 ค้นหาเมนู": "🔍 Search menu",
 };

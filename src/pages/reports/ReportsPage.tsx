@@ -119,7 +119,7 @@ function RangeReport() {
             <Tile label={t("กำไรสุทธิ")} value={baht(s.pnl.netProfit)} sub={t("{0} ของยอดขายสุทธิ", pct(s.pnl.netMargin))} tone={s.pnl.netProfit < 0 ? "danger" : undefined} />
           </div>
 
-          <div className="grid gap-5 lg:grid-cols-[1fr_22rem]">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_22rem]">
             <Card>
               <div className="mb-3 flex items-center justify-between gap-2">
                 <h2 className="font-semibold">{days.length > 1 ? t("ยอดขายรายวัน") : t("ยอดขายตามชั่วโมง")}</h2>
@@ -160,7 +160,7 @@ function RangeReport() {
             </Card>
           )}
 
-          <div className="grid gap-5 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
             {allBranches && multiBranch && (
               <Breakdown title={t("เปรียบเทียบสาขา")} rows={s.byBranch.map((b) => ({ label: b.name, value: b.amount, sub: t("{0} บิล", b.count) }))} />
             )}
@@ -208,7 +208,7 @@ function RangeReport() {
             )}
           </Card>
 
-          <div className="grid gap-5 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
             <Breakdown title={t("ค่าใช้จ่าย")} rows={s.expenses.map((e) => ({ label: e.category, value: e.amount, sub: t("{0} รายการ", e.count) }))} empty={t("ยังไม่มีค่าใช้จ่ายในช่วงนี้")} />
             <Card>
               <h2 className="mb-3 font-semibold">{t("สต็อก")}</h2>

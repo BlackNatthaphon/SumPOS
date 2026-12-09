@@ -44,7 +44,7 @@ export function FloorPage() {
   return (
     <div className="flex h-full flex-col">
       <PosHeader connected={connected}>
-        <h1 className="font-semibold">{t("โต๊ะ / ออเดอร์")}</h1>
+        <h1 className="truncate whitespace-nowrap font-semibold">{t("โต๊ะ / ออเดอร์")}</h1>
       </PosHeader>
 
       {!online && (
@@ -66,7 +66,7 @@ export function FloorPage() {
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <section className="min-h-0 flex-1 overflow-auto p-4">
-          <div className="mb-4 flex gap-2 overflow-x-auto">
+          <div className="mb-3 flex gap-2 overflow-x-auto">
             <Tab active={zone === "all"} onClick={() => setZone("all")}>
               {t("ทั้งหมด")}
             </Tab>
@@ -76,7 +76,16 @@ export function FloorPage() {
               </Tab>
             ))}
           </div>
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-3">
+          {/* a one-line legend: new staff learn the colours without asking */}
+          <p className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
+            <span className="flex items-center gap-1.5">
+              <span className="h-4 w-4 rounded border-2 border-line bg-surface" /> {t("ว่าง — แตะเพื่อเปิดโต๊ะ")}
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="h-4 w-4 rounded bg-brand" /> {t("มีลูกค้า — แตะเพื่อสั่งเพิ่ม/เก็บเงิน")}
+            </span>
+          </p>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-2 sm:grid-cols-[repeat(auto-fill,minmax(120px,1fr))] sm:gap-3">
             {tables.map((it) => {
               const o = it.openOrder;
               return (
@@ -109,25 +118,19 @@ export function FloorPage() {
           <ErrorText error={create.error} />
         </section>
 
-        <aside className="w-full shrink-0 border-t border-line bg-surface p-4 lg:w-80 lg:border-l lg:border-t-0">
-          {canPay && (
-            <Button size="lg" className="mb-2 w-full" onClick={() => navigate("/pos/quick")}>
-              {t("ขายด่วน (หน้าเคาน์เตอร์ / ออฟไลน์ได้)")}
-            </Button>
-          )}
-          <div className="grid grid-cols-2 gap-2">
+        <aside className="order-first w-full shrink-0 border-b border-line bg-surface p-3 lg:order-none lg:w-80 lg:border-b-0 lg:border-l lg:p-4">
+          <div className="grid grid-cols-2 gap-2 lg:grid-cols-1">
             {channels
               ?.filter((c) => c.active && c.type === "takeaway")
               .map((c) => (
-                <Button key={c.id} size="lg" className="text-base" onClick={() => create.mutate({ channelId: c.id })}>
-                  {c.name}
-                </Button>
+                <BigAction key={c.id} icon="🛍️" title={c.name} hint={t("สั่งแล้วรอรับ / ห่อกลับ")} onClick={() => create.mutate({ channelId: c.id })} />
               ))}
+            {canPay && <BigAction icon="⚡" title={t("ขายด่วน")} hint={t("ขายหน้าเคาน์เตอร์ · เน็ตหลุดก็ขายได้")} onClick={() => navigate("/pos/quick")} secondary />}
           </div>
           {!!delivery.length && (
             <>
               <h2 className="mb-2 mt-4 text-sm font-semibold text-muted">{t("🛵 ออเดอร์เดลิเวอรี")}</h2>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2 lg:grid-cols-1">
                 {delivery.map((c) => {
                   const brand = deliveryBrand(c.name);
                   return (
@@ -145,8 +148,8 @@ export function FloorPage() {
               </div>
             </>
           )}
-          <h2 className="mb-2 mt-6 font-semibold">{t("ออเดอร์ที่ยังไม่ปิด (ไม่มีโต๊ะ)")}</h2>
-          <ul className="space-y-2">
+          <h2 className={cx("mb-2 mt-5 font-semibold", !nonTableOrders.length && "hidden lg:block")}>{t("ออเดอร์ที่ยังไม่ปิด (ไม่มีโต๊ะ)")}</h2>
+          <ul className={cx("space-y-2", !nonTableOrders.length && "hidden lg:block")}>
             {nonTableOrders.map((o) => {
               const ch = channelOf(o.channelId);
               return (
@@ -196,6 +199,27 @@ export function FloorPage() {
         />
       )}
     </div>
+  );
+}
+
+/** A large, labelled action tile: what it is in big text, when to use it underneath. */
+function BigAction({ icon, title, hint, onClick, secondary }: { icon: string; title: string; hint: string; onClick: () => void; secondary?: boolean }) {
+  return (
+    <button
+      onClick={onClick}
+      className={cx(
+        "flex min-h-16 items-center gap-3 rounded-xl px-3 py-2 text-left transition active:scale-[.98]",
+        secondary ? "border-2 border-line bg-surface hover:border-brand" : "bg-brand text-brand-fg hover:brightness-110",
+      )}
+    >
+      <span className="text-2xl" aria-hidden>
+        {icon}
+      </span>
+      <span className="min-w-0">
+        <span className="block truncate text-lg font-bold leading-tight">{title}</span>
+        <span className={cx("block text-xs leading-tight", secondary ? "text-muted" : "opacity-85")}>{hint}</span>
+      </span>
+    </button>
   );
 }
 

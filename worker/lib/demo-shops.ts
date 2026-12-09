@@ -126,7 +126,7 @@ export const DEMO_SPECS: Record<DemoKind, Spec> = {
       { name: "ครบ 300 ลด 20 บาท", type: "bill_amount", value: 2000, minSubtotal: 30000 },
     ],
     expenses: [
-      ["ซื้อของสด / ของใช้", 1800, 3200, 1, true],
+      ["ซื้อของสด / ของใช้", 1100, 1700, 1, true],
       ["ค่าแก๊ส", 450, 450, 4, true],
       ["บรรจุภัณฑ์", 300, 600, 3, true],
       ["เงินเดือน / ค่าแรง", 1500, 1500, 7, false],
@@ -213,7 +213,7 @@ export const DEMO_SPECS: Record<DemoKind, Spec> = {
       { name: "บ่ายสามโมง ลด 5%", type: "bill_percent", value: 500, days: [1, 2, 3, 4, 5], start: "14:00", end: "16:00" },
     ],
     expenses: [
-      ["ซื้อของสด / ของใช้", 2200, 4200, 1, true],
+      ["ซื้อของสด / ของใช้", 900, 1500, 1, true],
       ["ค่าแก๊ส", 450, 450, 3, true],
       ["บรรจุภัณฑ์", 400, 800, 3, true],
       ["เงินเดือน / ค่าแรง", 2500, 2500, 7, false],
@@ -425,7 +425,8 @@ export function buildDemoShop(
         is_service: !!it.service,
         sort: i,
         active: true,
-        created_at: start,
+        // after the shop's own creation time, so the getting-started list counts the menu as done
+        created_at: now + 1,
       });
       products.push({ id, name: it.name, price: it.price * 100, weight: it.weight, station: cat.station, service: !!it.service, variants, groups: it.groups ?? [] });
     });
@@ -594,7 +595,7 @@ export function buildDemoShop(
       });
 
       // today: the last couple of dine-in bills are still at the table
-      const stillOpen = isToday && dineIn && until - createdAt < 40 * 60_000 && chance(0.7);
+      const stillOpen = isToday && until < close && dineIn && until - createdAt < 40 * 60_000 && chance(0.7);
       const voided = !stillOpen && chance(0.015);
       const paidAt = createdAt + (dineIn ? int(18, 45) : int(4, 12)) * 60_000;
       const total = subtotal;
