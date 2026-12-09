@@ -23,6 +23,7 @@ export interface PublicTenant {
   language: "th" | "en";
   status: "trial" | "active" | "suspended";
   paidUntil: number;
+  onPaidPlan?: boolean;
   googleLogin?: boolean;
 }
 
@@ -362,6 +363,7 @@ export interface Billing {
   status: TenantStatus;
   paidUntil: number;
   plan: Plan | null;
+  onPaidPlan: boolean;
   plans: Plan[];
   history: Subscription[];
   payment: PlatformPayment;

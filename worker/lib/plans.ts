@@ -4,24 +4,32 @@ import type { DB, TenantCtx } from "../env";
 import { fail } from "./http";
 import { isFeature, type Feature } from "../../shared/features";
 
-export const TRIAL_PLAN_ID = "plan-trial";
+// Two plans: Free never expires; Pro is paid. New shops try Pro for 14 days, and a shop whose
+// Pro period has ended keeps selling on Free (paid features switch off) instead of being locked.
+export const FREE_PLAN_ID = "plan-free";
+export const PRO_PLAN_ID = "plan-pro";
+export const TRIAL_PLAN_ID = PRO_PLAN_ID;
 
 export type Plan = typeof schema.plans.$inferSelect;
+type PlanRef = Pick<TenantCtx, "planId" | "paidUntil">;
 
-export async function tenantPlan(db: DB, tenant: Pick<TenantCtx, "planId">) {
-  const plan = await db.query.plans.findFirst({ where: eq(schema.plans.id, tenant.planId ?? TRIAL_PLAN_ID) });
+/** The plan in force right now: the shop's plan while paid up, otherwise Free. */
+export const effectivePlanId = (t: PlanRef, now = Date.now()) => (t.planId && t.planId !== FREE_PLAN_ID && t.paidUntil > now ? t.planId : FREE_PLAN_ID);
+
+export async function tenantPlan(db: DB, tenant: PlanRef) {
+  const plan = await db.query.plans.findFirst({ where: eq(schema.plans.id, effectivePlanId(tenant)) });
   return plan ?? null;
 }
 
 /** The paid features a shop's current plan includes. */
-export async function tenantFeatures(db: DB, tenant: Pick<TenantCtx, "planId">): Promise<Set<Feature>> {
+export async function tenantFeatures(db: DB, tenant: PlanRef): Promise<Set<Feature>> {
   const plan = await tenantPlan(db, tenant);
   return new Set((plan?.features ?? []).filter(isFeature));
 }
 
 /** Same, by tenant id (for services that only have the id). */
 export async function hasFeature(db: DB, tenantId: string, feature: Feature) {
-  const t = await db.query.tenants.findFirst({ where: eq(schema.tenants.id, tenantId), columns: { planId: true } });
+  const t = await db.query.tenants.findFirst({ where: eq(schema.tenants.id, tenantId), columns: { planId: true, paidUntil: true } });
   return t ? (await tenantFeatures(db, t)).has(feature) : false;
 }
 

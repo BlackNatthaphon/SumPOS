@@ -90,14 +90,10 @@ export const requireUser = createMiddleware<AppEnv>(async (c, next) => {
   await next();
 });
 
-/** Tenant must not be suspended; expired subscriptions become read-only. */
+/** Tenant must not be suspended. A lapsed Pro period is not blocked: the shop carries on on Free. */
 export const requireActiveTenant = createMiddleware<AppEnv>(async (c, next) => {
   const tenant = c.get("tenant");
-  if (tenant) {
-    if (tenant.status === "suspended") fail(403, "ร้านค้านี้ถูกระงับการใช้งาน");
-    const readOnly = c.req.method === "GET" || c.req.method === "HEAD";
-    if (!readOnly && tenant.paidUntil < Date.now()) fail(402, "แพ็กเกจหมดอายุ กรุณาต่ออายุ");
-  }
+  if (tenant?.status === "suspended") fail(403, "ร้านค้านี้ถูกระงับการใช้งาน");
   await next();
 });
 

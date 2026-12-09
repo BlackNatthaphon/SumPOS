@@ -63,7 +63,8 @@ export function AdminLayout() {
   const { data: me } = useMe();
   const [open, setOpen] = useState(false);
   const features = useFeatures();
-  const daysLeft = tenant ? Math.ceil((tenant.paidUntil - Date.now()) / DAY) : null;
+  // only Pro has an end date; once it passes the shop carries on on Free for good
+  const daysLeft = tenant?.onPaidPlan ? Math.ceil((tenant.paidUntil - Date.now()) / DAY) : null;
 
   const nav = (
     <nav className="space-y-4">
@@ -137,14 +138,14 @@ export function AdminLayout() {
             {t("คุณกำลังดูร้านนี้ในฐานะผู้ดูแลแพลตฟอร์ม — ทุกการกระทำถูกบันทึก (กด “ออก” เพื่อกลับ)")}
           </div>
         )}
-        {daysLeft !== null && daysLeft <= 7 && (
-          <div className={cx("px-4 py-2 text-center text-sm", daysLeft <= 0 ? "bg-danger text-white" : "bg-warn/20")}>
+        {daysLeft !== null && daysLeft <= 7 && daysLeft > -30 && (
+          <div className={cx("px-4 py-2 text-center text-sm", daysLeft <= 0 ? "bg-surface-2" : "bg-warn/20")}>
             {daysLeft <= 0
-              ? t("แพ็กเกจหมดอายุแล้ว ไม่สามารถรับออเดอร์ได้ ")
-              : t("{0}จะหมดในอีก {1} วัน ", tenant?.status === "trial" ? t("ช่วงทดลองใช้") : t("แพ็กเกจ"), daysLeft)}
+              ? t("ตอนนี้ร้านใช้แพ็กเกจฟรี — ขายได้ตามปกติ แต่ฟีเจอร์ Pro ปิดอยู่ ")
+              : t("{0}จะหมดในอีก {1} วัน แล้วร้านจะใช้แพ็กเกจฟรีต่อ ", tenant?.status === "trial" ? t("ช่วงทดลองใช้ Pro") : t("แพ็กเกจ Pro"), daysLeft)}
             {can("billing.manage") ? (
               <NavLink to="/admin/billing" className="font-semibold underline">
-                {t("ต่ออายุ")}
+                {daysLeft <= 0 ? t("สมัคร Pro") : t("ต่ออายุ")}
               </NavLink>
             ) : (
               t("กรุณาแจ้งเจ้าของร้าน")

@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import * as schema from "../../db/schema";
 import { signupSchema, RESERVED_SLUGS } from "../../shared/schemas";
 import type { AppEnv, DB } from "../env";
@@ -14,6 +14,15 @@ const TRIAL_DAYS = 14;
 const DAY = 24 * 60 * 60 * 1000;
 
 export const platformRoutes = new Hono<AppEnv>()
+  /** The plans on sale, for the pricing section of the landing page. */
+  .get("/plans", async (c) => {
+    const rows = await c.var.db
+      .select({ code: schema.plans.code, name: schema.plans.name, priceMonthly: schema.plans.priceMonthly, maxBranches: schema.plans.maxBranches, maxUsers: schema.plans.maxUsers, maxProducts: schema.plans.maxProducts, features: schema.plans.features })
+      .from(schema.plans)
+      .where(eq(schema.plans.active, true))
+      .orderBy(asc(schema.plans.priceMonthly));
+    return c.json({ plans: rows });
+  })
   .get("/slug-available", async (c) => {
     const slug = (c.req.query("slug") ?? "").toLowerCase();
     if (RESERVED_SLUGS.includes(slug)) return c.json({ available: false });

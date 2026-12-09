@@ -304,10 +304,10 @@ export function buildDemoShop(
   out.push(
     ...inserts("tenants", [
       // "trial" keeps demo shops out of the platform's revenue figures; the plan still unlocks every feature
-      { id: tenantId, slug: spec.slug, name: spec.name, status: "trial", plan_id: "plan-business", paid_until: now + 365 * DAY, created_at: now },
+      { id: tenantId, slug: spec.slug, name: spec.name, status: "trial", plan_id: "plan-pro", paid_until: now + 365 * DAY, created_at: now },
     ]),
     ...inserts("subscriptions", [
-      { id: newId(), ...T, plan_id: "plan-business", months: 12, starts_at: start, ends_at: now + 365 * DAY, amount: 0, status: "approved", note: "ร้านตัวอย่าง", created_at: start },
+      { id: newId(), ...T, plan_id: "plan-pro", months: 12, starts_at: start, ends_at: now + 365 * DAY, amount: 0, status: "approved", note: "ร้านตัวอย่าง", created_at: start },
     ]),
     ...inserts("tenant_settings", [
       {

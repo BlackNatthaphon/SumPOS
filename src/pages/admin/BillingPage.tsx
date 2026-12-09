@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import QRCode from "qrcode";
 import { promptPayPayload } from "../../../shared/promptpay";
-import { RENEW_MONTHS } from "../../../shared/schemas";
+import { RENEW_MONTHS, renewalAmount } from "../../../shared/schemas";
 import { api } from "../../lib/api";
 import { baht } from "../../lib/format";
 import type { Billing } from "../../lib/types";
@@ -60,8 +60,10 @@ export function BillingPage() {
   const [qr, setQr] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const plan = b?.plans.find((p) => p.id === (planId ?? (b.plan?.active ? b.plan.id : b.plans[0]?.id)));
-  const amount = (plan?.priceMonthly ?? 0) * months;
+  // only paid plans can be bought; Free needs nothing
+  const paid = b?.plans.filter((p) => p.priceMonthly > 0) ?? [];
+  const plan = paid.find((p) => p.id === planId) ?? paid.find((p) => p.id === b?.plan?.id) ?? paid[0];
+  const amount = plan ? renewalAmount(plan.priceMonthly, months) : 0;
 
   useEffect(() => {
     if (!b?.payment.promptpayId || !amount) return setQr(null);
@@ -97,7 +99,7 @@ export function BillingPage() {
         <div>
           <div className="text-sm text-muted">{t("แพ็กเกจปัจจุบัน")}</div>
           <div className="text-xl font-semibold">
-            {b.plan?.name ?? "—"} {b.status === "trial" && <Badge tone="warn">{t("ทดลองใช้")}</Badge>}
+            {b.plan?.name ?? "—"} {b.onPaidPlan && b.status === "trial" && <Badge tone="warn">{t("ทดลองใช้")}</Badge>}
           </div>
           {b.plan && (
             <div className="text-sm text-muted">
@@ -105,11 +107,15 @@ export function BillingPage() {
             </div>
           )}
         </div>
-        <div className="text-right">
-          <div className="text-sm text-muted">{t("ใช้งานได้ถึง")}</div>
-          <div className={cx("text-xl font-semibold", left <= 0 ? "text-danger" : left <= 7 && "text-warn")}>{dateFmt.format(b.paidUntil)}</div>
-          <div className="text-sm text-muted">{left > 0 ? t("เหลือ {0} วัน", left) : t("หมดอายุแล้ว")}</div>
-        </div>
+        {b.onPaidPlan ? (
+          <div className="text-right">
+            <div className="text-sm text-muted">{t("ใช้งานได้ถึง")}</div>
+            <div className={cx("text-xl font-semibold", left <= 7 && "text-warn")}>{dateFmt.format(b.paidUntil)}</div>
+            <div className="text-sm text-muted">{t("เหลือ {0} วัน — หมดแล้วร้านใช้แพ็กเกจฟรีต่อได้", left)}</div>
+          </div>
+        ) : (
+          <div className="text-right text-sm text-muted">{t("แพ็กเกจฟรีใช้ได้ตลอด ไม่มีวันหมดอายุ")}</div>
+        )}
       </Card>
 
       {pending ? (
@@ -121,26 +127,34 @@ export function BillingPage() {
         </Card>
       ) : (
         <Card className="mb-6 space-y-5 p-5">
-          <h2 className="text-lg font-semibold">{t("ต่ออายุ / เปลี่ยนแพ็กเกจ")}</h2>
+          <h2 className="text-lg font-semibold">{b.onPaidPlan ? t("ต่ออายุ Pro") : t("อัปเกรดเป็น Pro")}</h2>
           {lastRejected && (
             <p className="rounded-lg bg-danger/10 p-3 text-sm text-danger">
               {t("รายการล่าสุดไม่ผ่านการตรวจสอบ")}{lastRejected.note ? `: ${lastRejected.note}` : ""}{" "}{t("— กรุณาส่งใหม่")}
             </p>
           )}
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             {b.plans.map((p) => (
               <button
                 key={p.id}
+                disabled={p.priceMonthly <= 0}
                 onClick={() => setPlanId(p.id)}
                 aria-pressed={plan?.id === p.id}
-                className={cx("rounded-xl border-2 p-4 text-left", plan?.id === p.id ? "border-brand" : "border-line hover:border-brand/50")}
+                className={cx("rounded-xl border-2 p-4 text-left disabled:cursor-default", plan?.id === p.id ? "border-brand" : "border-line hover:border-brand/50 disabled:hover:border-line")}
               >
                 <div className="font-semibold">{p.name}</div>
                 <div className="text-xl font-bold tabular-nums">
-                  {baht(p.priceMonthly)}
-                  <span className="text-sm font-normal text-muted">{t("/เดือน")}</span>
+                  {p.priceMonthly > 0 ? (
+                    <>
+                      {baht(p.priceMonthly)}
+                      <span className="text-sm font-normal text-muted">{t("/เดือน")}</span>
+                    </>
+                  ) : (
+                    t("ฟรีตลอด")
+                  )}
                 </div>
+                {p.priceMonthly > 0 && <div className="text-sm text-ok">{t("รายปี {0} (ฟรี 2 เดือน)", baht(renewalAmount(p.priceMonthly, 12)))}</div>}
                 <div className="mt-1 text-sm text-muted">
                   {t("พนักงาน")}{" "}{p.maxUsers}{" "}{t("· เมนู")}{" "}{p.maxProducts} · {p.maxBranches}{" "}{t("สาขา")}
                 </div>
@@ -162,6 +176,7 @@ export function BillingPage() {
               {RENEW_MONTHS.map((m) => (
                 <button key={m} onClick={() => setMonths(m)} aria-pressed={months === m} className={cx("h-10 rounded-full border px-4", months === m ? "border-brand bg-brand text-brand-fg" : "border-line")}>
                   {m}{" "}{t("เดือน")}
+                  {m === 12 && <span className="ml-1 font-semibold">{t("(จ่าย 10)")}</span>}
                 </button>
               ))}
             </div>

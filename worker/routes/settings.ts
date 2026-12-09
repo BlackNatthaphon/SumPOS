@@ -15,7 +15,7 @@ import { webhookStatusKey, type WebhookStatus } from "./line";
 import { getLinkCode } from "../services/line-bot";
 import { addFriendUrl } from "../../shared/line-bot";
 import { slipCreds, slipQuota } from "../lib/slip";
-import { tenantPlan } from "../lib/plans";
+import { FREE_PLAN_ID, tenantPlan } from "../lib/plans";
 import { z } from "zod";
 import { aiEnabled } from "../lib/ai";
 
@@ -45,6 +45,8 @@ export const publicRoutes = new Hono<AppEnv>().get("/tenant", async (c) => {
       language: s.language,
       status: tenant.status,
       paidUntil: tenant.paidUntil,
+      // on Pro (paid or trial) — Free shops have no end date to warn about
+      onPaidPlan: !!tenant.planId && tenant.planId !== FREE_PLAN_ID,
       googleLogin: googleEnabled(c),
     },
   });
@@ -72,7 +74,7 @@ export const settingsRoutes = new Hono<AppEnv>()
         lineAddFriendUrl: s.lineBasicId ? addFriendUrl(s.lineBasicId) : null,
         hasSlipokKey: !!slipokApiKey,
         // what the shop's plan includes; locked features show a padlock and an upgrade offer
-        plan: { code: plan?.code ?? "trial", name: plan?.name ?? "", features: plan?.features ?? [] },
+        plan: { code: plan?.code ?? "free", name: plan?.name ?? "", features: plan?.features ?? [] },
         // features switched on by keys (the shop's own SlipOK, or the platform's) — buttons hidden otherwise
         features: { slipVerify: !!slip, slipSource: slip?.source ?? null, ai: aiEnabled(c.env) },
       },

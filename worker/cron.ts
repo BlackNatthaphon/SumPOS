@@ -12,7 +12,7 @@ import type { DB, Env } from "./env";
 import { pushLine, sendPlatformLine } from "./lib/line";
 import { runMarketing } from "./services/marketing";
 import { aiEnabled, salesTips } from "./lib/ai";
-import { hasFeature } from "./lib/plans";
+import { FREE_PLAN_ID, hasFeature } from "./lib/plans";
 
 export const BACKUP_PREFIX = "backups/";
 const KEEP_BACKUP_DAYS = 30;
@@ -100,7 +100,6 @@ async function dailySummaries(db: DB, now: number, env: Env) {
   for (const shop of shops) {
     const s = shop.s;
     if (!s.lineToken || !s.lineTargets.length || !s.lineEvents.includes("daily_summary")) continue;
-    if (shop.paidUntil < start) continue;
     try {
       let text = await summaryText(db, shop.id, s.language, start, end);
       if (!text) continue;
@@ -203,7 +202,8 @@ export async function expiryReminders(db: DB, env: Env, now: number) {
     .select({ id: t.id, slug: t.slug, name: t.name, status: t.status, paidUntil: t.paidUntil, s: schema.tenantSettings })
     .from(t)
     .innerJoin(schema.tenantSettings, eq(schema.tenantSettings.tenantId, t.id))
-    .where(and(ne(t.status, "suspended"), gte(t.paidUntil, now - DAY_MS), lt(t.paidUntil, now + 8 * DAY_MS)));
+    // only Pro shops have a period that ends; Free never does
+    .where(and(ne(t.status, "suspended"), ne(t.planId, FREE_PLAN_ID), gte(t.paidUntil, now - DAY_MS), lt(t.paidUntil, now + 8 * DAY_MS)));
 
   const due = rows
     .map((r) => ({ ...r, daysLeft: Math.max(0, Math.ceil((r.paidUntil - now) / DAY_MS)) }))
@@ -215,11 +215,11 @@ export async function expiryReminders(db: DB, env: Env, now: number) {
     if (!s.lineToken || !s.lineTargets.length) continue;
     const L = (text: string, ...args: unknown[]) => translate(s.language, text, args);
     const link = `${origin}/s/${r.slug}/admin/billing`;
-    const what = r.status === "trial" ? L("ช่วงทดลองใช้") : L("แพ็กเกจ");
+    const what = r.status === "trial" ? L("ช่วงทดลองใช้ Pro") : L("แพ็กเกจ Pro");
     const text =
       r.paidUntil <= now
-        ? L("{0}ของร้านหมดอายุแล้ว — ต่ออายุเพื่อรับออเดอร์ต่อ: {1}", what, link)
-        : L("{0}ของร้านจะหมดอายุในอีก {1} วัน ({2}) — ต่ออายุได้ที่ {3}", what, r.daysLeft, bkkIsoDate(r.paidUntil), link);
+        ? L("{0}ของร้านหมดแล้ว — ร้านยังขายได้ตามปกติด้วยแพ็กเกจฟรี แต่ฟีเจอร์ Pro ถูกปิด สมัคร Pro ได้ที่ {1}", what, link)
+        : L("{0}ของร้านจะหมดในอีก {1} วัน ({2}) — หลังจากนั้นร้านใช้แพ็กเกจฟรีต่อได้ ต่ออายุ Pro ได้ที่ {3}", what, r.daysLeft, bkkIsoDate(r.paidUntil), link);
     const res = await pushLine(s.lineToken, s.lineTargets, `[${s.shopName}] ${text}`).catch(() => null);
     if (res?.error) console.warn("expiry LINE failed", r.id, res.error);
   }

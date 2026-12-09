@@ -415,3 +415,6 @@ export type PlatformPayment = z.infer<typeof platformPaymentSchema>;
 
 export const openShiftSchema = z.object({ openingCash: money });
 export const closeShiftSchema = z.object({ closingCash: money, note: z.string().max(500).optional() });
+
+/** Price of a renewal: paying a whole year up front costs 10 months (2 months free). */
+export const renewalAmount = (priceMonthly: number, months: number) => priceMonthly * (months === 12 ? 10 : months);

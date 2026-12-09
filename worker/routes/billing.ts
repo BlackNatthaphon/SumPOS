@@ -1,13 +1,13 @@
 import { Hono } from "hono";
 import { and, asc, desc, eq } from "drizzle-orm";
 import * as schema from "../../db/schema";
-import { RENEW_MONTHS } from "../../shared/schemas";
+import { RENEW_MONTHS, renewalAmount } from "../../shared/schemas";
 import type { AppEnv } from "../env";
 import { requirePerm, requireTenant, requireUser } from "../middleware";
 import { fail, newId } from "../lib/http";
 import { randomToken } from "../lib/crypto";
 import { auditLog } from "../lib/audit";
-import { tenantPlan } from "../lib/plans";
+import { FREE_PLAN_ID, tenantPlan } from "../lib/plans";
 import { getPlatformPayment } from "../lib/platform-settings";
 import { notifyPlatform } from "../lib/line";
 import { formatMoney } from "../../shared/money";
@@ -55,7 +55,9 @@ export const billingRoutes = new Hono<AppEnv>()
     return c.json({
       status: tenant.status,
       paidUntil: tenant.paidUntil,
+      // the plan in force now (Free once a Pro period has ended)
       plan,
+      onPaidPlan: !!tenant.planId && tenant.planId !== FREE_PLAN_ID && tenant.paidUntil > Date.now(),
       plans,
       history,
       payment,
@@ -79,7 +81,7 @@ export const billingRoutes = new Hono<AppEnv>()
     if (file.size > MAX_SLIP_BYTES) return fail(422, "ไฟล์ต้องไม่เกิน 5MB");
 
     const plan = await db.query.plans.findFirst({ where: and(eq(schema.plans.id, planId), eq(schema.plans.active, true)) });
-    if (!plan) return fail(422, "ไม่พบแพ็กเกจ");
+    if (!plan || plan.priceMonthly <= 0) return fail(422, "ไม่พบแพ็กเกจ");
     const pending = await db.query.subscriptions.findFirst({
       where: and(eq(schema.subscriptions.tenantId, tenant.id), eq(schema.subscriptions.status, "pending")),
     });
@@ -97,13 +99,13 @@ export const billingRoutes = new Hono<AppEnv>()
       // the actual period is fixed when a super admin approves
       startsAt: 0,
       endsAt: 0,
-      amount: plan.priceMonthly * months,
+      amount: renewalAmount(plan.priceMonthly, months),
       slipKey,
       status: "pending",
       createdBy: c.var.user!.id,
       createdAt: Date.now(),
     });
     await auditLog(db, c.var.user, "billing.renew.request", { type: "subscription", id }, { planId: plan.id, months });
-    notifyPlatform(c, "สลิปใหม่จาก {0} ({1}): {2} × {3} เดือน = {4}", [tenant.name, tenant.slug, plan.name, months, `฿${formatMoney(plan.priceMonthly * months)}`]);
+    notifyPlatform(c, "สลิปใหม่จาก {0} ({1}): {2} × {3} เดือน = {4}", [tenant.name, tenant.slug, plan.name, months, `฿${formatMoney(renewalAmount(plan.priceMonthly, months))}`]);
     return c.json({ id }, 201);
   });

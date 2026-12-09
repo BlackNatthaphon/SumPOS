@@ -7,6 +7,48 @@ import { LANG, t } from "../../lib/i18n";
 import { LangSwitch } from "../../components/LangSwitch";
 import { GOOGLE_ERRORS, GoogleButton } from "../../components/GoogleButton";
 import { MadeBy } from "../../components/MadeBy";
+import { baht } from "../../lib/format";
+import { renewalAmount } from "../../../shared/schemas";
+import { FEATURE_INFO, FEATURES as PAID_FEATURES } from "../../../shared/features";
+
+type PublicPlan = { code: string; name: string; priceMonthly: number; maxBranches: number; maxUsers: number; maxProducts: number; features: string[] };
+
+/** Free vs Pro, side by side. */
+function Pricing() {
+  const { data } = useQuery({ queryKey: ["public-plans"], queryFn: () => api.get<{ plans: PublicPlan[] }>("/platform/plans").then((r) => r.plans) });
+  if (!data?.length) return null;
+  return (
+    <section className="mx-auto max-w-4xl px-4 pb-16">
+      <h2 className="mb-2 text-center text-3xl font-bold">{t("ราคา")}</h2>
+      <p className="mb-8 text-center text-muted">{t("เริ่มฟรี ไม่ต้องใช้บัตรเครดิต · ร้านใหม่ได้ทดลอง Pro ฟรี 14 วัน")}</p>
+      <div className="grid gap-4 md:grid-cols-2">
+        {data.map((p) => {
+          const pro = p.priceMonthly > 0;
+          return (
+            <div key={p.code} className={`rounded-2xl border-2 bg-surface p-6 ${pro ? "border-brand" : "border-line"}`}>
+              <div className="text-lg font-semibold">{t(p.name)}</div>
+              <div className="mt-1 text-4xl font-bold tabular-nums">
+                {pro ? baht(p.priceMonthly) : t("฿0")}
+                <span className="text-base font-normal text-muted">{t("/เดือน")}</span>
+              </div>
+              <div className="mt-1 h-5 text-sm text-ok">{pro ? t("หรือ {0}/ปี (ฟรี 2 เดือน)", baht(renewalAmount(p.priceMonthly, 12))) : t("ใช้ได้ตลอด ไม่มีวันหมดอายุ")}</div>
+              <ul className="mt-4 space-y-1.5 text-sm">
+                <li>✓ {t("ขายหน้าร้าน โต๊ะ/QR สั่งอาหาร จอครัว PromptPay")}</li>
+                <li>✓ {t("สมาชิกสะสมแต้ม รายงานยอดขาย แจ้งเตือน LINE")}</li>
+                <li>✓ {t("{0} สาขา · พนักงาน {1} คน · เมนู {2} รายการ", p.maxBranches, p.maxUsers, p.maxProducts)}</li>
+                {PAID_FEATURES.map((k) => (
+                  <li key={k} className={p.features.includes(k) ? "" : "text-muted line-through"}>
+                    {p.features.includes(k) ? "✓" : "—"} {t(FEATURE_INFO[k].name)}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
 
 const FEATURES = [
   [t("รับออเดอร์ไว"), t("เลือกโต๊ะ กลับบ้าน หรือ Delivery ส่งเข้าครัวในคลิกเดียว แยกบิล รวมโต๊ะได้")],
@@ -81,6 +123,7 @@ export function Landing() {
           </p>
         </Card>
       </main>
+      <Pricing />
       <footer className="border-t border-line py-6 text-center text-sm text-muted">
         <Link to="/privacy" className="underline">
           {t("นโยบายความเป็นส่วนตัว")}
