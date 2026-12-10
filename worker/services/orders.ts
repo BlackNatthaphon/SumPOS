@@ -47,8 +47,14 @@ export async function loadOrderDetail(db: DB, tenantId: string, orderId: string)
     db.select().from(schema.taxInvoices).where(eq(schema.taxInvoices.orderId, orderId)),
     db.select().from(schema.refunds).where(eq(schema.refunds.orderId, orderId)).orderBy(schema.refunds.createdAt),
   ]);
+  // names for the people on refund slips and service lines
+  const staffIds = [...new Set([...refunds.flatMap((r) => [r.createdBy, r.approvedBy]), ...items.map((i) => i.servedBy)].filter((x): x is string => !!x))];
+  const staff = staffIds.length
+    ? await db.select({ id: schema.users.id, name: schema.users.name }).from(schema.users).where(inArray(schema.users.id, staffIds))
+    : [];
   return {
     ...order,
+    staffNames: Object.fromEntries(staff.map((s) => [s.id, s.name])) as Record<string, string>,
     tableName: table[0]?.name ?? null,
     channel: channel[0] ?? null,
     customer: customer[0] ?? null,

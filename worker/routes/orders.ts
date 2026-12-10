@@ -10,13 +10,13 @@ import { countPromoUse, loadPromotions } from "../services/promotions";
 import { runBatch } from "../lib/batch";
 import { pushMemberPoints } from "../services/line-bot";
 import { newClaimToken } from "../../shared/line-bot";
-import { can } from "../../shared/permissions";
 import { bkkDateKey, bkkDayStart, bkkStartOfDay, DAY_MS } from "../../shared/time";
 import type { AppEnv } from "../env";
 import { requireActiveTenant, requireFeature, requirePerm, requireTenant, requireUser } from "../middleware";
 import { body, ctx, fail, newId } from "../lib/http";
 import { nextCounter } from "../lib/counter";
 import { auditLog } from "../lib/audit";
+import { authorize } from "../lib/approval";
 import { alertLowStock, assertOpen, loadOrder, loadOrderDetail, notifyKitchen, priceItem, recalcOrder, sendNewItems } from "../services/orders";
 import { deductOrderStock, returnOrderStock } from "../services/stock";
 import { reverseLoyalty, settleLoyalty } from "../services/loyalty";
@@ -148,9 +148,10 @@ export const orderRoutes = new Hono<AppEnv>()
     return c.json({ ok: true });
   })
 
-  .post("/:id/items/:itemId/void", requirePerm("order.void"), async (c) => {
+  .post("/:id/items/:itemId/void", async (c) => {
     const { tenantId, branchId } = ctx(c);
     const { reason } = await body(c, reasonSchema);
+    const by = await authorize(c, "order.void");
     const db = c.var.db;
     const order = await loadOrder(db, tenantId, c.req.param("id"));
     assertOpen(order);
@@ -162,8 +163,28 @@ export const orderRoutes = new Hono<AppEnv>()
     if (!res.length) return fail(404, "ไม่พบรายการ");
     await recalcOrder(db, order);
     await returnOrderStock(db, order, c.var.user!.id, [res[0].id]);
-    await auditLog(db, c.var.user, "order.item.void", { type: "order", id: order.id }, { item: res[0], reason });
+    await auditLog(db, c.var.user, "order.item.void", { type: "order", id: order.id }, { item: res[0], reason, ...(by.approved ? { approvedBy: by.id } : {}) });
     notifyKitchen(c, branchId, { type: "items", orderId: order.id });
+    return c.json({ ok: true });
+  })
+
+  // The staff member who performed a service item; it shows in the staff report.
+  .post("/:id/items/:itemId/staff", async (c) => {
+    const { tenantId } = ctx(c);
+    const { userId } = await body(c, z.object({ userId: z.string().nullable() }));
+    const db = c.var.db;
+    const order = await loadOrder(db, tenantId, c.req.param("id"));
+    if (order.status === "void") return fail(409, "ออเดอร์นี้ถูกยกเลิกแล้ว");
+    if (userId) {
+      const staff = await db.query.users.findFirst({ where: and(eq(schema.users.id, userId), eq(schema.users.tenantId, tenantId)) });
+      if (!staff) return fail(422, "ไม่พบพนักงาน");
+    }
+    const res = await db
+      .update(schema.orderItems)
+      .set({ servedBy: userId, updatedAt: Date.now() })
+      .where(and(eq(schema.orderItems.id, c.req.param("itemId")), eq(schema.orderItems.orderId, order.id)))
+      .returning({ id: schema.orderItems.id });
+    if (!res.length) return fail(404, "ไม่พบรายการ");
     return c.json({ ok: true });
   })
 
@@ -198,15 +219,16 @@ export const orderRoutes = new Hono<AppEnv>()
     return c.json({ ok: true });
   })
 
-  .post("/:id/discount", requirePerm("order.discount"), async (c) => {
+  .post("/:id/discount", async (c) => {
     const { tenantId } = ctx(c);
     const { amount } = await body(c, z.object({ amount: z.number().int().min(0) }));
+    const by = await authorize(c, "order.discount");
     const db = c.var.db;
     const order = await loadOrder(db, tenantId, c.req.param("id"));
     assertOpen(order);
-    await db.update(schema.orders).set({ discount: amount }).where(eq(schema.orders.id, order.id));
+    await db.update(schema.orders).set({ discount: amount, discountBy: amount ? by.id : null }).where(eq(schema.orders.id, order.id));
     const totals = await recalcOrder(db, { ...order, discount: amount });
-    await auditLog(db, c.var.user, "order.discount", { type: "order", id: order.id }, { amount: totals.discount });
+    await auditLog(db, c.var.user, "order.discount", { type: "order", id: order.id }, { amount: totals.discount, ...(by.approved ? { approvedBy: by.id } : {}) });
     return c.json({ ok: true });
   })
 
@@ -470,9 +492,10 @@ export const orderRoutes = new Hono<AppEnv>()
   })
 
   /** Return items of a paid bill and give the money back (cash from the drawer, or a transfer). */
-  .post("/:id/refund", requirePerm("order.void"), async (c) => {
+  .post("/:id/refund", async (c) => {
     const { tenantId, branchId, user } = ctx(c);
     const input = await body(c, refundSchema);
+    const by = await authorize(c, "order.void");
     const db = c.var.db;
     const order = await loadOrder(db, tenantId, c.req.param("id"));
     if (order.status !== "paid") return fail(409, "คืนสินค้าได้เฉพาะบิลที่ชำระเงินแล้ว");
@@ -517,6 +540,7 @@ export const orderRoutes = new Hono<AppEnv>()
         items: result.lines.map(({ itemId, name, qty, amount }) => ({ itemId, name, qty, amount })),
         restocked: input.restock,
         createdBy: user.id,
+        approvedBy: by.approved ? by.id : null,
         createdAt: now,
       }),
       ...result.lines.map((l) =>
@@ -525,7 +549,7 @@ export const orderRoutes = new Hono<AppEnv>()
           .set({ returnedQty: sql`${schema.orderItems.returnedQty} + ${l.qty}`, updatedAt: now })
           .where(and(eq(schema.orderItems.id, l.itemId), sql`${schema.orderItems.returnedQty} + ${l.qty} <= ${schema.orderItems.qty}`)),
       ),
-      auditLog(db, user, "order.refund", { type: "order", id: order.id }, { refundNo, amount: result.total, reason: input.reason, method: input.method }),
+      auditLog(db, user, "order.refund", { type: "order", id: order.id }, { refundNo, amount: result.total, reason: input.reason, method: input.method, ...(by.approved ? { approvedBy: by.id } : {}) }),
     ];
     await runBatch(db, statements);
     if (input.restock) {
@@ -552,15 +576,13 @@ export const orderRoutes = new Hono<AppEnv>()
       .from(schema.orderItems)
       .where(and(eq(schema.orderItems.orderId, order.id), inArray(schema.orderItems.kitchenStatus, ["sent", "preparing", "ready", "served"])))
       .limit(1);
-    if ((order.status === "paid" || sent.length) && !can(user.role, "order.void")) {
-      return fail(403, "ต้องใช้สิทธิ์ผู้จัดการในการยกเลิกออเดอร์นี้");
-    }
+    const by = order.status === "paid" || sent.length ? await authorize(c, "order.void") : null;
 
     const now = Date.now();
     await db.batch([
-      db.update(schema.orders).set({ status: "void", voidedBy: user.id, voidReason: reason }).where(eq(schema.orders.id, order.id)),
+      db.update(schema.orders).set({ status: "void", voidedBy: by?.id ?? user.id, voidReason: reason }).where(eq(schema.orders.id, order.id)),
       db.update(schema.orderItems).set({ kitchenStatus: "void", updatedAt: now }).where(eq(schema.orderItems.orderId, order.id)),
-      auditLog(db, c.var.user, "order.void", { type: "order", id: order.id }, { reason, previousStatus: order.status, total: order.total }),
+      auditLog(db, c.var.user, "order.void", { type: "order", id: order.id }, { reason, previousStatus: order.status, total: order.total, ...(by?.approved ? { approvedBy: by.id } : {}) }),
     ]);
     await returnOrderStock(db, order, user.id);
     if (order.status === "paid") {

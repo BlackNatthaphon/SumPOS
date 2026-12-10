@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router";
 import { toSatang } from "../../../shared/money";
 import { api } from "../../lib/api";
@@ -44,6 +44,19 @@ export function OrderPage() {
   const [picking, setPicking] = useState<Product | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [cartOpen, setCartOpen] = useState(false);
+  // service items record who performed them (shown in the staff report)
+  const serviceIds = new Set((menu?.products ?? []).filter((p) => p.isService).map((p) => p.id));
+  const hasService = !!order?.items.some((i) => serviceIds.has(i.productId) && i.kitchenStatus !== "void");
+  const team = useQuery({
+    queryKey: ["team"],
+    queryFn: () => api.get<{ team: { id: string; name: string }[] }>("/auth/team").then((r) => r.team),
+    enabled: hasService,
+    staleTime: 5 * 60_000,
+  });
+  const setServedBy = useMutation({
+    mutationFn: (v: { itemId: string; userId: string | null }) => api.post(`/orders/${id}/items/${v.itemId}/staff`, { userId: v.userId }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["order", id] }),
+  });
   // "ของหมด" mode: tapping a dish flips it sold out / back on sale instead of adding it
   const [soldOutMode, setSoldOutMode] = useState(false);
   const soldOut = useMutation({
@@ -178,6 +191,23 @@ export function OrderPage() {
                   <Badge tone={i.kitchenStatus === "new" ? "warn" : i.kitchenStatus === "ready" ? "ok" : "neutral"}>{KITCHEN_LABEL[i.kitchenStatus]}</Badge>{" "}
                   {i.source === "qr" && <Badge tone="brand">QR</Badge>}
                 </div>
+                {serviceIds.has(i.productId) && i.kitchenStatus !== "void" && (
+                  <label className="mt-1 flex items-center gap-1 text-sm">
+                    <span className="text-muted">👤 {t("ผู้ให้บริการ")}</span>
+                    <select
+                      className="h-8 max-w-[10rem] rounded-lg border border-line bg-surface px-2"
+                      value={i.servedBy ?? ""}
+                      onChange={(e) => setServedBy.mutate({ itemId: i.id, userId: e.target.value || null })}
+                    >
+                      <option value="">{t("— เลือก —")}</option>
+                      {team.data?.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
               </div>
               <div className="shrink-0 text-right">
                 <div className="tabular-nums">{baht(i.lineTotal)}</div>
@@ -189,7 +219,7 @@ export function OrderPage() {
                   </div>
                 )}
                 {i.kitchenStatus !== "new" && <div className="text-sm text-muted">x{i.qty}</div>}
-                {isOpen && i.kitchenStatus !== "new" && i.kitchenStatus !== "void" && can("order.void") && (
+                {isOpen && i.kitchenStatus !== "new" && i.kitchenStatus !== "void" && (
                   <button className="mt-1 text-xs text-danger underline" onClick={() => setDialog({ voidItem: i })}>
                     {t("ยกเลิกรายการ")}
                   </button>
@@ -254,11 +284,9 @@ export function OrderPage() {
                 {order.couponCode ? t("คูปอง {0}", order.couponCode) : t("คูปอง")}
               </Button>
             )}
-            {can("order.discount") && (
-              <Button variant="ghost" size="sm" onClick={() => setDialog("discount")}>
-                {t("ส่วนลด")}
-              </Button>
-            )}
+            <Button variant="ghost" size="sm" onClick={() => setDialog("discount")}>
+              {t("ส่วนลด")}
+            </Button>
             {order.channelType === "dine_in" && (
               <Button variant="ghost" size="sm" onClick={() => setDialog("move")}>
                 {t("ย้ายโต๊ะ")}

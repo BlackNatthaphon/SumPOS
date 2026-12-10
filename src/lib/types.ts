@@ -208,6 +208,7 @@ export interface OrderItem {
   source?: "staff" | "qr";
   sentAt: number | null;
   returnedQty?: number;
+  servedBy?: string | null;
 }
 
 export interface Refund {
@@ -218,6 +219,8 @@ export interface Refund {
   reason: string;
   items: { itemId: string; name: string; qty: number; amount: number }[];
   restocked: boolean;
+  createdBy: string;
+  approvedBy: string | null;
   createdAt: number;
 }
 
@@ -272,6 +275,7 @@ export interface Order extends OrderSummary {
   items: OrderItem[];
   payments: Payment[];
   refunds?: Refund[];
+  staffNames?: Record<string, string>;
 }
 
 export interface KdsItem extends OrderItem {

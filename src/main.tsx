@@ -11,6 +11,7 @@ import { startOutboxSync } from "./lib/outbox";
 import { CACHE_KEY } from "./lib/cache";
 import { installBusyButtons } from "./lib/busy";
 import { DialogHost } from "./components/Dialogs";
+import { ApprovalHost } from "./components/ApprovalHost";
 import "./index.css";
 
 const queryClient = new QueryClient({
@@ -77,6 +78,7 @@ createRoot(document.getElementById("root")!).render(
         <BrowserRouter basename={APP_BASE || undefined}>
           <App />
           <DialogHost />
+          <ApprovalHost />
         </BrowserRouter>
       </AfterRestore>
     </PersistQueryClientProvider>

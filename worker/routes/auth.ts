@@ -74,6 +74,15 @@ export const authRoutes = new Hono<AppEnv>()
     return c.json({ staff: rows });
   })
 
+  // Everyone working in the shop, to pick who performed a service item.
+  .get("/team", requireUser, async (c) => {
+    const rows = await c.var.db
+      .select({ id: schema.users.id, name: schema.users.name, role: schema.users.role })
+      .from(schema.users)
+      .where(and(eq(schema.users.tenantId, c.var.tenant!.id), eq(schema.users.active, true)));
+    return c.json({ team: rows });
+  })
+
   .post("/switch", requireUser, async (c) => {
     const input = await body(c, pinLoginSchema);
     const current = c.var.user!;

@@ -90,7 +90,11 @@ function requestLang(c: Context): Lang {
 // Server messages are written in Thai; translate on the way out.
 app.onError((err, c) => {
   const lang = requestLang(c);
-  if (err instanceof HTTPException) return c.json({ error: translateMessage(lang, err.message) }, err.status);
+  if (err instanceof HTTPException) {
+    // "approval" tells the app to ask a manager's PIN and send the request again
+    const approval = (err.cause as { approval?: string } | undefined)?.approval;
+    return c.json({ error: translateMessage(lang, err.message), ...(approval ? { approval } : {}) }, err.status);
+  }
   console.error(err);
   return c.json({ error: translateMessage(lang, "เกิดข้อผิดพลาดในระบบ") }, 500);
 });

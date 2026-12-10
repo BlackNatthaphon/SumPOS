@@ -9,7 +9,30 @@ import { useBranches } from "../../components/BranchSwitch";
 import { LOCALE, t } from "../../lib/i18n";
 import { ROLE_LABELS, type Role } from "../../../shared/permissions";
 
-type Row = { period: string; count: number; sales: number; discount: number; vat: number; refundCount: number; refunds: number; net: number; avgBill: number; voids: number };
+type Row = {
+  period: string;
+  count: number;
+  sales: number;
+  discount: number;
+  vat: number;
+  refundCount: number;
+  refunds: number;
+  net: number;
+  avgBill: number;
+  voids: number;
+  /** net sales of the period before (last month / last year) */
+  prevNet: number;
+  /** month view: net sales of the same month a year earlier */
+  lastYearNet?: number;
+};
+
+/** Growth against an earlier period, or null when there is nothing to compare with. */
+const growth = (now: number, before: number | undefined) => (before ? (now - before) / before : null);
+const pctText = (g: number | null) => (g === null ? "—" : `${g > 0 ? "+" : ""}${(g * 100).toFixed(1)}%`);
+function Change({ g }: { g: number | null }) {
+  if (g === null) return <span className="text-muted">—</span>;
+  return <span className={g >= 0 ? "text-ok" : "text-danger"}>{g >= 0 ? "▲" : "▼"} {pctText(g).replace("+", "")}</span>;
+}
 
 const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
 const axisBaht = (satang: number) => t("฿{0}", compact.format(satang / 100));
@@ -37,6 +60,8 @@ export function PeriodReport({ group }: { group: "month" | "year" }) {
   const rows = data?.rows ?? [];
   const sum = (k: keyof Row) => rows.reduce((s, r) => s + (r[k] as number), 0);
   const total = { count: sum("count"), sales: sum("sales"), refunds: sum("refunds"), net: sum("net") };
+  // the whole year against the year before (month view)
+  const yearGrowth = group === "month" ? growth(total.net, sum("lastYearNet")) : null;
   const best = rows.reduce<Row | null>((b, r) => (r.net > (b?.net ?? 0) ? r : b), null);
 
   return (
@@ -66,7 +91,11 @@ export function PeriodReport({ group }: { group: "month" | "year" }) {
       {error && <p className="text-danger">{error.message}</p>}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Tile label={group === "month" ? t("ยอดขายสุทธิทั้งปี") : t("ยอดขายสุทธิทั้งหมด")} value={baht(total.net)} />
+        <Tile
+          label={group === "month" ? t("ยอดขายสุทธิทั้งปี") : t("ยอดขายสุทธิทั้งหมด")}
+          value={baht(total.net)}
+          sub={yearGrowth !== null ? t("เทียบปีก่อน {0}", pctText(yearGrowth)) : undefined}
+        />
         <Tile label={t("จำนวนบิล")} value={total.count.toLocaleString(LOCALE)} />
         <Tile label={t("คืนสินค้า")} value={baht(total.refunds)} />
         <Tile label={group === "month" ? t("เดือนที่ขายดีที่สุด") : t("ปีที่ขายดีที่สุด")} value={best ? periodLabel(best.period, true) : "—"} sub={best ? baht(best.net) : undefined} />
@@ -100,6 +129,8 @@ export function PeriodReport({ group }: { group: "month" | "year" }) {
               <th className="p-3 text-right">{t("ส่วนลด")}</th>
               <th className="p-3 text-right">{t("คืนสินค้า")}</th>
               <th className="p-3 text-right">{t("ยอดสุทธิ")}</th>
+              <th className="p-3 text-right">{group === "month" ? t("เทียบเดือนก่อน") : t("เทียบปีก่อน")}</th>
+              {group === "month" && <th className="p-3 text-right">{t("เทียบเดือนเดียวกันปีก่อน")}</th>}
               <th className="p-3 text-right">{t("เฉลี่ย/บิล")}</th>
               <th className="p-3 text-right">{t("ยกเลิก")}</th>
             </tr>
@@ -113,6 +144,14 @@ export function PeriodReport({ group }: { group: "month" | "year" }) {
                 <td className="p-3 text-right">{baht(r.discount)}</td>
                 <td className="p-3 text-right">{r.refunds ? `-${baht(r.refunds)}` : "—"}</td>
                 <td className="p-3 text-right font-semibold">{baht(r.net)}</td>
+                <td className="p-3 text-right">
+                  <Change g={growth(r.net, r.prevNet)} />
+                </td>
+                {group === "month" && (
+                  <td className="p-3 text-right">
+                    <Change g={growth(r.net, r.lastYearNet)} />
+                  </td>
+                )}
                 <td className="p-3 text-right">{baht(r.avgBill)}</td>
                 <td className="p-3 text-right">{r.voids || "—"}</td>
               </tr>
@@ -126,8 +165,32 @@ export function PeriodReport({ group }: { group: "month" | "year" }) {
         onClick={() =>
           downloadCsv(
             `sales_${group === "month" ? year : "yearly"}.csv`,
-            [group === "month" ? t("เดือน") : t("ปี"), t("บิล"), t("ยอดขาย"), t("ส่วนลด"), "VAT", t("คืนสินค้า"), t("ยอดสุทธิ"), t("เฉลี่ย/บิล"), t("ยกเลิก")],
-            rows.map((r) => [r.period, r.count, csvBaht(r.sales), csvBaht(r.discount), csvBaht(r.vat), csvBaht(r.refunds), csvBaht(r.net), csvBaht(r.avgBill), r.voids]),
+            [
+              group === "month" ? t("เดือน") : t("ปี"),
+              t("บิล"),
+              t("ยอดขาย"),
+              t("ส่วนลด"),
+              "VAT",
+              t("คืนสินค้า"),
+              t("ยอดสุทธิ"),
+              group === "month" ? t("เทียบเดือนก่อน") : t("เทียบปีก่อน"),
+              ...(group === "month" ? [t("เทียบเดือนเดียวกันปีก่อน")] : []),
+              t("เฉลี่ย/บิล"),
+              t("ยกเลิก"),
+            ],
+            rows.map((r) => [
+              r.period,
+              r.count,
+              csvBaht(r.sales),
+              csvBaht(r.discount),
+              csvBaht(r.vat),
+              csvBaht(r.refunds),
+              csvBaht(r.net),
+              pctText(growth(r.net, r.prevNet)),
+              ...(group === "month" ? [pctText(growth(r.net, r.lastYearNet))] : []),
+              csvBaht(r.avgBill),
+              r.voids,
+            ]),
           )
         }
       >
@@ -137,8 +200,21 @@ export function PeriodReport({ group }: { group: "month" | "year" }) {
   );
 }
 
-/** The TOR's "sales staff performance": bills each employee opened, their sales and voids. */
-export function StaffPerformance({ rows, fileBase }: { rows: { name: string; role: string | null; orders: number; sales: number; avgBill: number; voids: number }[]; fileBase: string }) {
+export type StaffRow = {
+  name: string;
+  role: string | null;
+  orders: number;
+  sales: number;
+  avgBill: number;
+  voids: number;
+  discounts: number;
+  discountAmount: number;
+  serviceQty: number;
+  serviceAmount: number;
+};
+
+/** The TOR's "sales staff performance": bills each employee opened, sales, voids, discounts given and services performed. */
+export function StaffPerformance({ rows, fileBase }: { rows: StaffRow[]; fileBase: string }) {
   const top = rows[0]?.sales ?? 0;
   return (
     <Card>
@@ -150,8 +226,19 @@ export function StaffPerformance({ rows, fileBase }: { rows: { name: string; rol
           onClick={() =>
             downloadCsv(
               `${fileBase}_staff.csv`,
-              [t("พนักงาน"), t("ตำแหน่ง"), t("บิลที่เปิด"), t("ยอดขาย"), t("เฉลี่ย/บิล"), t("บิลที่ยกเลิก")],
-              rows.map((r) => [r.name, r.role ? t(ROLE_LABELS[r.role as Role] ?? r.role) : "", r.orders, csvBaht(r.sales), csvBaht(r.avgBill), r.voids]),
+              [t("พนักงาน"), t("ตำแหน่ง"), t("บิลที่เปิด"), t("ยอดขาย"), t("เฉลี่ย/บิล"), t("บิลที่ยกเลิก"), t("บิลที่ให้ส่วนลด"), t("ยอดส่วนลดที่ให้"), t("งานบริการ (รายการ)"), t("ยอดงานบริการ")],
+              rows.map((r) => [
+                r.name,
+                r.role ? t(ROLE_LABELS[r.role as Role] ?? r.role) : "",
+                r.orders,
+                csvBaht(r.sales),
+                csvBaht(r.avgBill),
+                r.voids,
+                r.discounts,
+                csvBaht(r.discountAmount),
+                r.serviceQty,
+                csvBaht(r.serviceAmount),
+              ]),
             )
           }
         >
@@ -176,6 +263,8 @@ export function StaffPerformance({ rows, fileBase }: { rows: { name: string; rol
             <div className="text-xs text-muted">
               {t("{0} บิล · เฉลี่ย {1}/บิล", r.orders, baht(r.avgBill))}
               {r.voids > 0 && ` · ${t("ยกเลิก {0} บิล", r.voids)}`}
+              {r.discounts > 0 && ` · ${t("ให้ส่วนลด {0} บิล ({1})", r.discounts, baht(r.discountAmount))}`}
+              {r.serviceQty > 0 && ` · ${t("งานบริการ {0} รายการ ({1})", r.serviceQty, baht(r.serviceAmount))}`}
             </div>
           </div>
         ))}

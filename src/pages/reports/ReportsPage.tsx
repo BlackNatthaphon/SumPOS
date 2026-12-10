@@ -12,11 +12,11 @@ import { DateRange, PRESETS, type Range } from "../../components/DateRange";
 import { t, LOCALE } from "../../lib/i18n";
 import { useBranches } from "../../components/BranchSwitch";
 import { DeliveryRecon } from "./DeliveryRecon";
-import { PeriodReport, StaffPerformance } from "./PeriodReport";
+import { PeriodReport, StaffPerformance, type StaffRow } from "./PeriodReport";
 
 interface Summary {
   totals: { orders: number; subtotal: number; discount: number; promoDiscount: number; loyaltyDiscount: number; serviceCharge: number; voidCount: number; voidAmount: number; refundCount?: number; refundAmount?: number };
-  staffPerformance?: { name: string; role: string | null; orders: number; sales: number; avgBill: number; voids: number }[];
+  staffPerformance?: StaffRow[];
   pnl: Pnl;
   byBranch: { name: string; count: number; amount: number }[];
   byMethod: { method: keyof typeof PAY_LABEL; count: number; amount: number }[];

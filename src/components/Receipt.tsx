@@ -1,4 +1,4 @@
-import type { Order, Settings } from "../lib/types";
+import type { Order, Refund, Settings } from "../lib/types";
 import { fmtDateTime, formatMoney, PAY_LABEL } from "../lib/format";
 import { ln, lnVariant, t } from "../lib/i18n";
 import { useQrDataUrl } from "./LineJoinQr";
@@ -180,6 +180,52 @@ export function TaxInvoiceDoc({ order, settings }: { order: Order; settings: Set
       <div className="mt-8 grid grid-cols-2 gap-4 text-center">
         <div className="border-t border-black pt-1">{t("ผู้รับเงิน")}</div>
         <div className="border-t border-black pt-1">{t("ผู้รับสินค้า/บริการ")}</div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Slip for a return after payment. Against a full tax invoice it is a credit note (ใบลดหนี้),
+ * otherwise a return/refund slip; the original receipt stays unchanged.
+ */
+export function RefundSlip({ order, refund, settings }: { order: Order; refund: Refund; settings: Settings }) {
+  const names = order.staffNames ?? {};
+  const creditNote = !!order.taxInvoice;
+  // the VAT inside the refunded amount, in the same share as on the original bill
+  const vat = order.total > 0 ? Math.round((refund.amount * order.vat) / order.total) : 0;
+  return (
+    <div className="print-area mx-auto w-[80mm] bg-white p-3 font-mono text-[12px] leading-snug text-black">
+      <div className="text-center">
+        <ShopHeader order={order} settings={settings} />
+        <div className="mt-2 text-[14px] font-bold">{creditNote ? t("ใบลดหนี้") : t("ใบรับคืนสินค้า / ใบคืนเงิน")}</div>
+      </div>
+      <Rule />
+      <Row l={t("เลขที่ {0}", refund.refundNo)} r={fmtDateTime(refund.createdAt)} />
+      <Row l={t("อ้างอิงใบเสร็จ {0}", order.receiptNo ?? "-")} r={`#${order.orderNo}`} />
+      {creditNote && <Row l={t("อ้างอิงใบกำกับภาษี {0}", order.taxInvoice!.invoiceNo)} r="" />}
+      {creditNote && <div>{order.taxInvoice!.buyerName}</div>}
+      <Rule />
+      {refund.items.map((i) => (
+        <Row key={i.itemId} l={`${i.qty} x ${i.name}`} r={formatMoney(i.amount)} />
+      ))}
+      <Rule />
+      {settings.vatMode !== "none" && vat > 0 && (
+        <>
+          <Row l={t("มูลค่าก่อน VAT")} r={formatMoney(refund.amount - vat)} />
+          <Row l={`VAT ${settings.vatRate / 100}%`} r={formatMoney(vat)} />
+        </>
+      )}
+      <Row l={t("ยอดคืนเงิน")} r={formatMoney(refund.amount)} bold />
+      <Row l={t("คืนเงินโดย")} r={refund.method === "cash" ? t("เงินสด") : t("โอนคืน")} />
+      <Rule />
+      <div>{t("เหตุผล: {0}", refund.reason)}</div>
+      <div>{t("ผู้ทำรายการ: {0}", names[refund.createdBy] ?? "-")}</div>
+      {refund.approvedBy && <div>{t("ผู้อนุมัติ: {0}", names[refund.approvedBy] ?? "-")}</div>}
+      {refund.restocked && <div>{t("คืนสินค้าเข้าสต็อกแล้ว")}</div>}
+      <div className="mt-8 grid grid-cols-2 gap-4 text-center">
+        <div className="border-t border-black pt-1">{t("ผู้คืนเงิน")}</div>
+        <div className="border-t border-black pt-1">{t("ผู้รับเงินคืน")}</div>
       </div>
     </div>
   );

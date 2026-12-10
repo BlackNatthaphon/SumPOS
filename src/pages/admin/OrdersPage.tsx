@@ -4,10 +4,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useOrder, useSettings } from "../../lib/queries";
 import { baht, CHANNEL_LABEL, fmtDateTime, fmtTime } from "../../lib/format";
 import { Badge, Button, cx, Empty, ErrorText, Field, Input, Modal, PageHeader } from "../../components/ui";
-import { Receipt } from "../../components/Receipt";
+import { Receipt, RefundSlip } from "../../components/Receipt";
+import { printNode } from "../../lib/print";
 import { api } from "../../lib/api";
-import { useCan } from "../../lib/auth";
-import type { Order, OrderSummary } from "../../lib/types";
+import type { Order, OrderSummary, Settings } from "../../lib/types";
 import { t } from "../../lib/i18n";
 
 const STATUS = { open: [t("เปิดอยู่"), "brand"], paid: [t("ชำระแล้ว"), "ok"], void: [t("ยกเลิก"), "danger"] } as const;
@@ -94,7 +94,6 @@ export function OrdersPage() {
 function ReceiptModal({ id, onClose }: { id: string; onClose: () => void }) {
   const { data: order } = useOrder(id);
   const { data: settings } = useSettings();
-  const can = useCan();
   const [refund, setRefund] = useState(false);
   const refunded = order?.refunds?.reduce((s, r) => s + r.amount, 0) ?? 0;
   return (
@@ -108,8 +107,14 @@ function ReceiptModal({ id, onClose }: { id: string; onClose: () => void }) {
             <div className="mt-3 space-y-1 rounded-lg bg-warn/10 p-3 text-sm">
               <div className="font-semibold">↩️ {t("คืนสินค้าแล้ว {0}", baht(refunded))}</div>
               {order.refunds.map((r) => (
-                <div key={r.id} className="text-muted">
-                  {r.refundNo} · {fmtDateTime(r.createdAt)} · {r.items.map((i) => `${i.name} ×${i.qty}`).join(", ")} · {r.reason}
+                <div key={r.id} className="flex items-start gap-2 text-muted">
+                  <span className="min-w-0 flex-1">
+                    {r.refundNo} · {fmtDateTime(r.createdAt)} · {r.items.map((i) => `${i.name} ×${i.qty}`).join(", ")} · {r.reason}
+                    {r.approvedBy && ` · ${t("อนุมัติโดย {0}", order.staffNames?.[r.approvedBy] ?? "-")}`}
+                  </span>
+                  <Button size="sm" variant="secondary" onClick={() => printNode(<RefundSlip order={order} refund={r} settings={settings} />)}>
+                    🖨️ {t("พิมพ์ใบรับคืน")}
+                  </Button>
                 </div>
               ))}
             </div>
@@ -118,7 +123,7 @@ function ReceiptModal({ id, onClose }: { id: string; onClose: () => void }) {
             <Button size="lg" variant="secondary" onClick={() => window.print()}>
               🖨️ {t("พิมพ์ซ้ำ")}
             </Button>
-            {order.status === "paid" && can("order.void") && refunded < order.total && (
+            {order.status === "paid" && refunded < order.total && (
               <Button size="lg" variant="danger" onClick={() => setRefund(true)}>
                 ↩️ {t("คืนสินค้า")}
               </Button>
@@ -152,7 +157,12 @@ function RefundModal({ order, onClose }: { order: Order; onClose: () => void }) 
         method,
         restock,
       }),
-    onSuccess: () => {
+    onSuccess: async (r) => {
+      // print the return slip for the customer straight away
+      const fresh = await api.get<{ order: Order }>(`/orders/${order.id}`).then((x) => x.order).catch(() => null);
+      const slip = fresh?.refunds?.find((x) => x.refundNo === r.refundNo);
+      const settings = qc.getQueryData<Settings>(["settings"]);
+      if (fresh && slip && settings) printNode(<RefundSlip order={fresh} refund={slip} settings={settings} />);
       qc.invalidateQueries({ queryKey: ["order", order.id] });
       qc.invalidateQueries({ queryKey: ["orders"] });
       qc.invalidateQueries({ queryKey: ["shift"] });

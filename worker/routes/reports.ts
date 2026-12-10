@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import type { Context } from "hono";
-import { and, asc, desc, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, lt, ne, sql } from "drizzle-orm";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import * as schema from "../../db/schema";
 import { expenseSchema, rangeSchema } from "../../shared/schemas";
@@ -144,8 +144,10 @@ export const reportRoutes = new Hono<AppEnv>()
       .where(and(eq(rf.tenantId, tenantId), inBranch(rf.branchId), gte(rf.createdAt, start), lt(rf.createdAt, end)));
     const refundAmount = num(refundRow.amount);
 
-    // who took the orders (waiters/cashiers): bills, sales, and bills they voided
-    const [takenBy, voidedBy] = await db.batch([
+    // who took the orders (waiters/cashiers): bills, sales, bills they voided, discounts they
+    // gave, and the service items they performed
+    const oi = schema.orderItems;
+    const [takenBy, voidedBy, discountedBy, servedBy, people] = await db.batch([
       db
         .select({ userId: o.createdBy, name: sql<string>`coalesce(${schema.users.name}, '-')`, role: schema.users.role, count: sql<number>`count(*)`, amount: sql<number>`sum(${o.total})` })
         .from(o)
@@ -157,7 +159,21 @@ export const reportRoutes = new Hono<AppEnv>()
         .from(o)
         .where(and(eq(o.tenantId, tenantId), inBranch(o.branchId), eq(o.status, "void"), gte(o.createdAt, start), lt(o.createdAt, end)))
         .groupBy(o.voidedBy),
+      db
+        .select({ userId: o.discountBy, count: sql<number>`count(*)`, amount: sql<number>`sum(${o.discount})` })
+        .from(o)
+        .where(and(paidInRange, isNotNull(o.discountBy), gt(o.discount, 0)))
+        .groupBy(o.discountBy),
+      db
+        .select({ userId: oi.servedBy, qty: sql<number>`sum(${oi.qty})`, amount: sql<number>`sum(${oi.lineTotal})` })
+        .from(oi)
+        .innerJoin(o, eq(o.id, oi.orderId))
+        .where(and(paidInRange, isNotNull(oi.servedBy), ne(oi.kitchenStatus, "void")))
+        .groupBy(oi.servedBy),
+      db.select({ id: schema.users.id, name: schema.users.name, role: schema.users.role }).from(schema.users).where(eq(schema.users.tenantId, tenantId)),
     ]);
+    // everyone with any activity, also those who opened no bill (a manager who only approved)
+    const staffIds = new Set([...takenBy, ...voidedBy, ...discountedBy, ...servedBy].map((x) => x.userId).filter((x): x is string => !!x));
 
     const byBranch = await db
       .select({ name: schema.branches.name, count: sql<number>`count(*)`, amount: sql<number>`sum(${o.total})` })
@@ -209,16 +225,26 @@ export const reportRoutes = new Hono<AppEnv>()
       byProduct: byProduct.map((p) => ({ productId: p.productId, name: p.name, qty: num(p.qty), amount: num(p.amount) })),
       byCategory: byCategory.map((x) => ({ name: x.name, qty: num(x.qty), amount: num(x.amount) })),
       byStaff: byStaff.map((x) => ({ name: x.name, count: num(x.count), amount: num(x.amount) })),
-      staffPerformance: takenBy
-        .map((x) => ({
-          name: x.name,
-          role: x.role,
-          orders: num(x.count),
-          sales: num(x.amount),
-          avgBill: num(x.count) ? Math.round(num(x.amount) / num(x.count)) : 0,
-          voids: num(voidedBy.find((v) => v.userId === x.userId)?.count),
-        }))
-        .sort((a, b) => b.sales - a.sales),
+      staffPerformance: [...staffIds]
+        .map((userId) => {
+          const p = people.find((u) => u.id === userId);
+          const taken = takenBy.find((x) => x.userId === userId);
+          const disc = discountedBy.find((x) => x.userId === userId);
+          const svc = servedBy.find((x) => x.userId === userId);
+          return {
+            name: p?.name ?? "-",
+            role: p?.role ?? null,
+            orders: num(taken?.count),
+            sales: num(taken?.amount),
+            avgBill: num(taken?.count) ? Math.round(num(taken?.amount) / num(taken?.count)) : 0,
+            voids: num(voidedBy.find((v) => v.userId === userId)?.count),
+            discounts: num(disc?.count),
+            discountAmount: num(disc?.amount),
+            serviceQty: num(svc?.qty),
+            serviceAmount: num(svc?.amount),
+          };
+        })
+        .sort((a, b) => b.sales - a.sales || b.serviceAmount - a.serviceAmount),
       shrinkage: shrinkage.map((x) => ({ type: x.type, cost: Math.round(num(x.cost)) })),
       expenses: expenseRows.map((e) => ({ category: e.category, amount: num(e.amount), count: num(e.count) })),
       purchases: { amount: num(purchases[0].amount), count: num(purchases[0].count) },
@@ -240,7 +266,8 @@ export const reportRoutes = new Hono<AppEnv>()
     const rf = schema.refunds;
     const fmt = group === "year" ? "%Y" : "%Y-%m";
     const key = (col: unknown) => sql<string>`strftime(${fmt}, (${col} + ${BKK_OFFSET}) / 1000, 'unixepoch')`;
-    const start = group === "year" ? 0 : Date.parse(`${year}-01-01T00:00:00+07:00`);
+    // a month view also reads the year before, to compare with last month / the same month last year
+    const start = group === "year" ? 0 : Date.parse(`${year - 1}-01-01T00:00:00+07:00`);
     const end = group === "year" ? Number.MAX_SAFE_INTEGER : Date.parse(`${year + 1}-01-01T00:00:00+07:00`);
     const [sales, refunds, voids] = await db.batch([
       db
@@ -263,6 +290,15 @@ export const reportRoutes = new Hono<AppEnv>()
       group === "year"
         ? [...new Set([...sales, ...refunds].map((r) => r.period))].sort()
         : Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, "0")}`);
+    const netOf = (period: string) =>
+      num(sales.find((r) => r.period === period)?.amount) - num(refunds.find((x) => x.period === period)?.amount);
+    // the period before ("2026-01" → "2025-12", "2026" → "2025") and the same month a year earlier
+    const before = (p: string) => {
+      if (p.length === 4) return String(Number(p) - 1);
+      const [y, m] = p.split("-").map(Number);
+      return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
+    };
+    const yearEarlier = (p: string) => `${Number(p.slice(0, 4)) - 1}${p.slice(4)}`;
     const rows = periods.map((period) => {
       const s = sales.find((r) => r.period === period);
       const r = refunds.find((x) => x.period === period);
@@ -280,6 +316,8 @@ export const reportRoutes = new Hono<AppEnv>()
         net: amount - refund,
         avgBill: count ? Math.round(amount / count) : 0,
         voids: num(voids.find((x) => x.period === period)?.count),
+        prevNet: netOf(before(period)),
+        ...(group === "month" ? { lastYearNet: netOf(yearEarlier(period)) } : {}),
       };
     });
     return c.json({ group, year, rows });

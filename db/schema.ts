@@ -440,6 +440,8 @@ export const orders = sqliteTable(
     paidAt: integer("paid_at"),
     voidedBy: text("voided_by"),
     voidReason: text("void_reason"),
+    // who gave the bill discount (the cashier, or the manager who approved it)
+    discountBy: text("discount_by"),
   },
   (t) => [
     index("orders_branch_status_idx").on(t.tenantId, t.branchId, t.status),
@@ -477,6 +479,8 @@ export const orderItems = sqliteTable(
     source: text("source", { enum: ["staff", "qr"] }).notNull().default("staff"),
     // units of this line already returned and refunded after payment
     returnedQty: integer("returned_qty").notNull().default(0),
+    // the staff member who performed a service item (massage, haircut, delivery, ...)
+    servedBy: text("served_by"),
     sentAt: integer("sent_at"),
     updatedAt: integer("updated_at").notNull(),
   },
@@ -525,6 +529,8 @@ export const refunds = sqliteTable(
     items: text("items", { mode: "json" }).$type<RefundLine[]>().notNull(),
     restocked: integer("restocked", { mode: "boolean" }).notNull().default(false),
     createdBy: text("created_by").notNull(),
+    // the manager whose PIN approved it, when the person giving the refund lacks the right
+    approvedBy: text("approved_by"),
     createdAt: createdAt(),
   },
   (t) => [index("refunds_order_idx").on(t.orderId), index("refunds_tenant_created_idx").on(t.tenantId, t.createdAt), index("refunds_shift_idx").on(t.shiftId)],
