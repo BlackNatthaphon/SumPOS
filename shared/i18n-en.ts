@@ -1648,6 +1648,7 @@ export const EN: Record<string, string> = {
   "วันนี้ {0} ออเดอร์ · {1}": "Today {0} orders · {1}",
   "ศูนย์อาหาร": "Food courts",
   "ศูนย์อาหารของฉัน": "My food courts",
+  "ศูนย์อาหารทั้งหมด": "All food courts",
   "สมัครใหม่": "Sign up",
   "สร้างศูนย์อาหาร": "Create food court",
   "สั่งจาก {0} ร้าน — แยกจ่ายที่แต่ละร้าน": "From {0} shops: pay each shop separately",

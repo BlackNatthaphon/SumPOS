@@ -1,7 +1,7 @@
 // Food-court (area) owner: sign up / log in, invite shops, manage tables and print their QR codes.
 import { useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, Navigate, useNavigate, useParams } from "react-router";
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router";
 import QRCode from "qrcode";
 import { api } from "../../lib/api";
 import { t } from "../../lib/i18n";
@@ -65,9 +65,14 @@ function Shell({ children, title }: { children: React.ReactNode; title?: string 
   return (
     <div className="min-h-full">
       <header className="flex items-center gap-3 border-b border-line bg-surface px-4 py-3">
-        <Link to="/area" className="min-w-0 flex-1 truncate font-semibold">
+        <Link to="/area?all=1" className="min-w-0 flex-1 truncate font-semibold">
           🏬 {title ?? t("ศูนย์อาหาร")}
         </Link>
+        {me && (
+          <Link to="/area?all=1" className="text-sm font-medium text-brand">
+            {t("ศูนย์อาหารทั้งหมด")}
+          </Link>
+        )}
         <LangSwitch />
         {me && (
           <Button variant="ghost" size="sm" onClick={() => logout.mutate()}>
@@ -153,6 +158,8 @@ export function AreaHome() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [adding, setAdding] = useState(false);
+  // ?all=1 (from the header) shows the list even with one area, so another can be added
+  const [params] = useSearchParams();
   const [f, setF] = useState({ name: "", slug: "" });
   const create = useMutation({
     mutationFn: () => api.post<{ id: string }>("/area/areas", f),
@@ -163,7 +170,7 @@ export function AreaHome() {
   });
   if (isLoading) return <FullPageSpinner />;
   if (!me) return <Navigate to="/area/login" replace />;
-  if (me.areas.length === 1 && !adding) return <Navigate to={`/area/${me.areas[0].id}`} replace />;
+  if (me.areas.length === 1 && !adding && !params.has("all")) return <Navigate to={`/area/${me.areas[0].id}`} replace />;
   return (
     <Shell>
       <PageHeader title={t("ศูนย์อาหารของฉัน")} actions={<Button onClick={() => setAdding(true)}>{t("+ เพิ่มพื้นที่")}</Button>} />
